@@ -1,26 +1,130 @@
 # Matinee
 
-A Roku client for Jellyfin media servers, built to feel like a polished streaming app rather than a generic media browser. Meant to be shared with other Jellyfin households.
-_Avoid_: Marquee (the working name), Lumen (the design boards' name), Jellyflix, Netfin
+A Roku client for a Household's own Jellyfin Home Server, with Seerr for asking for Titles it doesn't have yet. It's built to feel like a polished streaming app rather than a generic media browser, and it's meant to be shared with other Jellyfin households.
+_Avoid_: Marquee (the working name), Lumen (the name of the design boards, not of the app), Jellyflix, Netfin
+
+The Lumen boards' Redesign page leads: where the code and the boards disagree, the boards win unless a decision below or in `docs/adr/` says otherwise. Terms marked **(Redesign)** come from the boards and may not be in the code yet.
 
 ## Language
+
+### People
+
+**Household**:
+The group of people who watch from one Home Server.
+_Avoid_: Family, account, tenant
+
+**Viewer**:
+A member of the Household who watches on the TV, and who may not know or care how the library works. Each Viewer is one Jellyfin account on the Home Server.
+_Avoid_: User, profile (except in on-screen labels such as "Add Viewer"), member, account
+
+**Child Viewer** (Redesign):
+A Viewer who can watch but can't make Requests, as already set for them on the Home Server (Seerr doesn't let them request; their Jellyfin age-rating limit applies). There's no separate Matinee setting.
+_Avoid_: Kids profile, restricted user
+
+**Admin**:
+The Jellyfin administrator who signed in during Setup on this TV. They're the only one who opens the Admin Area on this TV, behind the Admin PIN. Other Jellyfin administrators are ordinary Viewers on this TV. See ADR 0007.
+_Avoid_: Administrator, owner, power user, operator
+
+**Saved sign-in**:
+A Viewer's sign-in kept on this TV for one Home Server, so they can pick their name without signing in again. Forgetting it means signing in again.
+_Avoid_: Session, saved profile
+
+**Who's Watching**:
+The screen where the person watching picks which Viewer they are. It appears only when more than one Viewer is on this TV, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN; any other switch is free.
+_Avoid_: Profile picker, user select
+
+### Admin
+
+**Setup** (Redesign):
+The three steps the Admin goes through once per TV: find the Home Server, sign in with Quick Connect, find Seerr, ending with choosing the Admin PIN. Only a Jellyfin administrator can finish it.
+_Avoid_: Onboarding, install, connect
+
+**Admin PIN** (Redesign):
+The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
+_Avoid_: Password, passcode, parental PIN
+
+**PIN Pause** (Redesign):
+The 60-second wait after 5 wrong Admin PINs in a row. It never locks the Admin out for good. A forgotten Admin PIN is reset with the Admin's Quick Connect approval.
+_Avoid_: Lockout, ban
+
+**Admin Area** (Redesign):
+The PIN-protected part of the app with four sections: Approvals, Downloads, Services and Viewers on this TV. None of its controls appear anywhere else, not even greyed out.
+_Avoid_: Settings, dashboard, admin panel
+
+**Approval**:
+The Admin accepting a Request in the Admin Area's Approvals, so the Title can start arriving. Approve is Focused, with Decline beside it.
+_Avoid_: Confirmation, review
+
+**Downloads** (Redesign):
+The Admin Area section that replaces the Activity screen: what Radarr and Sonarr are downloading, what's coming up this week, and free space. Each download offers Try another copy (drop it, block that release and search for another) and Remove (also removes it from the download client). There's no Pause, because Radarr and Sonarr can't pause downloads.
+_Avoid_: Activity, queue screen
+
+**Services** (Redesign):
+The Admin Area section for the Home Server's home and away addresses, Seerr, Radarr and Sonarr on this TV, with connection tests. It replaces Settings › Servers & services. Adding Radarr or Sonarr first copies the address and API key from Seerr's settings, and falls back to Phone Link when Seerr can't supply them.
+_Avoid_: Connections, Servers & services, admin page
+
+**Phone Link** (Redesign):
+Handing a long value, such as a Radarr or Sonarr API key or the away address, from the Admin's phone to the TV. The TV shows a QR code (and a short address with a code) for a page that the TV itself serves on the home network, and the phone sends the value back. See ADR 0008.
+_Avoid_: Pairing, QR login, remote setup
+
+**Profile Menu** (Redesign):
+What the profile button opens: Switch Viewer, Theme & accessibility and, for the Admin only, Admin Area.
+_Avoid_: Account menu, settings
+
+### Library
+
+**Home Server**:
+The one Jellyfin server a Household watches from, reached the same way whether the TV is at home or away.
+_Avoid_: Jellyfin server (in the interface), backend, host
+
+**Title**:
+A single Film or Show, treated as one thing whatever its Title State.
+_Avoid_: Item, media, content, request
+
+**Film**:
+A Title watched in one sitting.
+_Avoid_: Movie
+
+**Show**:
+A Title made of seasons and episodes.
+_Avoid_: Series, TV show
+
+**Title State** (Redesign):
+Where a Title stands for the Household: Available, Arriving, Requestable or Unavailable.
+_Avoid_: Status, availability
+
+**Available**:
+The Title State of a Title that is on the Home Server and can be played now.
+_Avoid_: In library, ready
+
+**Arriving**:
+The Title State of a Title that has been asked for and is on its way: waiting for Approval, downloading, or not yet released.
+_Avoid_: Downloading, pending, processing, requested
+
+**Requestable**:
+The Title State of a Title that isn't on the Home Server but can be asked for.
+_Avoid_: Missing, not requested
+
+**Unavailable**:
+The Title State of a Title that isn't on the Home Server and can't be asked for.
+_Avoid_: Blocked, unsupported
 
 ### Look and feel
 
 **Theme**:
-A named, per-User color scheme for the whole app. There are six: **Midnight** (the default), **OLED Black**, **Slate**, **Forest**, **Ember** and **Dusk**, each with its own Accent.
+A named, per-Viewer color scheme for the whole app. There are six: **Midnight** (the default), **OLED Black**, **Slate**, **Forest**, **Ember** and **Dusk**, each with its own Accent. No light Themes.
 _Avoid_: Skin, style, mode, layout
 
 **Accent**:
 The one highlight color used for focus, progress and emphasis: Amber, Sky, Coral, Lime or Violet, or the Theme's default.
 _Avoid_: Brand color, highlight color
 
-**Larger text**:
-A per-User setting that enlarges all of Matinee's text.
-_Avoid_: Zoom, font size
+**Accessibility settings** (Redesign):
+A Viewer's text size, reduced motion and high contrast. They're kept apart from the Theme, and high contrast overrides it. Before anyone is picked, the TV uses the last Viewer's settings. Larger text becomes the text size setting.
+_Avoid_: Display settings, preferences, Larger text
 
 **Portrait posters**:
-A per-User setting that shows tall Cards in the Rows of movies and shows. Continue Watching, Next Up and downloads stay landscape.
+A per-Viewer setting that shows tall Cards in the Rows of Films and Shows. Continue Watching and Next Up stay landscape.
 _Avoid_: Poster mode, layout
 
 ### Getting around
@@ -34,11 +138,11 @@ The Card, Rail icon or control the remote's highlight is on. A Focused button is
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
 **Hero**:
-The large area at the top of Home, Series and Movies showing the Focused title's artwork, name, details and actions.
+The large area at the top of Home, Shows and Films showing the Focused Title's artwork, name, details and actions.
 _Avoid_: Banner, billboard, spotlight
 
 **Logo**:
-A title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Hero, on Detail and in the Player header. Episodes use their show's Logo; titles without one, such as Seerr results, keep the text title.
+A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
 _Avoid_: Title art, clear logo, wordmark
 
 **Row**:
@@ -46,73 +150,73 @@ A titled, horizontally scrolling list of Cards.
 _Avoid_: Shelf, carousel, lane
 
 **Card**:
-One title's artwork in a Row or grid, either portrait or landscape.
+One Title's artwork in a Row or grid, either portrait or landscape.
 _Avoid_: Tile, item, poster (when meaning the general concept)
 
 **Deep link**:
-A request from Roku (Search, voice, a home screen banner) to open Matinee on a title, made of a Jellyfin item id and a Roku media type. Movies and episodes play from where the User stopped, a series plays its next episode, and a season opens Details.
+A request from Roku (Search, voice, a home screen banner) to open Matinee on a Title, made of a Jellyfin item id and a Roku media type. Films and episodes play from where the Viewer stopped, a Show plays its next episode, and a season opens Details.
 _Avoid_: launch link, direct link
 
 ### Browsing
 
-**Series**:
-The main screen with every show from all of the server's show libraries.
-_Avoid_: TV library, Shows screen
+**Shows**:
+The main screen with every Show from all of the Home Server's show libraries.
+_Avoid_: Series, TV library
 
-**Movies**:
-The main screen with every movie from all of the server's movie libraries.
-_Avoid_: Film library
+**Films**:
+The main screen with every Film from all of the Home Server's movie libraries.
+_Avoid_: Movies, film library
 
 **Ratings**:
-A title's IMDb and Rotten Tomatoes scores in its meta line, with TMDB's score when neither is known.
+A Title's IMDb and Rotten Tomatoes scores in its meta line, with TMDB's score when neither is known.
 _Avoid_: Reviews, stars
 
 **Auto-play**:
-Off unless "Start a title you stay on" is turned on in Playback & quality. Staying on a title in the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A title the User is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
+Off unless "Start a title you stay on" is turned on in Playback & quality. Staying on a Title in the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A Title the Viewer is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
 _Avoid_: Autoplay next (that's the next episode, in the player)
 
 **Auto-play Countdown**:
-The "Starting in 5" pill at the bottom right of the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
+The "Starting in 5" pill at the bottom right of the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a Title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
 _Avoid_: Up Next Prompt (that's in the player)
 
 **Watching**:
-A title the User is partway through: a movie or episode with a resume point, an unwatched episode, or a show with some but not all episodes watched.
+A Title the Viewer is partway through: a Film or episode with a resume point, an unwatched episode, or a Show with some but not all episodes watched.
 _Avoid_: In progress, started
 
 **Trailer Preview**:
-A title's trailer, stored on the server, playing large behind the Hero text, shifted right so more of it shows, with its edges fading into the screen, after its Card has been Focused for 5 seconds. It has sound unless Trailer sound is off, and the header fades out while it plays.
+A Title's trailer, stored on the Home Server, playing large behind the Hero text, shifted right so more of it shows, with its edges fading into the screen, after its Card has been Focused for 5 seconds. It has sound unless Trailer sound is off, and the header fades out while it plays.
 _Avoid_: Autoplay, preview video
 
 **Continue Watching**:
-Titles the User started but didn't finish.
+Titles the Viewer started but didn't finish.
 _Avoid_: Resume list, in progress
 
 **Next Up**:
-The next unwatched episode of each show the User is following.
+The next unwatched episode of each Show the Viewer is following.
 _Avoid_: Up next (that name belongs to the following episode during playback)
 
-**My List**:
-The movies and shows a User saved for later. These are that User's Jellyfin Favorites, so they are the same on every device.
-_Avoid_: Watchlist, bookmarks, queue
+**Watchlist**:
+A Viewer's own list of Titles to come back to, in any Title State. Available Titles are that Viewer's Jellyfin Favorites, so they're the same in every Jellyfin app. The rest are in that Viewer's Seerr Watchlist, and Matinee moves each one into Favorites when it arrives. Without Seerr, the Watchlist shows the Available ones only. See ADR 0005.
+_Avoid_: My List, favourites, saved, bookmarks, queue
 
 **Collection**:
-A Jellyfin BoxSet, such as a film series. Its Card on the Collections Row opens the Collection screen, laid out like Detail, with its titles in a Row, oldest first.
+A Jellyfin BoxSet, such as a film series. Its Card on the Collections Row opens the Collection screen, laid out like Detail, with its Titles in a Row, oldest first.
 _Avoid_: BoxSet (in the interface), franchise
 
 **Title Options**:
-A short list of actions for one title, in a panel at the right: Play from the start, Remove from Continue watching (a Card on that Row), Mark watched or unwatched, Add to or Remove from My List, and Go to the show for an episode. Holding OK on a Card, or pressing *, opens it; on Detail it is the More button. Marking a whole show or season watched asks first.
+A short list of actions for one Title, in a panel at the right: Play from the start, Remove from Continue watching (a Card on that Row), Mark watched or unwatched, Add to or Remove from Watchlist, and Go to the Show for an episode. Holding OK on a Card, or pressing *, opens it; on Detail it is the More button. Marking a whole Show or season watched asks first.
 _Avoid_: Context menu, long-press menu, options menu
 
 **Toast**:
-A short message at the bottom of the screen that confirms a change, such as "Added to My List" or "Marked watched", and fades after a moment.
+A short message at the bottom of the screen that confirms a change, such as "Added to Watchlist" or "Marked watched", and fades after a moment. Never during playback.
 _Avoid_: Snackbar, notification, popup
 
 **Search**:
-The one place to look up a title by name, both in the library and among titles that can be Requested.
+The one place to look up a Title by name, both in the library and among Requestable Titles. Child Viewers, and everyone while Seerr is down, see Available Titles only.
 _Avoid_: Discover search, request search
 
 **Suggestion**:
-A title under the Search keys that finishes what's being typed, taken from the current results. The top one also shows faintly in the query field. Choosing one searches for that title and moves to its results.
+A Title under the Search keys that finishes what's being typed, taken from the current results. The top one also shows faintly in the query field. Choosing one searches for that Title and moves to its results.
 _Avoid_: Autocomplete, hint
 
 ### Playback
@@ -126,11 +230,11 @@ Matinee's own on-screen playback controls: the title, seek bar, buttons and Up N
 _Avoid_: Trickplay bar, HUD, player UI
 
 **Skip Intro**:
-The button that shows while playback is inside a title's Intro, as marked by the server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden, so OK jumps past the Intro.
+The button that shows while playback is inside a Title's Intro, as marked by the Home Server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden, so OK jumps past the Intro.
 _Avoid_: Skip opening, skip credits
 
 **Scrubbing**:
-Moving through a title fast in the Player OSD, with the picture paused: Fast-forward or Rewind starts it and pressing again goes faster (three speeds); holding Left or Right does it until let go, speeding up the longer it's held (2x after 2 seconds, 3x after 5). A Trickplay Preview shows where it will land. Letting go, OK or Play jumps to the spot; Back cancels.
+Moving through a Title fast in the Player OSD, with the picture paused: Fast-forward or Rewind starts it and pressing again goes faster (three speeds); holding Left or Right does it until let go, speeding up the longer it's held (2x after 2 seconds, 3x after 5). A Trickplay Preview shows where it will land. Letting go, OK or Play jumps to the spot; Back cancels.
 _Avoid_: Trickplay, seeking (one 10-second jump)
 
 **Trickplay Preview**:
@@ -146,67 +250,59 @@ The part of the Player OSD that names the following episode. It shows only while
 _Avoid_: Next Up
 
 **Up Next Prompt**:
-A small card at the bottom right that offers to play the following episode: its picture with the countdown as a bar filling along the bottom, then its name. It comes up when the end credits (the Outro segment) start, or 25 seconds before the end when the server doesn't know where they are.
+A small card at the bottom right that offers to play the following episode: its picture with the countdown as a bar filling along the bottom, then its name. It comes up when the end credits (the Outro segment) start, or 25 seconds before the end when the Home Server doesn't know where they are.
 _Avoid_: Autoplay screen, Up Next Card
 
-### Requests and downloads
+### Requests
 
 **Seerr**:
-The household's separate request app, which adds titles to the server when someone asks for them.
+The Household's separate request app, which adds Titles to the Home Server when someone asks for them. Each Viewer signs in to it with their own Jellyfin account. See ADR 0006.
 _Avoid_: Jellyseerr, Overseerr
 
 **Request**:
-A User asking Seerr to add a movie, or some or all seasons of a show, in their own name.
-_Avoid_: Download, add
+A Viewer asking Seerr to add a Requestable Film, or some or all seasons of a Show, in their own name. A declined Request returns the Title to Requestable.
+_Avoid_: Order, download, add
 
 **Discover**:
-The main screen for browsing titles to Request: a Hero and Rows of trending, popular and coming-soon titles, then streaming services and genres. Each service or genre opens a Discover category, laid out the same way: a Hero and Rows of popular, new and top rated titles (a genre adds coming soon). Search is for a title you already know.
+The main screen for browsing Titles to Request: a Hero and Rows of trending, popular and coming-soon Titles, then streaming services and genres. Each service or genre opens a Discover category, laid out the same way: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Search is for a Title you already know.
 _Avoid_: Requests screen, Explore, Discover grid
 
 **Request Details**:
-The screen for one title that can be Requested, laid out like Detail: Request in place of Play (it opens the Request Sheet), season pills for shows, the Request Status once it's requested, Watch when part of it is on the server, Report a problem, More in this collection for a film in a collection, and More like this. Titles that are all on the server open their Detail instead.
+The screen for one Requestable or Arriving Title, laid out like Detail: Request in place of Play (it opens the Request Sheet), season pills for Shows, the Request Status once it's requested, Watch when part of it is on the Home Server, Report a problem, More in this collection for a Film in a collection, and More like this. Titles that are all on the Home Server open their Detail instead.
 _Avoid_: Request panel, request dialog
 
 **Request Sheet**:
-The panel at the right that Request opens: seasons for a show, HD or 4K when 4K is on offer, how many Requests the User has left, and for those allowed, the server, quality profile and folder. One Request button at the bottom sends it.
+The panel at the right that Request opens: seasons for a Show, HD or 4K when 4K is on offer, how many Requests the Viewer has left, and for those allowed, the server, quality profile and folder. One Request button at the bottom sends it.
 _Avoid_: Request dialog, request modal
 
 **Ready to watch**:
-A Request of the User's that has arrived on the server and that they haven't played yet. Matinee announces it with a Toast, and it waits in the Ready to watch Row on Home until played (or for 14 days).
+A Request of the Viewer's that has arrived on the Home Server and that they haven't played yet. Matinee announces it with a Toast, and it waits in the Ready to watch Row on Home until played (or for 14 days).
 _Avoid_: Available requests, new arrivals
 
 **My requests**:
-The main screen listing a User's own Requests that aren't ready to watch yet (titles that are ready drop off, since they're in the library), with a progress bar for each download and why it's stuck when it is. People who can manage Requests also see everyone's Requests waiting for approval, with Approve and Decline. Its Rail icon shows how many are downloading and, for them, how many are waiting.
+The main screen listing a Viewer's own Requests that aren't ready to watch yet (Titles that are ready drop off, since they're in the library), with Seerr's progress for each download and why it's stuck when it is. Approve and Decline are in the Admin Area's Approvals, not here.
 _Avoid_: Downloads, request queue
 
 **Request Status**:
-Where a title stands in Seerr: Not requested, Pending approval, Downloading, Partly available or Available.
+Where a Title stands in Seerr: Not requested, Pending approval, Downloading, Partly available or Available.
 _Avoid_: Download state
 
 **Radarr**:
-The household's separate app that downloads and organizes movies.
+The Household's separate app that downloads and organizes Films. Matinee reaches it only from the Admin Area.
 _Avoid_: Movie Seerr, downloader
 
 **Sonarr**:
-The household's separate app that downloads and organizes shows.
+The Household's separate app that downloads and organizes Shows. Matinee reaches it only from the Admin Area.
 _Avoid_: TV Seerr, downloader
 
-**Activity**:
-The main screen showing what Radarr and Sonarr are downloading, what is coming up this week, and storage space.
-_Avoid_: Downloads screen, queue screen
-
-### Setup and Settings
+### Settings and connecting
 
 **Settings**:
-The screen for a User's own choices and for the settings that belong to the whole TV.
+The screen for a Viewer's own choices and for the settings that belong to the whole TV. Servers & services moves to the Admin Area's Services.
 _Avoid_: Preferences, options, admin page
 
-**Servers & services**:
-The section of Settings for Jellyfin, Seerr, Radarr and Sonarr on this TV. While Seerr is signed in, Radarr and Sonarr are listed only once they're set up. Anyone can view it; only Administrators can change the services.
-_Avoid_: Connections, admin page
-
 **Connect**:
-The screen for choosing a Jellyfin server, by Server Discovery, by address or by Quick Connect.
+The screen for choosing a Home Server, by Server Discovery, by address or by Quick Connect.
 _Avoid_: Server picker, login
 
 **Server Discovery**:
@@ -214,27 +310,16 @@ Finding Jellyfin servers on the home network automatically.
 _Avoid_: Scan, auto-detect
 
 **Away address**:
-A second address for one Jellyfin server, for when the TV is outside that server's home network. It is never used for another server.
+A second address for one Home Server, for when the TV is outside that server's home network. It is never used for another server. The Admin adds it in Services with Phone Link.
 _Avoid_: Fallback server, backup server
 
 **Quick Connect**:
-Jellyfin's sign-in method where the TV shows a short code and the User approves it from another signed-in device.
-_Avoid_: Pairing, device code
+Jellyfin's sign-in method where the TV shows a short code and the Viewer approves it on a phone or another signed-in device, so nobody types a password with the remote.
+_Avoid_: Pairing, device code, login code
 
-### People
+## Still to settle
 
-**User**:
-A Jellyfin account on the server. Each person in the household is a User.
-_Avoid_: Profile (except in the on-screen labels "Add profile" and "Manage profiles"), account
-
-**Administrator**:
-A User whom Jellyfin marks as an administrator. Only Administrators change what belongs to the whole TV from inside Settings or remove downloads in Activity.
-_Avoid_: Admin user, owner
-
-**Saved sign-in**:
-A User's sign-in kept on this TV for one server, so they can pick their name without signing in again. Forgetting it means signing in again.
-_Avoid_: Session, saved profile
-
-**Who's Watching**:
-The screen where the person watching picks which User they are.
-_Avoid_: Profile picker, user select
+The code and the Redesign also differ here; these terms stay as they are until decided:
+- **Getting around:** the Redesign has a header menu (Home, Search, Films, Shows) and the Profile Menu, with no Rail, Discover, My requests or Settings screens.
+- **Up Next and Hero:** the Redesign's Up Next is the one Title most worth playing now, shown at the top of Home, and it avoids "Hero".
+- **Just Arrived and Ready to watch:** the Redesign's Just Arrived is every Title that became Available since the Viewer last opened the app; Ready to watch is only the Viewer's own Requests.
