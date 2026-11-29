@@ -68,7 +68,7 @@ Handing a long value, such as a Radarr or Sonarr API key or the away address, fr
 _Avoid_: Pairing, QR login, remote setup
 
 **Profile Menu** (Redesign):
-What the profile button opens: Switch Viewer, Theme & accessibility and, for the Admin only, Admin Area.
+What the profile button opens: Switch Viewer, Theme & accessibility, Playback & Home and, for the Admin only, Admin Area.
 _Avoid_: Account menu, settings
 
 ### Library
@@ -129,12 +129,12 @@ _Avoid_: Poster mode, layout
 
 ### Getting around
 
-**Rail**:
-The always-visible column of icons down the left edge that leads to each main screen.
-_Avoid_: Side Rail, sidebar, drawer, menu bar, Top Bar
+**Header menu** (Redesign):
+The row at the top of the main screens: the Matinee mark, then Home, Search, Films and Shows, with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so Discover, My List, My requests, Activity and Settings are no longer main screens.
+_Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 
 **Focused**:
-The Card, Rail icon or control the remote's highlight is on. A Focused button is the only solid one, so it's always clear what OK will press.
+The Card, menu item or control the remote's highlight is on. A Focused button is the only solid one, so it's always clear what OK will press.
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
 **Hero**:
@@ -196,7 +196,7 @@ The next unwatched episode of each Show the Viewer is following.
 _Avoid_: Up next (that name belongs to the following episode during playback)
 
 **Watchlist**:
-A Viewer's own list of Titles to come back to, in any Title State. Available Titles are that Viewer's Jellyfin Favorites, so they're the same in every Jellyfin app. The rest are in that Viewer's Seerr Watchlist, and Matinee moves each one into Favorites when it arrives. Without Seerr, the Watchlist shows the Available ones only. See ADR 0005.
+A Viewer's own list of Titles to come back to, in any Title State. Available Titles are that Viewer's Jellyfin Favorites, so they're the same in every Jellyfin app. The rest are in that Viewer's Seerr Watchlist, and Matinee moves each one into Favorites when it arrives. Without Seerr, the Watchlist shows the Available ones only. It's a Row on Home after Continue Watching and a filter in the Films and Shows bar, not a screen of its own. See ADR 0005.
 _Avoid_: My List, favourites, saved, bookmarks, queue
 
 **Collection**:
@@ -264,8 +264,8 @@ A Viewer asking Seerr to add a Requestable Film, or some or all seasons of a Sho
 _Avoid_: Order, download, add
 
 **Discover**:
-The main screen for browsing Titles to Request: a Hero and Rows of trending, popular and coming-soon Titles, then streaming services and genres. Each service or genre opens a Discover category, laid out the same way: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Search is for a Title you already know.
-_Avoid_: Requests screen, Explore, Discover grid
+The Rows Search shows before anything is typed, for browsing Titles to Request: trending, popular and coming-soon Titles, then streaming services and genres. Each service or genre opens a Discover category: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Typing narrows Search down as usual. Child Viewers, and everyone while Seerr is down, don't see these Rows.
+_Avoid_: Requests screen, Explore, Discover grid, Discover screen
 
 **Request Details**:
 The screen for one Requestable or Arriving Title, laid out like Detail: Request in place of Play (it opens the Request Sheet), season pills for Shows, the Request Status once it's requested, Watch when part of it is on the Home Server, Report a problem, More in this collection for a Film in a collection, and More like this. Titles that are all on the Home Server open their Detail instead.
@@ -279,9 +279,9 @@ _Avoid_: Request dialog, request modal
 A Request of the Viewer's that has arrived on the Home Server and that they haven't played yet. Matinee announces it with a Toast, and it waits in the Ready to watch Row on Home until played (or for 14 days).
 _Avoid_: Available requests, new arrivals
 
-**My requests**:
-The main screen listing a Viewer's own Requests that aren't ready to watch yet (Titles that are ready drop off, since they're in the library), with Seerr's progress for each download and why it's stuck when it is. Approve and Decline are in the Admin Area's Approvals, not here.
-_Avoid_: Downloads, request queue
+**On its way** (Redesign):
+The Row on Home with a Viewer's own Requests that aren't ready to watch yet, each with Seerr's progress or "Waiting for Approval". Choosing one opens its Arriving Title page, with the Request Status and why it's stuck when it is. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals.
+_Avoid_: My requests, Downloads, request queue
 
 **Request Status**:
 Where a Title stands in Seerr: Not requested, Pending approval, Downloading, Partly available or Available.
@@ -295,11 +295,11 @@ _Avoid_: Movie Seerr, downloader
 The Household's separate app that downloads and organizes Shows. Matinee reaches it only from the Admin Area.
 _Avoid_: TV Seerr, downloader
 
-### Settings and connecting
+### Viewer choices and connecting
 
-**Settings**:
-The screen for a Viewer's own choices and for the settings that belong to the whole TV. Servers & services moves to the Admin Area's Services.
-_Avoid_: Preferences, options, admin page
+**Playback & Home** (Redesign):
+The Profile Menu item for a Viewer's own choices that aren't Theme or Accessibility settings: Playback & quality, Auto-play, Trailer sound, which Rows show on Home, and Portrait posters. It replaces the Settings screen; settings that belong to the whole TV go in the Admin Area, and Servers & services becomes its Services.
+_Avoid_: Settings, preferences, options
 
 **Connect**:
 The screen for choosing a Home Server, by Server Discovery, by address or by Quick Connect.
@@ -320,6 +320,5 @@ _Avoid_: Pairing, device code, login code
 ## Still to settle
 
 The code and the Redesign also differ here; these terms stay as they are until decided:
-- **Getting around:** the Redesign has a header menu (Home, Search, Films, Shows) and the Profile Menu, with no Rail, Discover, My requests or Settings screens.
 - **Up Next and Hero:** the Redesign's Up Next is the one Title most worth playing now, shown at the top of Home, and it avoids "Hero".
 - **Just Arrived and Ready to watch:** the Redesign's Just Arrived is every Title that became Available since the Viewer last opened the app; Ready to watch is only the Viewer's own Requests.
