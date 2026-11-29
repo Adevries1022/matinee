@@ -137,12 +137,16 @@ _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 The Card, menu item or control the remote's highlight is on. A Focused button is the only solid one, so it's always clear what OK will press.
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
+**Up Next** (Redesign):
+The one Title, or episode of a Show, a Viewer is most likely to want to play right now, shown large at the top of Home with its artwork, details and actions (Resume, Play episode 10, See episodes). It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
+_Avoid_: Hero (on Home), featured, spotlight
+
 **Hero**:
-The large area at the top of Home, Shows and Films showing the Focused Title's artwork, name, details and actions.
+The large area at the top of a Discover category showing the Focused Title's artwork, name, details and actions. Home shows Up Next there instead, and Films and Shows are poster grids without one.
 _Avoid_: Banner, billboard, spotlight
 
 **Logo**:
-A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
+A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in Up Next, the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
 _Avoid_: Title art, clear logo, wordmark
 
 **Row**:
@@ -172,11 +176,11 @@ A Title's IMDb and Rotten Tomatoes scores in its meta line, with TMDB's score wh
 _Avoid_: Reviews, stars
 
 **Auto-play**:
-Off unless "Start a title you stay on" is turned on in Playback & quality. Staying on a Title in the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A Title the Viewer is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
+Off unless "Start a title you stay on" is turned on in Playback & Home. On Home it applies only to Up Next. Staying on a Title in Up Next or the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A Title the Viewer is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
 _Avoid_: Autoplay next (that's the next episode, in the player)
 
 **Auto-play Countdown**:
-The "Starting in 5" pill at the bottom right of the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a Title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
+The "Starting in 5" pill at the bottom right of Up Next or the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a Title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
 _Avoid_: Up Next Prompt (that's in the player)
 
 **Watching**:
@@ -184,7 +188,7 @@ A Title the Viewer is partway through: a Film or episode with a resume point, an
 _Avoid_: In progress, started
 
 **Trailer Preview**:
-A Title's trailer, stored on the Home Server, playing large behind the Hero text, shifted right so more of it shows, with its edges fading into the screen, after its Card has been Focused for 5 seconds. It has sound unless Trailer sound is off, and the header fades out while it plays.
+A Title's trailer, stored on the Home Server, playing large behind the Up Next or Hero text, shifted right so more of it shows, with its edges fading into the screen, after its buttons or Card have been Focused for 5 seconds. On Home it plays only for Up Next, not for Cards in the Rows. It has sound unless Trailer sound is off, and the header fades out while it plays.
 _Avoid_: Autoplay, preview video
 
 **Continue Watching**:
@@ -320,5 +324,4 @@ _Avoid_: Pairing, device code, login code
 ## Still to settle
 
 The code and the Redesign also differ here; these terms stay as they are until decided:
-- **Up Next and Hero:** the Redesign's Up Next is the one Title most worth playing now, shown at the top of Home, and it avoids "Hero".
 - **Just Arrived and Ready to watch:** the Redesign's Just Arrived is every Title that became Available since the Viewer last opened the app; Ready to watch is only the Viewer's own Requests.
