@@ -279,12 +279,12 @@ _Avoid_: Request panel, request dialog
 The panel at the right that Request opens: seasons for a Show, HD or 4K when 4K is on offer, how many Requests the Viewer has left, and for those allowed, the server, quality profile and folder. One Request button at the bottom sends it.
 _Avoid_: Request dialog, request modal
 
-**Ready to watch**:
-A Request of the Viewer's that has arrived on the Home Server and that they haven't played yet. Matinee announces it with a Toast, and it waits in the Ready to watch Row on Home until played (or for 14 days).
-_Avoid_: Available requests, new arrivals
+**Just Arrived** (Redesign):
+The Row on Home with every Title, or new episode, that became Available since the Viewer last opened the app. The Viewer's own Requests are marked "you asked for it" and stay until played (or for 14 days); when one arrives, Matinee announces it with a Toast, never during playback. It replaces the Ready to watch and Recently added Rows. Below Just Arrived and On its way, Next Up, Picked for you and Highly rated are optional Rows, turned on in Playback & Home.
+_Avoid_: Ready to watch, Recently added, new, available requests
 
 **On its way** (Redesign):
-The Row on Home with a Viewer's own Requests that aren't ready to watch yet, each with Seerr's progress or "Waiting for Approval". Choosing one opens its Arriving Title page, with the Request Status and why it's stuck when it is. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals.
+The Row on Home, beside Just Arrived, with a Viewer's own Requests that haven't arrived yet, each with Seerr's progress or "Waiting for Approval". Choosing one opens its Arriving Title page, with the Request Status and why it's stuck when it is. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals.
 _Avoid_: My requests, Downloads, request queue
 
 **Request Status**:
@@ -320,8 +320,3 @@ _Avoid_: Fallback server, backup server
 **Quick Connect**:
 Jellyfin's sign-in method where the TV shows a short code and the Viewer approves it on a phone or another signed-in device, so nobody types a password with the remote.
 _Avoid_: Pairing, device code, login code
-
-## Still to settle
-
-The code and the Redesign also differ here; these terms stay as they are until decided:
-- **Just Arrived and Ready to watch:** the Redesign's Just Arrived is every Title that became Available since the Viewer last opened the app; Ready to watch is only the Viewer's own Requests.
