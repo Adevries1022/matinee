@@ -284,6 +284,8 @@ function stageTexts(st as string) as object
 end function
 
 sub paint()
+    ' Focus can arrive before the job builds the pad and buttons.
+    if type(m.keys) <> "roArray" or type(m.links) <> "roArray" or m.backBtn = invalid or m.button = invalid then return
     paused = pinPauseLeft() > 0
     for i = 0 to m.keys.Count() - 1
         k = m.keys[i]
@@ -582,6 +584,8 @@ end function
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
+    ' Nothing to move between until the job has built the pad.
+    if type(m.keys) <> "roArray" then return key <> "back"
     d = digitKey(key)
     if d <> ""
         typeDigit(d)
