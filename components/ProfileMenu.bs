@@ -1,0 +1,136 @@
+' The Profile Menu: a panel at the top right, over a dimmed screen, with
+' the Viewer's name and a list of places (Theme & accessibility, Playback &
+' Home, Switch Viewer...), then Close. The Focused row is the solid one.
+' Up / Down move, OK chooses, Back or Left closes.
+sub init()
+    m.layer = m.top.findNode("layer")
+    m.rows = []
+    m.index = 0
+end sub
+
+sub build()
+    t = th()
+    m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
+    m.rows = []
+    m.index = 0
+    items = m.top.items
+    if items = invalid then items = []
+
+    scrim = m.layer.CreateChild("Rectangle")
+    scrim.width = 1920
+    scrim.height = 1080
+    scrim.color = t.scrim
+    scrim.opacity = t.scrimOpacity
+
+    w = t.profileMenuW
+    pad = 28
+    rowH = t.profileRowH
+    h = pad + 104 + items.Count() * (rowH + 8) + 12 + 56 + pad
+    panel = m.layer.CreateChild("Group")
+    panel.translation = [1920 - t.leftPad - w, t.headerTop]
+    makeBox(panel, w, h, 28, t.raised)
+
+    ' Who's signed in.
+    avatarTag = ""
+    s = readSessions()[m.global.userId]
+    if s <> invalid then avatarTag = safeStr(s.imageTag)
+    av = makeAvatar(m.global.userId, m.global.userName, avatarTag, 80)
+    panel.appendChild(av)
+    av.translation = [pad + 8, pad + 4]
+    who = "Watching now"
+    if m.global.isAdmin then who = "Admin"
+    name = makeLabel(panel, m.global.userName, 36, "display", t.text)
+    name.translation = [pad + 108, pad + 4]
+    name.height = 46
+    name.vertAlign = "center"
+    sub1 = makeLabel(panel, who, 22, "regular", t.muted)
+    sub1.translation = [pad + 108, pad + 52]
+
+    y = pad + 104
+    for each it in items
+        g = panel.CreateChild("Group")
+        g.translation = [pad, y]
+        bg = makeBox(g, w - pad * 2, rowH, 18, t.solid)
+        ic = makeIcon(g, it.icon, 34, t.text)
+        ic.translation = [22, (rowH - 34) \ 2]
+        l = makeLabel(g, it.label, 28, "semibold", t.text)
+        l.translation = [78, 12]
+        l.height = 36
+        sl = makeLabel(g, safeStr(it.note), 20, "regular", t.muted)
+        sl.translation = [78, 50]
+        sl.width = w - pad * 2 - 78 - 70
+        sl.height = 26
+        n = safeInt(it.count)
+        if n > 0
+            text = n.ToStr()
+            if n > 9 then text = "9+"
+            b = g.CreateChild("Group")
+            b.translation = [w - pad * 2 - 58, (rowH - 36) \ 2]
+            makeShape(b, "pkg:/images/circle_fill.png", 36, 36, t.warn)
+            bl = makeLabel(b, text, 20, "semibold", t.onAccent)
+            bl.width = 36
+            bl.height = 36
+            bl.horizAlign = "center"
+            bl.vertAlign = "center"
+        end if
+        m.rows.Push({ bg: bg, icon: ic, label: l, note: sl, key: it.key })
+        y = y + rowH + 8
+    end for
+
+    ' Close, as a small pill.
+    cg = panel.CreateChild("Group")
+    cg.translation = [pad + 8, y + 12]
+    text = "Close " + Chr(183) + " or press Back"
+    cw = measureText(text, 22, "regular") + 44
+    cbg = makeBox(cg, cw, 56, 28, t.solid)
+    cl = makeLabel(cg, text, 22, "regular", t.meta)
+    cl.translation = [22, 0]
+    cl.height = 56
+    cl.vertAlign = "center"
+    m.rows.Push({ bg: cbg, icon: invalid, label: cl, note: invalid, key: "close" })
+    paint()
+end sub
+
+sub paint()
+    t = th()
+    for i = 0 to m.rows.Count() - 1
+        r = m.rows[i]
+        focused = i = m.index
+        if focused
+            r.bg.blendColor = t.solid
+            r.bg.opacity = 1.0
+            r.label.color = t.onSolid
+            if r.note <> invalid then r.note.color = t.onSolidMuted
+            if r.icon <> invalid then r.icon.blendColor = t.onSolid
+        else
+            r.bg.blendColor = t.white
+            r.bg.opacity = 0.0
+            if r.key = "close" then r.bg.opacity = 0.10
+            r.label.color = t.text
+            if r.key = "close" then r.label.color = t.meta
+            if r.note <> invalid then r.note.color = t.muted
+            if r.icon <> invalid then r.icon.blendColor = t.text
+        end if
+    end for
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "up"
+        if m.index > 0 then m.index = m.index - 1
+        paint()
+    else if key = "down"
+        if m.index < m.rows.Count() - 1 then m.index = m.index + 1
+        paint()
+    else if key = "OK"
+        k = m.rows[m.index].key
+        if k = "close"
+            m.top.closeRequested = true
+        else
+            m.top.chosen = k
+        end if
+    else if key = "back" or key = "left"
+        m.top.closeRequested = true
+    end if
+    return true
+end function

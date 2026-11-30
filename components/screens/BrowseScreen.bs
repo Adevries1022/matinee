@@ -1,10 +1,16 @@
-' Home, Series and Movies: the Rail, the Hero for the Focused title with
-' Play / Details / My List, and Rows of Cards. OK on a Card opens Details;
-' Play on the remote plays it.
-' Focus starts on the Hero buttons, with the Rows low so only the tops of
-' the first Row show (t.rowsPeek). Down slides the Rows up to y = 640;
-' Up from the first Row slides them back down. Up from the buttons goes to
-' the server pill and avatar at the top right.
+' Home, Films and Shows, under the Header menu.
+' Home: Up Next at the top (the one title the Viewer most likely wants to
+' play now, with Resume or Play and Details or Episodes), and Rows below:
+' Continue watching, Just arrived, On its way and Watchlist, then the
+' optional ones. Up Next stays put while the Viewer moves through the
+' Rows; its Trailer Preview and Auto-play run only while its buttons are
+' Focused.
+' Films and Shows: a Hero for the Focused title with Play / Details /
+' Watchlist, and Rows of Cards. Focus starts on the Hero buttons, with the
+' Rows low so only the tops of the first Row show (t.rowsPeek). Down
+' slides the Rows up to y = 640; Up from the first Row slides them back.
+' OK on a Card opens Details; Play on the remote plays it. Up from the
+' buttons goes to the Header menu.
 
 sub init()
     t = th()
@@ -21,9 +27,6 @@ sub init()
 
     buildHero()
     styleRows()
-    wm = makeWordmark(m.chrome)
-    wm.translation = [t.leftPad, 64]
-    m.badges = makeTopBadges(m.chrome)
 
     m.rows.observeField("rowItemFocused", "onItemFocused")
     m.rows.observeField("rowItemSelected", "onItemSelected")
@@ -31,7 +34,7 @@ sub init()
 
     m.zone = "buttons"
     m.btnIndex = 0
-    m.badgeIndex = 1
+    m.zoneBeforeHeader = "buttons"
     m.gen = 0
     m.kind = ""
     m.seenVersion = m.global.watchVersion
@@ -41,13 +44,13 @@ sub init()
     m.seenReady = ""
     m.homeDirty = false
     m.touched = false
-    m.readyRow = invalid
-    m.readyLandscape = true
+    m.upNext = invalid
     m.heroActions = ["play", "details", "list"]
     m.heroRatings = invalid
     ratingsInit()
-    ' Home follows Ready to watch and Seerr signing in (see homeChanged()).
+    ' Home follows Just Arrived, On its way and Seerr signing in (see homeChanged()).
     m.global.observeField("readyItems", "onReadyChanged")
+    m.global.observeField("onItsWay", "onWaysChanged")
     m.global.observeField("seerrState", "onSeerrState")
 end sub
 
@@ -135,7 +138,7 @@ sub buildHero()
 
     m.btnPlay = makeBtn(tx, { kind: "primary", icon: "play", text: "Play", padX: 40 })
     m.btnDetails = makeBtn(tx, { kind: "secondary", icon: "info", text: "Details" })
-    m.btnList = makeBtn(tx, { kind: "secondary", icon: "mylist", text: "My List" })
+    m.btnList = makeBtn(tx, { kind: "secondary", icon: "mylist", text: "Watchlist" })
     m.buttons = [m.btnPlay, m.btnDetails, m.btnList]
     rowBtns(m.buttons, x, 516, 20)
 
@@ -162,7 +165,9 @@ end sub
 sub applyHero()
     c = m.heroItem
     if c = invalid then return
-    m.heroEyebrow.text = UCase(c.rowTitle)
+    eyebrow = c.rowTitle
+    if m.kind = "" then eyebrow = "Up next for " + m.global.userName
+    m.heroEyebrow.text = UCase(eyebrow)
     title = c.heading
     size = 104
     maxW = m.heroTitle.width
@@ -187,14 +192,23 @@ sub applyHero()
     heroButtonsFor(c)
     m.heroFavorite = c.favorite
     if c.itemType = "Episode" and c.seriesId <> ""
-        ' My List holds the show, so ask whether the show is saved.
+        ' The Watchlist holds the show, so ask whether the show is saved.
         m.heroFavorite = false
         apiRequest("/Items/" + c.seriesId, { "userId": m.global.userId }, "onSeriesUserData", "GET", invalid, c.seriesId)
     end if
     paintListButton()
+    ' On Home, Up Next's trailer and Auto-play wait for its buttons.
+    if m.kind <> "" or m.zone = "buttons" then heroArm(c)
+    if c.backdropUrl <> m.heroArt.uri
+        m.heroArt.opacity = 0
+        m.heroArt.uri = c.backdropUrl
+    end if
+end sub
 
-    ' A title the User is watching skips its trailer: staying on it resumes
-    ' it (or starts the next episode) sooner instead.
+' Count down to the Hero's Trailer Preview and Auto-play. A title the
+' Viewer is watching skips its trailer: staying on it resumes it (or
+' starts the next episode) sooner instead.
+sub heroArm(c as object)
     m.autoSeconds = th().autoPlaySeconds
     if c.watching or c.itemType = "BoxSet"
         trailerSchedule(invalid)
@@ -203,10 +217,6 @@ sub applyHero()
         trailerSchedule(c)
     end if
     if heroPlayable(c) then autoPlayArm()
-    if c.backdropUrl <> m.heroArt.uri
-        m.heroArt.opacity = 0
-        m.heroArt.uri = c.backdropUrl
-    end if
 end sub
 
 sub drawHeroMeta()
@@ -268,13 +278,18 @@ function heroPlayable(c as object) as boolean
     return k <> "download" and k <> "BoxSet" and not isSeerrCard(c)
 end function
 
-' The Hero's buttons for this title: Play, Details and My List; Request
-' (until it's requested) and Details for a Seerr title; Details and My
-' List for a collection.
+' The Hero's buttons for this title: Play, Details and Watchlist; Request
+' (until it's requested) and Details for a Seerr title; Details and
+' Watchlist for a collection. Up Next on Home has no Watchlist button
+' (Title Options has it), says "Play episode 10" for a new episode and
+' Episodes for a Show.
 sub heroButtonsFor(c as object)
     t = th()
     showPlay = true
-    showList = true
+    showList = m.kind <> ""
+    details = "Details"
+    if m.kind = "" and (c.itemType = "Episode" or c.itemType = "Series") then details = "Episodes"
+    setBtnText(m.btnDetails, details)
     if isSeerrCard(c)
         showList = false
         ' Until it's requested; partly there can ask for the rest.
@@ -287,6 +302,8 @@ sub heroButtonsFor(c as object)
         setBtnIcon(m.btnPlay, "play")
         if c.resumeSeconds > 0
             setBtnText(m.btnPlay, "Resume")
+        else if m.kind = "" and c.itemType = "Episode" and c.episodeNumber > 0
+            setBtnText(m.btnPlay, "Play episode " + c.episodeNumber.ToStr())
         else
             setBtnText(m.btnPlay, "Play")
         end if
@@ -348,10 +365,21 @@ sub load()
     end if
     key = "home"
     if m.kind <> "" then key = m.kind
-    setupMenu(key)
+    setupMenu(key, m.chrome)
+    if m.kind = "" then placeUpNext()
     setupOptions()
     m.status.visible = true
     apiRequest("/UserViews", { "userId": m.global.userId }, "onViews")
+end sub
+
+' Home: Up Next stays high and the Rows stay where they're browsed.
+sub placeUpNext()
+    t = th()
+    m.rowsLow = false
+    m.rows.translation = [t.leftPad - t.cellPadX, t.rowsTop]
+    m.heroBottom.translation = [0, 0]
+    m.heroText.translation = [0, 0]
+    m.status.translation = [t.leftPad, t.rowsTop + 20]
 end sub
 
 sub onViews(event as object)
@@ -384,9 +412,13 @@ function baseQuery(extra as object) as object
     return q
 end function
 
-' Home's Rows in the person's order (HomeRows.bs), skipping hidden ones.
+' Home's Rows in the Viewer's order (HomeRows.bs), skipping hidden ones.
 ' The Activity queue Rows keep their place after Continue watching, even
-' when that Row is hidden. Seerr Rows need Seerr signed in.
+' when that Row is hidden. On its way needs Seerr signed in. Just arrived
+' is two lists: the Viewer's own Requests that arrived ("ready", shown
+' first) and everything added since they last opened Matinee. Two more
+' lists are fetched but not shown, for Up Next when the Rows have nothing
+' better: Jellyfin's next episode and an unwatched title (pickUpNext()).
 sub loadHome()
     land = not th().portraitPosters
     seerrOn = m.global.seerrState = "ready"
@@ -396,21 +428,19 @@ sub loadHome()
         rid = r.id
         if not r.on
             ' Hidden.
-        else if rid = "ready"
-            m.readyLandscape = land
-            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "ready", action: "details", query: baseQuery({}) })
         else if rid = "resume"
             defs.Push({ title: r.label, path: "/UserItems/Resume", landscape: true, kind: "resume", action: "play", query: baseQuery({ "MediaTypes": "Video" }) })
+        else if rid = "arrived"
+            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "ready", hidden: true, action: "details", query: baseQuery({}) })
+            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "arrived", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Episode", "SortBy": "DateCreated", "SortOrder": "Descending", "Limit": "60", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount,DateCreated" }) })
+        else if rid = "onitsway" and seerrOn
+            defs.Push({ title: r.label, kind: "onitsway", landscape: true, action: "details" })
+        else if rid = "watchlist"
+            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "watchlist", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Filters": "IsFavorite", "SortBy": "SortName" }) })
         else if rid = "nextup"
             defs.Push({ title: r.label, path: "/Shows/NextUp", landscape: true, kind: "", action: "play", query: baseQuery({}) })
-        else if rid = "recent"
-            defs.Push({ title: r.label, path: "/Items/Latest", landscape: land, kind: "", action: "details", query: baseQuery({ "IncludeItemTypes": "Movie,Series" }) })
         else if rid = "collections"
             defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "collections", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "BoxSet", "SortBy": "SortName" }) })
-        else if rid = "seerrTrending" and seerrOn
-            defs.Push({ title: r.label, seerr: true, path: "/discover/trending", mediaType: "", landscape: true, kind: "", action: "details", query: { "page": "1" } })
-        else if rid = "seerrUpcoming" and seerrOn
-            defs.Push({ title: r.label, seerr: true, path: "/discover/movies/upcoming", mediaType: "movie", landscape: true, kind: "", action: "details", query: { "page": "1" } })
         else if rid = "picked"
             defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random" }) })
         else if rid = "rated"
@@ -418,6 +448,8 @@ sub loadHome()
         end if
         if rid = "resume" then defs.Append(queueDefs())
     end for
+    defs.Push({ title: "", path: "/Shows/NextUp", landscape: true, kind: "upNextEpisode", hidden: true, action: "play", query: baseQuery({ "Limit": "1" }) })
+    defs.Push({ title: "", path: "/Items", landscape: true, kind: "upNextAny", hidden: true, action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random", "Limit": "1", "Filters": "IsUnplayed" }) })
     fetchRows(defs)
 end sub
 
@@ -445,18 +477,19 @@ function lookKey() as string
     return FormatJson([safeStr(p.theme), safeStr(p.accent), isTrue(p.largerText), isTrue(p.portraitPosters)])
 end function
 
-' The Rows Home shows now, in order. Seerr Rows count only while Seerr is
+' The Rows Home shows now, in order. On its way counts only while Seerr is
 ' signed in.
 function homeRowsKey() as string
     seerrOn = m.global.seerrState = "ready"
     ids = []
     for each r in homeRowsFor(m.global.prefs)
-        if r.on and (seerrOn or Left(r.id, 5) <> "seerr") then ids.Push(r.id)
+        if r.on and (seerrOn or not homeRowNeedsSeerr(r.id)) then ids.Push(r.id)
     end for
     return ids.Join(",")
 end function
 
-' Ready to watch titles on the server, newest arrival first, as Jellyfin ids.
+' The Viewer's own Requests that arrived and that they haven't played,
+' newest arrival first, as Jellyfin ids.
 function homeReadyIds() as object
     list = []
     items = m.global.readyItems
@@ -482,21 +515,21 @@ function homeReadyIds() as object
     return ids
 end function
 
-' Jellyfin answers Ids in its own order: put them back in Ready to watch's.
+' Jellyfin answers Ids in its own order: put them back in arrival order.
 function orderReady(items as object) as object
     byId = {}
     for each it in items
-        byId[LCase(safeStr(it.Id)).Replace("-", "")] = it
+        byId[normId(safeStr(it.Id))] = it
     end for
     out = []
     for each id in homeReadyIds()
-        key = LCase(id).Replace("-", "")
+        key = normId(id)
         if byId.DoesExist(key) then out.Push(byId[key])
     end for
     return out
 end function
 
-' Something on Home changed (Rows, Ready to watch, Seerr). Rebuild now if
+' Something on Home changed (Rows, Just Arrived, On its way, Seerr). Rebuild now if
 ' Home is showing and untouched since it was built, else on return.
 sub homeChanged()
     if m.kind <> "" then return
@@ -515,41 +548,19 @@ sub onSeerrState()
     homeChanged()
 end sub
 
-' Ready to watch changed. If its Row is up and stays, swap its Cards in
-' place so the person keeps their spot; otherwise rebuild Home.
+' The Viewer's arrived Requests changed: rebuild Just arrived.
 sub onReadyChanged()
     if m.kind <> "" or m.rowDefs = invalid then return
-    ids = homeReadyIds()
-    key = ids.Join(",")
+    key = homeReadyIds().Join(",")
     if key = m.seenReady then return
     m.seenReady = key
-    if not homeRowOn(m.global.prefs, "ready") then return
-    if m.readyRow <> invalid and ids.Count() > 0 and m.top.visible
-        q = baseQuery({ "Ids": key })
-        apiRequest("/Items", q, "onReadyRefresh", "GET", invalid, m.gen)
-    else
-        homeChanged()
-    end if
+    if homeRowOn(m.global.prefs, "arrived") then homeChanged()
 end sub
 
-sub onReadyRefresh(event as object)
-    res = event.getData()
-    if res.tag <> m.gen or m.readyRow = invalid then return
-    items = []
-    if res.ok and isValid(res.data)
-        if isValid(res.data.Items) then items = orderReady(res.data.Items)
-    end if
-    if items.Count() = 0
-        homeChanged()
-        return
-    end if
-    row = m.readyRow
-    row.removeChildrenIndex(row.getChildCount(), 0)
-    for each it in items
-        c = itemToContent(it, m.readyLandscape)
-        c.rowTitle = row.title
-        row.appendChild(c)
-    end for
+' A Request was added, arrived or changed state: rebuild On its way.
+sub onWaysChanged()
+    if m.kind <> "" or m.rowDefs = invalid then return
+    if m.global.seerrState = "ready" and homeRowOn(m.global.prefs, "onitsway") then homeChanged()
 end sub
 
 sub loadLibrary()
@@ -608,6 +619,8 @@ sub fetchRows(defs as object)
                 d.query["Ids"] = m.seenReady
                 apiRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
             end if
+        else if d.kind = "onitsway"
+            fetchWays(i)
         else if isTrue(d.seerr)
             seerrRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
         else if d.arr <> invalid
@@ -621,6 +634,74 @@ sub fetchRows(defs as object)
     ' Every Row hidden or empty without asking.
     if m.pending <= 0 then buildRows()
 end sub
+
+' On its way: each Request's title and artwork from Seerr, at most 12.
+sub fetchWays(i as integer)
+    ways = m.global.onItsWay
+    if ways = invalid then ways = []
+    n = ways.Count()
+    if n > 12 then n = 12
+    m.wayCards = []
+    m.wayLeft = n
+    if n = 0
+        m.rowResults[i] = []
+        m.pending = m.pending - 1
+        return
+    end if
+    for j = 0 to n - 1
+        m.wayCards.Push(invalid)
+        w = ways[j]
+        seerrRequest("/" + w.mediaType + "/" + w.tmdbId.ToStr(), {}, "onWayDetail", "GET", invalid, { gen: m.gen, row: i, j: j, way: w })
+    end for
+end sub
+
+sub onWayDetail(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.gen then return
+    if res.ok and isValid(res.data)
+        r = res.data
+        r.mediaType = tag.way.mediaType
+        c = seerrCardFor(r)
+        c.subtitle = tag.way.label
+        c.badge = ""
+        if tag.way.label = "Downloading" then c.progress = tag.way.pct
+        m.wayCards[tag.j] = c
+    end if
+    m.wayLeft = m.wayLeft - 1
+    if m.wayLeft > 0 then return
+    cards = []
+    for each c in m.wayCards
+        if c <> invalid then cards.Push(c)
+    end for
+    m.rowResults[tag.row] = cards
+    m.pending = m.pending - 1
+    if m.pending <= 0 then buildRows()
+end sub
+
+' Just arrived: what was added after the Viewer last opened Matinee, one
+' Card per title, so a Show with three new episodes shows its newest.
+' Jellyfin's dates are ISO strings in UTC, so they compare as text.
+function arrivedItems(items as object) as object
+    since = Left(safeStr(m.global.arrivedSince), 19)
+    out = []
+    shows = {}
+    if since = "" then return out
+    for each it in items
+        added = Left(safeStr(it.DateCreated), 19)
+        if added >= since
+            sid = safeStr(it.SeriesId)
+            if safeStr(it.Type) <> "Episode" or sid = ""
+                out.Push(it)
+            else if not shows.DoesExist(sid)
+                shows[sid] = true
+                out.Push(it)
+            end if
+        end if
+    end for
+    return out
+end function
 
 sub onRowData(event as object)
     res = event.getData()
@@ -650,6 +731,7 @@ sub onRowData(event as object)
             items = seerrRowItems(res.data.results, safeStr(m.rowDefs[i].mediaType))
         end if
         if m.rowDefs[i].kind = "ready" then items = orderReady(items)
+        if m.rowDefs[i].kind = "arrived" then items = arrivedItems(items)
     end if
     if not res.ok then print "[Matinee] row "; m.rowDefs[i].title; " failed, HTTP "; res.code
     m.rowResults[i] = items
@@ -663,29 +745,28 @@ sub buildRows()
     sizes = []
     heights = []
     m.rowActions = []
-    m.readyRow = invalid
     m.touched = false
     m.homeDirty = false
+    cards = rowCards()
+    upNext = invalid
+    if m.kind = "" then upNext = pickUpNext(cards)
+    m.upNext = upNext
     for i = 0 to m.rowDefs.Count() - 1
-        items = m.rowResults[i]
         d = m.rowDefs[i]
-        if items <> invalid
-            if items.Count() > 0
-                row = root.CreateChild("ContentNode")
-                row.title = d.title
-                if d.kind = "ready" then m.readyRow = row
-                for each it in items
-                    if d.arr <> invalid
-                        c = queueToContent(arrQueueInfo(it, d.arr))
-                    else if isTrue(d.seerr)
-                        c = seerrCardFor(it)
-                    else
-                        c = itemToContent(it, d.landscape, d.kind)
-                        if c.itemType = "BoxSet" then c.length = titlesText(safeInt(it.ChildCount))
-                    end if
+        list = cards[i]
+        if not isTrue(d.hidden) and list.Count() > 0
+            row = CreateObject("roSGNode", "ContentNode")
+            row.title = d.title
+            for each c in list
+                ' Up Next isn't repeated in Continue watching.
+                skip = upNext <> invalid and d.kind = "resume" and c.itemId = upNext.itemId
+                if not skip
                     c.rowTitle = d.title
                     row.appendChild(c)
-                end for
+                end if
+            end for
+            if row.getChildCount() > 0
+                root.appendChild(row)
                 cell = cellSize(d.landscape)
                 sizes.Push(cell)
                 heights.Push(cell[1] + 56)
@@ -694,8 +775,8 @@ sub buildRows()
         end if
     end for
 
-    if root.getChildCount() = 0
-        m.status.text = "Nothing here yet. Once Jellyfin has some movies or shows, they'll show up here."
+    if root.getChildCount() = 0 and upNext = invalid
+        m.status.text = "Nothing here yet. Once Jellyfin has some films or shows, they'll show up here."
         m.status.visible = true
         m.rows.visible = false
         return
@@ -705,11 +786,86 @@ sub buildRows()
     m.rows.rowItemSize = sizes
     m.rows.rowHeights = heights
     m.rows.content = root
-    m.rows.visible = true
+    m.rows.visible = root.getChildCount() > 0
+    if not m.rows.visible and m.zone = "rows" then m.zone = "buttons"
     if m.top.isInFocusChain() and not menuIsOpen() then setZone(m.zone)
-    heroShow(root.getChild(0).getChild(0), true)
-    if m.kind = "" then savePreview(root)
+    if upNext <> invalid
+        heroShow(upNext, true)
+    else
+        heroShow(root.getChild(0).getChild(0), true)
+    end if
+    if m.kind = "" and m.rows.visible then savePreview(root)
 end sub
+
+' Each def's Cards, in order. Just arrived starts with the Viewer's own
+' arrived Requests ("You asked for it"), then the rest without repeats.
+function rowCards() as object
+    out = []
+    readyCards = []
+    for i = 0 to m.rowDefs.Count() - 1
+        d = m.rowDefs[i]
+        items = m.rowResults[i]
+        list = []
+        if items <> invalid
+            for each it in items
+                if d.kind = "onitsway"
+                    c = it
+                else if d.arr <> invalid
+                    c = queueToContent(arrQueueInfo(it, d.arr))
+                else if isTrue(d.seerr)
+                    c = seerrCardFor(it)
+                else
+                    c = itemToContent(it, d.landscape, d.kind)
+                    if c.itemType = "BoxSet" then c.length = titlesText(safeInt(it.ChildCount))
+                end if
+                list.Push(c)
+            end for
+        end if
+        if d.kind = "ready"
+            for each c in list
+                c.subtitle = "You asked for it"
+            end for
+            readyCards = list
+        else if d.kind = "arrived"
+            seen = {}
+            merged = []
+            for each c in readyCards
+                seen[normId(c.itemId)] = true
+                merged.Push(c)
+            end for
+            for each c in list
+                key = normId(c.itemId)
+                if c.seriesId <> "" then key = normId(c.seriesId)
+                if not seen.DoesExist(key)
+                    seen[key] = true
+                    merged.Push(c)
+                end if
+            end for
+            list = merged
+        end if
+        out.Push(list)
+    end for
+    return out
+end function
+
+function normId(id as string) as string
+    return LCase(id).Replace("-", "")
+end function
+
+' Up Next: what the Viewer was in the middle of, else the next episode of a
+' Show they follow, else something that just arrived, else something on
+' their Watchlist, else an unwatched title from the library.
+function pickUpNext(cards as object) as dynamic
+    for each want in ["resume", "upNextEpisode", "arrived", "watchlist", "upNextAny"]
+        for i = 0 to m.rowDefs.Count() - 1
+            if m.rowDefs[i].kind = want and cards[i].Count() > 0
+                c = cards[i][0]
+                if heroPlayable(c) or c.itemType = "Series" then return c
+            end if
+        end for
+    end for
+    return invalid
+end function
 
 ' A few Cards for the live preview on the Themes screen.
 sub savePreview(root as object)
@@ -734,7 +890,8 @@ sub onItemFocused(event as object)
     c = row.getChild(idx[1])
     if c = invalid then return
     m.focused = c
-    heroShow(c)
+    ' Up Next stays put on Home.
+    if m.kind <> "" then heroShow(c)
 end sub
 
 sub onItemSelected(event as object)
@@ -769,9 +926,10 @@ sub titleChanged(change as object)
         end if
     end if
     m.seenVersion = m.global.watchVersion
-    ' My List changes no Row, so keep the User's place; watched and
-    ' removed titles move between Rows, so fetch them again.
-    if change.what = "favorite" then return
+    ' On Films and Shows the Watchlist changes no Row, so keep the Viewer's
+    ' place; on Home it changes the Watchlist Row. Watched and removed
+    ' titles move between Rows, so fetch them again.
+    if change.what = "favorite" and m.kind <> "" then return
     if m.rowDefs <> invalid then fetchRows(m.rowDefs)
 end sub
 
@@ -894,26 +1052,27 @@ sub heroButton(index as integer)
         setFavorite(target, m.heroFavorite)
         paintListButton()
         if m.heroFavorite
-            showToast("Added to My List", "mylist_on")
+            showToast("Added to Watchlist", "mylist_on")
         else
-            showToast("Removed from My List", "mylist")
+            showToast("Removed from Watchlist", "mylist")
         end if
     end if
 end sub
 
 sub setZone(zone as string)
+    was = m.zone
     m.zone = zone
     focusIndex = -1
     if zone = "buttons" then focusIndex = m.btnIndex
     paintBtns(m.buttons, focusIndex)
-    badgeFocus = -1
-    if zone = "badges"
-        badgeFocus = m.badgeIndex
-        trailerShowChrome()
-    else if m.trailerChrome.opacity = 1
-        trailerHideChrome()
+    if m.kind = "" and m.heroItem <> invalid
+        ' Up Next's trailer and Auto-play belong to its buttons.
+        if zone <> "buttons" and was = "buttons"
+            trailerStop()
+        else if zone = "buttons" and was <> "buttons"
+            heroArm(m.heroItem)
+        end if
     end if
-    paintTopBadges(m.badges, badgeFocus)
     slideRows(zone <> "rows")
     if zone = "rows"
         restoreRows()
@@ -922,8 +1081,20 @@ sub setZone(zone as string)
     end if
 end sub
 
+' Up to the Header menu, which brings the header back over a trailer. On
+' Home that stops Up Next's trailer; it counts down again on return.
+sub openHeader(backExits = false as boolean)
+    if m.zone <> "header" then m.zoneBeforeHeader = m.zone
+    if m.kind = "" and m.zone = "buttons" then trailerStop()
+    m.zone = "header"
+    paintBtns(m.buttons, -1)
+    trailerShowChrome()
+    openMenu(backExits)
+end sub
+
 ' Rows low (peeking under the Hero) or up where they can be browsed.
 sub slideRows(low as boolean)
+    if m.kind = "" then return
     if low = m.rowsLow then return
     m.rowsLow = low
     t = th()
@@ -950,11 +1121,17 @@ sub restoreRows()
 end sub
 
 sub restoreContentFocus()
+    if m.zone = "header"
+        z = m.zoneBeforeHeader
+        if z = "header" or (z = "rows" and not m.rows.visible) then z = "buttons"
+        setZone(z)
+        return
+    end if
     setZone(m.zone)
 end sub
 
 sub onFocusChanged()
-    if m.top.hasFocus() and not menuIsOpen() then setZone(m.zone)
+    if m.top.hasFocus() and not menuIsOpen() then restoreContentFocus()
 end sub
 
 sub onRefresh()
@@ -982,11 +1159,12 @@ sub onRefresh()
     end if
 end sub
 
-' Auto-play's time is up: start the title in the Hero, unless the Rail or
-' the server pill and avatar have focus.
+' Auto-play's time is up: start the title in the Hero, unless the Header
+' menu has focus (or, on Home, anything but Up Next's buttons).
 sub autoPlayStart()
     c = m.heroItem
-    if c = invalid or menuIsOpen() or optionsOpen() or m.zone = "badges" then return
+    if c = invalid or menuIsOpen() or optionsOpen() or m.zone = "header" then return
+    if m.kind = "" and m.zone <> "buttons" then return
     if not heroPlayable(c) then return
     print "[Matinee] auto-play: starting "; c.heading
     heroButton(0)
@@ -1001,14 +1179,20 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press or menuIsOpen() then return false
     if key = "play"
         if toggleTrailerSound() then return true
+        ' On Home the Focused Card plays, not Up Next.
+        if m.kind = "" and m.zone = "rows" and m.focused <> invalid
+            if heroPlayable(m.focused)
+                openItem(m.focused, "play")
+            else
+                cardTapped(m.focused)
+            end if
+            return true
+        end if
         heroButton(0)
         return true
     end if
     if m.zone = "rows"
-        if key = "left"
-            openMenu()
-            return true
-        else if key = "up"
+        if key = "up"
             setZone("buttons")
             return true
         else if key = "options"
@@ -1030,9 +1214,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return false
     else if m.zone = "buttons"
         if key = "left"
-            if m.btnIndex = 0
-                openMenu()
-            else
+            if m.btnIndex > 0
                 m.btnIndex = m.btnIndex - 1
                 paintBtns(m.buttons, m.btnIndex)
             end if
@@ -1040,35 +1222,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if m.btnIndex < m.buttons.Count() - 1 then m.btnIndex = m.btnIndex + 1
             paintBtns(m.buttons, m.btnIndex)
         else if key = "down"
-            setZone("rows")
+            if m.rows.visible then setZone("rows")
         else if key = "back"
-            ' On Home, Back opens the Rail first; a second Back exits.
-            ' Series and Movies go back to Home.
+            ' On Home, Back opens the Header menu first; a second Back
+            ' exits. Films and Shows go back to Home.
             if m.kind <> "" then return false
-            openMenu(true)
+            openHeader(true)
         else if key = "up"
-            setZone("badges")
+            openHeader()
         else if key = "OK"
             heroButton(m.btnIndex)
         else if key = "options"
             openOptions(m.heroItem, "row")
-        end if
-        return true
-    else if m.zone = "badges"
-        if key = "left"
-            m.badgeIndex = 0
-            paintTopBadges(m.badges, m.badgeIndex)
-        else if key = "right"
-            m.badgeIndex = 1
-            paintTopBadges(m.badges, m.badgeIndex)
-        else if key = "down" or key = "back"
-            setZone("buttons")
-        else if key = "OK"
-            if m.badgeIndex = 0
-                m.top.navigate = { action: "settings" }
-            else
-                m.top.navigate = { action: "switchUser" }
-            end if
         end if
         return true
     end if

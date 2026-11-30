@@ -1,4 +1,4 @@
-' My List (the My List board): saved movies and shows, which are the User's
+' The Watchlist screen (the My List board, until Films and Shows get their Watchlist filter): saved movies and shows, which are the User's
 ' Jellyfin Favorites, so they show up on every device. Filter pills: All,
 ' In progress, Not started. Holding OK or * opens Title Options, which
 ' can remove the Focused title.
@@ -9,7 +9,7 @@ sub init()
     m.grid = m.top.findNode("grid")
     m.sink = m.top.findNode("sink")
 
-    makeTitle(m.layer, "My List", 72).translation = [160, 88]
+    makeTitle(m.layer, "Watchlist", 72).translation = [160, 88]
     m.count = makeLabel(m.layer, "", 22, "regular", t.muted)
     m.count.translation = [160, 184]
     m.pillHost = m.layer.CreateChild("Group")
@@ -44,7 +44,6 @@ sub init()
     m.items = []
     m.shown = []
     m.seenVersion = m.global.watchVersion
-    setupMenu("mylist")
     setupOptions()
     load()
 end sub
@@ -120,7 +119,7 @@ sub render()
     if m.zone = "grid" and not m.grid.visible then m.zone = "empty"
     if m.zone = "empty" and m.grid.visible then m.zone = "grid"
     paint()
-    if m.top.isInFocusChain() and not menuIsOpen() then restoreContentFocus()
+    if m.top.isInFocusChain() then restoreContentFocus()
 end sub
 
 sub paint()
@@ -140,7 +139,7 @@ sub cardTapped(c as object)
     m.top.navigate = { action: "details", itemId: c.itemId }
 end sub
 
-' A title taken off My List leaves the grid at once, keeping the place;
+' A title taken off the Watchlist leaves the grid at once, keeping the place;
 ' anything else (watched changes the filters) reloads the list.
 sub titleChanged(change as object)
     m.seenVersion = m.global.watchVersion
@@ -187,12 +186,12 @@ sub restoreContentFocus()
 end sub
 
 sub onFocusChanged()
-    if m.top.hasFocus() and not menuIsOpen() then restoreContentFocus()
+    if m.top.hasFocus() then restoreContentFocus()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if optionsKey(key, press) then return true
-    if not press or menuIsOpen() then return false
+    if not press then return false
     if m.zone = "grid"
         if key = "options"
             i = m.grid.itemFocused
@@ -201,16 +200,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "up"
             setZone("pills")
             return true
-        else if key = "left"
-            openMenu()
-            return true
         end if
         return false
     else if m.zone = "pills"
         if key = "left"
-            if m.filter = 0
-                openMenu()
-            else
+            if m.filter > 0
                 m.filter = m.filter - 1
                 render()
             end if
@@ -234,8 +228,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
             m.top.navigate = { action: "home" }
         else if key = "up"
             setZone("pills")
-        else if key = "left"
-            openMenu()
         else
             return false
         end if

@@ -273,7 +273,19 @@ function themeTokens(prefs as object) as object
 
     ' Layout
     t.leftPad = 160
-    t.railW = 112
+    ' The Header menu: its row's top and height, where the pills start
+    ' (after the Matinee mark), and the profile button.
+    t.headerTop = 48
+    t.headerH = 64
+    t.headerNavX = 290
+    t.headerPillH = 56
+    t.headerPillPadX = 22
+    t.headerAvatar = 60
+    ' Search moves down this far to make room for the Header menu.
+    t.searchShift = 64
+    ' The Profile Menu panel, at the top right.
+    t.profileMenuW = 640
+    t.profileRowH = 88
     t.rowsTop = 640
     ' While the Hero buttons have focus, the Rows sit this low: only the first
     ' Row's name and the tops of its Cards show, leaving room for the Hero.
@@ -288,7 +300,7 @@ function themeTokens(prefs as object) as object
     ' Title Logos: the box each one is fitted into, bottom left.
     t.heroLogoW = 640
     t.heroLogoH = 124
-    ' Where the Trailer Preview plays on Home, Series and Movies: large and
+    ' Where the Trailer Preview plays on Home, Films and Shows: large and
     ' behind the Hero text like a backdrop, against the top and right edges and
     ' shifted right so more of it shows. Its left edge fades over trailerFeatherX.
     t.trailerW = 1600
@@ -675,6 +687,7 @@ function itemToContent(item as object, landscape as boolean, rowKind = "" as str
     c.length = lengthText(item)
     c.genre = firstGenre(item)
     c.epCode = code
+    if c.itemType = "Episode" then c.episodeNumber = safeInt(item.IndexNumber)
     if isValid(item.ProviderIds) then c.tmdbId = safeStr(item.ProviderIds.Tmdb)
     c.criticRating = safeInt(item.CriticRating)
     if isValid(item.CommunityRating) then c.score = item.CommunityRating
@@ -735,7 +748,7 @@ function itemToContent(item as object, landscape as boolean, rowKind = "" as str
     return c
 end function
 
-' ================= My List (Jellyfin Favorites) =================
+' ================= Watchlist (Jellyfin Favorites) =================
 
 ' A short message at the bottom of the screen; MainScene draws it (Toast).
 ' seconds: 0 for the Theme's usual time. place: "bottom" (centered), or

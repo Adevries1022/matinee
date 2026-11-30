@@ -1,23 +1,25 @@
-' Shared Rail handling for the browse screens (Home, Series, Movies,
-' Search, My List, Discover, My requests, Activity). A screen calls setupMenu(key) in
-' init and defines restoreContentFocus() to put focus back on its content.
-' Left opens the Rail; so does Back on Home, and a second Back exits.
+' Shared Header menu handling for the main screens (Home, Search, Films and
+' Shows). A screen calls setupMenu(key) in init and defines
+' restoreContentFocus() to put focus back on its content. Up from the top
+' of the content opens the Header menu; so does Back on Home, and a second
+' Back exits. The profile button opens the Profile Menu over the screen.
 
-sub setupMenu(currentKey as string)
+sub setupMenu(currentKey as string, parent = invalid as dynamic)
     m.menuKey = currentKey
-    m.menu = CreateObject("roSGNode", "MainMenu")
+    m.menu = CreateObject("roSGNode", "HeaderMenu")
     m.menu.currentKey = currentKey
     m.menu.items = menuItems()
     m.menu.observeField("chosen", "onMenuChosen")
     m.menu.observeField("closeRequested", "onMenuClose")
-    m.top.appendChild(m.menu)
-    m.global.observeField("seerrState", "onMenuSourcesChanged")
+    if parent = invalid then parent = m.top
+    parent.appendChild(m.menu)
+    m.profileMenu = invalid
     m.global.observeField("views", "onMenuSourcesChanged")
-    m.global.observeField("servicesVersion", "onMenuSourcesChanged")
 end sub
 
+' Home, Search, then Films and Shows when the Home Server has them.
 function menuItems() as object
-    items = [{ key: "search", label: "Search", icon: "search" }, { key: "home", label: "Home", icon: "home" }]
+    items = [{ key: "home", label: "Home", icon: "" }, { key: "search", label: "Search", icon: "search" }]
     hasShows = false
     hasMovies = false
     views = m.global.views
@@ -27,33 +29,45 @@ function menuItems() as object
             if v.collectionType = "movies" then hasMovies = true
         end for
     end if
-    if hasShows then items.Push({ key: "series", label: "Series", icon: "series" })
-    if hasMovies then items.Push({ key: "movies", label: "Movies", icon: "movies" })
-    items.Push({ key: "mylist", label: "My List", icon: "mylist" })
-    if m.global.seerrState <> "none" and m.global.seerrState <> ""
-        items.Push({ key: "discover", label: "Discover", icon: "discover" })
-        items.Push({ key: "myrequests", label: "My requests", icon: "downloads" })
+    if hasMovies then items.Push({ key: "movies", label: "Films", icon: "" })
+    if hasShows then items.Push({ key: "series", label: "Shows", icon: "" })
+    return items
+end function
+
+' The Profile Menu's places. Discover, Watchlist, My requests and Activity
+' stay here until their new homes (Search, the Films and Shows filter, On
+' its way and the Admin Area) are built.
+function profileMenuItems() as object
+    name = m.global.userName
+    items = []
+    items.Push({ key: "themes", label: "Theme & accessibility", note: name + Chr(8217) + "s colours, text size and posters", icon: "settings" })
+    items.Push({ key: "settings", label: "Playback & Home", note: "Quality, Auto-play, trailers and Home" + Chr(8217) + "s Rows", icon: "play" })
+    seerrOn = m.global.seerrState <> "none" and m.global.seerrState <> ""
+    if seerrOn then items.Push({ key: "discover", label: "Discover", note: "Titles you can ask for", icon: "discover" })
+    items.Push({ key: "mylist", label: "Watchlist", note: "Everything you" + Chr(8217) + "ve saved for later", icon: "mylist" })
+    if seerrOn
+        n = safeInt(m.global.requestsPending)
+        sub2 = "Your Requests"
+        if n > 0 then sub2 = "Your Requests, and Approvals waiting"
+        items.Push({ key: "myrequests", label: "My requests", note: sub2, icon: "downloads", count: n })
     end if
-    if arrConfigured() then items.Push({ key: "activity", label: "Activity", icon: "activity" })
-    items.Push({ key: "settings", label: "Settings", icon: "settings" })
+    if arrConfigured() then items.Push({ key: "activity", label: "Activity", note: "Downloads, coming up and free space", icon: "activity" })
+    items.Push({ key: "switchUser", label: "Switch Viewer", note: "Who" + Chr(8217) + "s watching?", icon: "user" })
     return items
 end function
 
 sub onMenuSourcesChanged()
     if m.menu = invalid then return
     m.menu.items = menuItems()
+    m.menu.currentKey = m.menuKey
 end sub
-
-function menuOpenKey() as string
-    return "left"
-end function
 
 function menuIsOpen() as boolean
     if m.menu = invalid then return false
-    return m.menu.open
+    return m.menu.open or m.profileMenu <> invalid
 end function
 
-' backExits: Back on Home opened the Rail, so Back again leaves the app.
+' backExits: Back on Home opened the Header menu, so Back again leaves the app.
 sub openMenu(backExits = false as boolean)
     m.menu.backExits = backExits
     m.menu.open = true
@@ -67,8 +81,46 @@ end sub
 
 sub onMenuChosen()
     key = m.menu.chosen
+    if key = "profile"
+        openProfileMenu()
+        return
+    end if
     m.menu.open = false
     restoreContentFocus()
     if key = m.menuKey then return
+    m.top.navigate = { action: key }
+end sub
+
+sub openProfileMenu()
+    pm = CreateObject("roSGNode", "ProfileMenu")
+    pm.items = profileMenuItems()
+    pm.observeField("chosen", "onProfileChosen")
+    pm.observeField("closeRequested", "onProfileClose")
+    m.top.appendChild(pm)
+    m.profileMenu = pm
+    m.menu.covered = true
+    pm.setFocus(true)
+end sub
+
+sub closeProfileMenu()
+    if m.profileMenu = invalid then return
+    m.profileMenu.unobserveField("chosen")
+    m.profileMenu.unobserveField("closeRequested")
+    m.top.removeChild(m.profileMenu)
+    m.profileMenu = invalid
+    m.menu.covered = false
+end sub
+
+' Back from the Profile Menu returns to the profile button.
+sub onProfileClose()
+    closeProfileMenu()
+    m.menu.setFocus(true)
+end sub
+
+sub onProfileChosen()
+    key = m.profileMenu.chosen
+    closeProfileMenu()
+    m.menu.open = false
+    restoreContentFocus()
     m.top.navigate = { action: key }
 end sub

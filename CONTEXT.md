@@ -67,7 +67,7 @@ _Avoid_: Connections, Servers & services, admin page
 Handing a long value, such as a Radarr or Sonarr API key or the away address, from the Admin's phone to the TV. The TV shows a QR code (and a short address with a code) for a page that the TV itself serves on the home network, and the phone sends the value back. See ADR 0008.
 _Avoid_: Pairing, QR login, remote setup
 
-**Profile Menu** (Redesign):
+**Profile Menu**:
 What the profile button opens: Switch Viewer, Theme & accessibility, Playback & Home and, for the Admin only, Admin Area.
 _Avoid_: Account menu, settings
 
@@ -129,7 +129,7 @@ _Avoid_: Poster mode, layout
 
 ### Getting around
 
-**Header menu** (Redesign):
+**Header menu**:
 The row at the top of the main screens: the Matinee mark, then Home, Search, Films and Shows, with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so Discover, My List, My requests, Activity and Settings are no longer main screens.
 _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 
@@ -137,7 +137,7 @@ _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 The Card, menu item or control the remote's highlight is on. A Focused button is the only solid one, so it's always clear what OK will press.
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
-**Up Next** (Redesign):
+**Up Next**:
 The one Title, or episode of a Show, a Viewer is most likely to want to play right now, shown large at the top of Home with its artwork, details and actions (Resume, Play episode 10, See episodes). It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
 _Avoid_: Hero (on Home), featured, spotlight
 
@@ -279,11 +279,11 @@ _Avoid_: Request panel, request dialog
 The panel at the right that Request opens: seasons for a Show, HD or 4K when 4K is on offer, how many Requests the Viewer has left, and for those allowed, the server, quality profile and folder. One Request button at the bottom sends it.
 _Avoid_: Request dialog, request modal
 
-**Just Arrived** (Redesign):
+**Just Arrived**:
 The Row on Home with every Title, or new episode, that became Available since the Viewer last opened the app. The Viewer's own Requests are marked "you asked for it" and stay until played (or for 14 days); when one arrives, Matinee announces it with a Toast, never during playback. It replaces the Ready to watch and Recently added Rows. Below Just Arrived and On its way, Next Up, Picked for you and Highly rated are optional Rows, turned on in Playback & Home.
 _Avoid_: Ready to watch, Recently added, new, available requests
 
-**On its way** (Redesign):
+**On its way**:
 The Row on Home, beside Just Arrived, with a Viewer's own Requests that haven't arrived yet, each with Seerr's progress or "Waiting for Approval". Choosing one opens its Arriving Title page, with the Request Status and why it's stuck when it is. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals.
 _Avoid_: My requests, Downloads, request queue
 

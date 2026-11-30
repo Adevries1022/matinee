@@ -10,7 +10,6 @@
   <script type="text/brightscript" uri="DiscoverScreen.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
-  <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
   <children>

@@ -1,0 +1,144 @@
+' The Header menu: the Matinee mark, then Home, Search, Films and Shows as
+' pills, with the profile button at the right (it opens the Profile Menu).
+' The current screen's pill has a soft glass fill; while the Header menu has
+' focus, the Focused pill turns solid. For people who can approve, the
+' profile button carries how many Requests wait for Approval.
+sub init()
+    m.layer = m.top.findNode("layer")
+    m.index = 0
+    m.pills = []
+    m.profile = invalid
+    m.global.observeField("requestsPending", "paintBadge")
+end sub
+
+sub build()
+    t = th()
+    m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
+    m.pills = []
+    top = t.headerTop
+    wm = makeWordmark(m.layer)
+    wm.translation = [t.leftPad, top + (t.headerH - 34) \ 2]
+    x = t.leftPad + t.headerNavX
+    items = m.top.items
+    if items = invalid then items = []
+    for each it in items
+        g = m.layer.CreateChild("Group")
+        g.translation = [x, top + (t.headerH - t.headerPillH) \ 2]
+        iconW = 0
+        if it.icon <> "" then iconW = 22 + 10
+        w = t.headerPillPadX * 2 + iconW + measureText(it.label, 24, "semibold")
+        bg = makeBox(g, w, t.headerPillH, t.headerPillH \ 2, t.white)
+        ic = invalid
+        if it.icon <> ""
+            ic = makeIcon(g, it.icon, 22, t.meta)
+            ic.translation = [t.headerPillPadX, (t.headerPillH - 22) \ 2]
+        end if
+        l = makeLabel(g, it.label, 24, "medium", t.meta)
+        l.translation = [t.headerPillPadX + iconW, 0]
+        l.height = t.headerPillH
+        l.vertAlign = "center"
+        m.pills.Push({ bg: bg, icon: ic, label: l, key: it.key })
+        x = x + w + 8
+    end for
+
+    ' The profile button, at the right.
+    size = t.headerAvatar
+    g = m.layer.CreateChild("Group")
+    g.translation = [1920 - t.leftPad - size, top + (t.headerH - size) \ 2]
+    avatarTag = ""
+    s = readSessions()[m.global.userId]
+    if s <> invalid then avatarTag = safeStr(s.imageTag)
+    g.appendChild(makeAvatar(m.global.userId, m.global.userName, avatarTag, size, true))
+    ring = makeShape(g, "pkg:/images/circle_ring.png", size + 16, size + 16, t.solid)
+    ring.translation = [-8, -8]
+    ring.visible = false
+    badge = g.CreateChild("Group")
+    badge.translation = [size - 22, -6]
+    makeShape(badge, "pkg:/images/circle_fill.png", 28, 28, t.warn)
+    bl = makeLabel(badge, "", 16, "semibold", t.onAccent)
+    bl.width = 28
+    bl.height = 28
+    bl.horizAlign = "center"
+    bl.vertAlign = "center"
+    m.profile = { ring: ring, badge: badge, label: bl }
+    paint()
+    paintBadge()
+end sub
+
+sub paintBadge()
+    if m.profile = invalid then return
+    n = m.global.requestsPending
+    if n = invalid then n = 0
+    m.profile.badge.visible = n > 0
+    text = n.ToStr()
+    if n > 9 then text = "9+"
+    m.profile.label.text = text
+end sub
+
+' The pills, then the profile button.
+function slotCount() as integer
+    return m.pills.Count() + 1
+end function
+
+function keyIndex(key as string) as integer
+    for i = 0 to m.pills.Count() - 1
+        if m.pills[i].key = key then return i
+    end for
+    return 0
+end function
+
+sub onOpen()
+    if m.top.open then m.index = keyIndex(m.top.currentKey)
+    paint()
+end sub
+
+sub paint()
+    t = th()
+    if m.profile = invalid then return
+    isOpen = m.top.open and not m.top.covered
+    for i = 0 to m.pills.Count() - 1
+        p = m.pills[i]
+        focused = isOpen and i = m.index
+        current = p.key = m.top.currentKey
+        fg = t.meta
+        p.bg.visible = focused or current
+        if focused
+            p.bg.blendColor = t.solid
+            p.bg.opacity = 1.0
+            fg = t.onSolid
+        else if current
+            p.bg.blendColor = t.white
+            p.bg.opacity = 0.14
+            fg = t.text
+        end if
+        style = "medium"
+        if focused or current then style = "semibold"
+        p.label.font = makeFont(24, style)
+        p.label.color = fg
+        if p.icon <> invalid then p.icon.blendColor = fg
+    end for
+    m.profile.ring.visible = isOpen and m.index = m.pills.Count()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or not m.top.open then return false
+    if key = "left"
+        if m.index > 0 then m.index = m.index - 1
+        paint()
+    else if key = "right"
+        if m.index < slotCount() - 1 then m.index = m.index + 1
+        paint()
+    else if key = "OK"
+        if m.index >= m.pills.Count()
+            m.top.chosen = "profile"
+        else
+            m.top.chosen = m.pills[m.index].key
+        end if
+    else if key = "back" and m.top.backExits
+        ' Let Back reach MainScene, which exits from Home.
+        return false
+    else if key = "down" or key = "back"
+        m.top.closeRequested = true
+    end if
+    return true
+end function

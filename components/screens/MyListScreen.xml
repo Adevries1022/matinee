@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- My List: the User's Jellyfin Favorites (movies and shows). See ADR 0005. -->
+<!-- The Watchlist screen: the Viewer's Jellyfin Favorites (movies and shows). See ADR 0005. -->
 <component name="MyListScreen" extends="Group">
   <interface>
     <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
@@ -9,7 +9,6 @@
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
-  <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
   <children>
     <Group id="layer" />
     <MarkupGrid

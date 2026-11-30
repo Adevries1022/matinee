@@ -1,24 +1,31 @@
-' Home's Rows, which each person can show, hide and reorder in Settings.
-' The saved pref "homeRows" is an array of { id, on } in the person's
-' order; an empty or missing value means the defaults below. Rows added in
-' a later version and missing from a saved list are appended with their
-' default. The Activity queue Row is separate ("Show queue on Home").
+' Home's Rows under Up Next, which each Viewer can show, hide and reorder
+' in Playback & Home. The saved pref "homeRows" is an array of { id, on }
+' in the Viewer's order; an empty or missing value means the defaults
+' below. Rows added in a later version and missing from a saved list are
+' appended with their default. A list saved before the Redesign (it has
+' no Just arrived) starts again from the defaults, since its Rows (Ready
+' to watch, Recently added, the Seerr Rows) are gone. The Activity queue
+' Row is separate ("Show queue on Home").
 
 function homeRowCatalog() as object
     return [
-        { id: "ready", label: "Ready to watch", on: true },
         { id: "resume", label: "Continue watching", on: true },
-        { id: "nextup", label: "Next up", on: true },
-        { id: "recent", label: "Recently added", on: true },
-        { id: "collections", label: "Collections", on: false },
-        { id: "seerrTrending", label: "Trending to request", on: false },
-        { id: "seerrUpcoming", label: "Coming soon to request", on: false },
-        { id: "picked", label: "Picked for you", on: true },
-        { id: "rated", label: "Highly rated", on: true }
+        { id: "arrived", label: "Just arrived", on: true },
+        { id: "onitsway", label: "On its way", on: true },
+        { id: "watchlist", label: "Watchlist", on: true },
+        { id: "nextup", label: "Next up", on: false },
+        { id: "picked", label: "Picked for you", on: false },
+        { id: "rated", label: "Highly rated", on: false },
+        { id: "collections", label: "Collections", on: false }
     ]
 end function
 
-' The person's Rows in order, as { id, label, on }, including hidden ones.
+' Rows that need Seerr signed in.
+function homeRowNeedsSeerr(id as string) as boolean
+    return id = "onitsway"
+end function
+
+' The Viewer's Rows in order, as { id, label, on }, including hidden ones.
 function homeRowsFor(prefs as object) as object
     catalog = homeRowCatalog()
     byId = {}
@@ -29,6 +36,7 @@ function homeRowsFor(prefs as object) as object
     seen = {}
     saved = invalid
     if prefs <> invalid then saved = prefs.homeRows
+    if type(saved) = "roArray" and not savedHasArrived(saved) then saved = invalid
     if type(saved) = "roArray"
         for each s in saved
             if s <> invalid and byId.DoesExist(safeStr(s.id)) and not seen.DoesExist(safeStr(s.id))
@@ -44,7 +52,14 @@ function homeRowsFor(prefs as object) as object
     return out
 end function
 
-' True when the Row with this id is shown for this person.
+function savedHasArrived(saved as object) as boolean
+    for each s in saved
+        if s <> invalid and safeStr(s.id) = "arrived" then return true
+    end for
+    return false
+end function
+
+' True when the Row with this id is shown for this Viewer.
 function homeRowOn(prefs as object, id as string) as boolean
     for each r in homeRowsFor(prefs)
         if r.id = id then return r.on

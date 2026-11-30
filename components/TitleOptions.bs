@@ -1,5 +1,5 @@
 ' Title Options: a list of actions for one title, drawn like the Track
-' Picker. Watched and My List changes are saved here; the screen hears
+' Picker. Watched and Watchlist changes are saved here; the screen hears
 ' about them through "changed". Playing and opening a show go back to the
 ' screen through "done", which also fires whenever the panel closes.
 ' Marking a whole show or season asks first. "Remove from Continue watching"
@@ -66,9 +66,9 @@ sub buildRows()
     end if
     if kind = "Movie" or kind = "Series"
         if c.favorite
-            m.rows.Push({ id: "unlist", icon: "mylist_on", label: "Remove from My List" })
+            m.rows.Push({ id: "unlist", icon: "mylist_on", label: "Remove from Watchlist" })
         else
-            m.rows.Push({ id: "list", icon: "mylist", label: "Add to My List" })
+            m.rows.Push({ id: "list", icon: "mylist", label: "Add to Watchlist" })
         end if
     end if
     if kind = "Episode" and c.seriesId <> "" and ctx = "row"
@@ -225,8 +225,8 @@ end sub
 function savedText(p as object) as string
     if p.what = "resume" then return "Removed from Continue watching"
     if p.what = "favorite"
-        if p.value then return "Added to My List"
-        return "Removed from My List"
+        if p.value then return "Added to Watchlist"
+        return "Removed from Watchlist"
     end if
     if p.value then return "Marked watched"
     return "Marked unwatched"

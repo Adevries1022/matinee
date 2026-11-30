@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The Profile Menu: what the profile button in the Header menu opens. -->
+<component name="ProfileMenu" extends="Group">
+  <interface>
+    <!-- items: [{ key, label, note, icon, count }] -->
+    <field id="items" type="array" onChange="build" />
+    <field id="chosen" type="string" alwaysNotify="true" />
+    <field id="closeRequested" type="boolean" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="ProfileMenu.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Group id="layer" />
+  </children>
+</component>

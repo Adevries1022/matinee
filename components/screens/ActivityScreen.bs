@@ -44,7 +44,6 @@ sub init()
     m.poll.observeField("fire", "loadQueue")
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("visible", "onVisible")
-    setupMenu("activity")
 
     if m.services.Count() = 0
         m.summary.text = "Set up Radarr or Sonarr in Settings " + Chr(8250) + " Servers & services."
@@ -398,7 +397,7 @@ sub restoreContentFocus()
 end sub
 
 sub onFocusChanged()
-    if m.top.hasFocus() and not menuIsOpen() then restoreContentFocus()
+    if m.top.hasFocus() then restoreContentFocus()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
@@ -420,11 +419,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
         paintBtns(m.confirmBtns, m.confirmCol)
-        return true
-    end if
-    if menuIsOpen() then return false
-    if key = "left" and (m.zone = "queue" or m.filter = 0)
-        openMenu()
         return true
     end if
     if m.zone = "filters"
