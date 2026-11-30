@@ -1,40 +1,30 @@
-' Settings (the Servers & services board). The section list on the left;
-' Themes opens its own screen. Servers & services lists Jellyfin, Seerr,
-' and Radarr and Sonarr once needed (see serviceNames) with a detail panel: address, API key or sign-in, four
-' option tiles, Test connection and Save. The services belong to the whole
-' TV, so they change only during Setup or when the Admin opens Settings from
-' the Admin Area's Services (unlocked); everyone can change their own Seerr
-' sign-in, Home Rows, Playback and Subtitles.
-' Zones: back, nav, list (services), detail (services), rows (other sections).
+' Services (the Servers & services board): the whole TV's Jellyfin, Seerr, and
+' Radarr and Sonarr once needed (see serviceNames), with a detail panel:
+' address, API key or sign-in, option tiles, Test connection and Save. The
+' services belong to the whole TV, so this screen opens only as step 3 of
+' Setup (setup) or from the Admin Area's Services (unlocked), until Phone
+' Link takes over adding them. A Viewer's own choices, including their
+' Seerr sign-in, are in Playback & Home.
+' Zones: back (finish during Setup), list (services), detail.
 
 sub init()
     m.chrome = m.top.findNode("chrome")
     m.content = m.top.findNode("content")
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.sections = [
-        { key: "services", label: "Servers & services" },
-        { key: "themes", label: "Themes" },
-        { key: "home", label: "Home" },
-        { key: "users", label: "Users" },
-        { key: "playback", label: "Playback & quality" },
-        { key: "subtitles", label: "Subtitles" },
-        { key: "about", label: "About this device" }
-    ]
-    m.section = 0
-    m.navIndex = 0
-    m.zone = "nav"
+    m.zone = "list"
+    m.built = false
+    m.svcRows = []
+    m.detailItems = []
     m.svcIndex = 0
     m.svcCount = 2
     m.arrByHand = false
     m.detailSvc = 0
     m.detailIndex = 0
-    m.rowIndex = 0
     m.panel = invalid
     m.status = {}
     m.extra = {}
     m.message = ""
     m.messageColor = ""
-    m.seenPrefs = m.global.prefsVersion
     m.detailPending = false
     m.detailTimer = m.top.findNode("detailTimer")
     m.detailTimer.observeField("fire", "flushDetail")
@@ -49,72 +39,50 @@ end sub
 sub build()
     t = th()
     m.chrome.removeChildrenIndex(m.chrome.getChildCount(), 0)
-    m.navBtns = []
     m.finish = invalid
     m.back = invalid
+    m.zone = "list"
+    blurb = "The whole TV" + Chr(8217) + "s services. Each Viewer signs in to Seerr themselves in Playback & Home " + Chr(8250) + " Requests."
     if m.top.setup
-        m.zone = "list"
         makeWordmark(m.chrome).translation = [80, 64]
         makeSteps(m.chrome, 3, 1840, 70)
         makeTitle(m.chrome, "Add services", 56).translation = [80, 150]
-        p = makeLabel(m.chrome, "Optional. Connect Seerr for requests, and Radarr or Sonarr to see downloads. You can do this later in Settings.", 22, "regular", t.meta)
-        p.translation = [80, 240]
-        p.width = 360
-        p.wrap = true
-        p.lineSpacing = 8
+        blurb = "Optional. Connect Seerr for requests, and Radarr or Sonarr to see downloads. You can do this later in the Admin Area" + Chr(8217) + "s Services."
         m.finish = makeBtn(m.chrome, { kind: "primary", text: "Finish", padX: 40 })
         m.finish.group.translation = [80, 470]
     else
-        backTo = "Home"
-        if m.top.unlocked then backTo = "Admin Area"
-        m.back = makeBackPill(m.chrome, backTo)
-        makeTitle(m.chrome, "Settings", 56).translation = [80, 150]
-        for i = 0 to m.sections.Count() - 1
-            b = makeBtn(m.chrome, { kind: "nav", text: m.sections[i].label, h: 64, size: 22, style: "regular", padX: 24, w: 360, align: "left" })
-            b.group.translation = [80, 260 + i * 72]
-            m.navBtns.Push(b)
-        end for
+        m.back = makeBackPill(m.chrome, "Admin Area")
+        makeTitle(m.chrome, "Services", 56).translation = [80, 150]
     end if
+    p = makeLabel(m.chrome, blurb, 22, "regular", t.meta)
+    p.translation = [80, 240]
+    p.width = 360
+    p.wrap = true
+    p.lineSpacing = 8
+    m.built = true
     startChecks()
     render()
 end sub
 
 sub paintFrame()
-    t = th()
-    for i = 0 to m.navBtns.Count() - 1
-        b = m.navBtns[i]
-        b.selected = (i = m.section)
-        paintBtn(b, m.zone = "nav" and i = m.navIndex)
-        b.label.width = 312
-        if b.selected
-            b.label.font = makeFont(22, "semibold")
-        else
-            b.label.font = makeFont(22, "regular")
-            b.label.color = t.meta
-        end if
-    end for
     if m.back <> invalid then paintBtn(m.back, m.zone = "back")
     if m.finish <> invalid then paintBtn(m.finish, m.zone = "finish")
 end sub
 
 sub render()
+    if not m.built then return
     m.detailPending = false
     m.detailTimer.control = "stop"
     m.content.removeChildrenIndex(m.content.getChildCount(), 0)
-    key = m.sections[m.section].key
-    if key = "services" or m.top.setup
-        renderServices()
-    else
-        renderRows()
-    end if
+    renderServices()
     paintFrame()
 end sub
 
 ' ---------- Servers & services ----------
 
 ' Radarr and Sonarr stay out of the list until they're saved on this TV,
-' while Seerr is signed in: "Set up from Seerr" adds them, and My Requests
-' shows download progress without them. They're listed for typing in by
+' while Seerr is signed in: "Set up from Seerr" adds them, and On its way
+' shows download progress through Seerr without them. They're listed for typing in by
 ' hand when Seerr isn't signed in or couldn't set them up.
 function serviceNames() as object
     names = ["jellyfin", "seerr"]
@@ -177,7 +145,6 @@ sub startChecks()
             arrRequest(n, "/rootfolder", {}, "onArrRoots", "GET", invalid, n)
         end if
     end for
-    apiRequest("/System/Info/Public", {}, "onServerInfo")
 end sub
 
 sub onArrStatus(event as object)
@@ -197,7 +164,7 @@ sub onArrStatus(event as object)
     else
         m.status[n] = { text: "Can" + Chr(8217) + "t reach", color: t.error }
     end if
-    if isServices() then render()
+    render()
 end sub
 
 sub onArrProfiles(event as object)
@@ -206,7 +173,7 @@ sub onArrProfiles(event as object)
     if res.ok and type(res.data) = "roArray"
         if res.data.Count() > 0 then m.extra[n + "Profile"] = safeStr(res.data[0].name)
     end if
-    if isServices() then render()
+    render()
 end sub
 
 sub onArrRoots(event as object)
@@ -215,7 +182,7 @@ sub onArrRoots(event as object)
     if res.ok and type(res.data) = "roArray"
         if res.data.Count() > 0 then m.extra[n + "Root"] = safeStr(res.data[0].path)
     end if
-    if isServices() then render()
+    render()
 end sub
 
 sub onSeerrMe(event as object)
@@ -234,44 +201,23 @@ sub onSeerrMe(event as object)
         else
             m.extra.seerrAuto = "Needs approval"
         end if
-        if isServices() then render()
+        render()
     end if
 end sub
 
-sub onServerInfo(event as object)
-    res = event.getData()
-    if res.ok and isValid(res.data)
-        m.extra.serverName = safeStr(res.data.ServerName)
-        m.extra.serverVersion = safeStr(res.data.Version)
-        if not isServices() and m.sections[m.section].key = "about" then render()
-    end if
-end sub
-
-function isServices() as boolean
-    return m.top.setup or m.sections[m.section].key = "services"
-end function
-
-function bitrateLabel(b as integer) as string
-    if b <= 0 then return "Auto"
-    return (b \ 1000000).ToStr() + " Mbps"
-end function
-
-' The four tiles for a service: { label, value, kind: "cycle" | "info" | "entry", key }
+' A service's tiles: { label, value, kind: "cycle" | "info" | "entry" |
+' "action", key }. All are the whole TV's; bitrate and Direct play are each
+' Viewer's own, in Playback & Home.
 function serviceTiles(name as string) as object
-    p = m.global.prefs
     if name = "jellyfin"
         away = readAway(readSetting("server"))
         if away = "" then away = "Not set"
-        dp = "Prefer"
-        if p.directPlay = "off" then dp = "Always transcode"
         views = m.global.views
         nViews = 0
         if views <> invalid then nViews = views.Count()
         return [
-            { label: "Remote address", value: away, kind: "entry", key: "serverAway" },
-            { label: "Max streaming bitrate", value: bitrateLabel(safeInt(p.maxBitrate)), kind: "cycle", key: "maxBitrate" },
-            { label: "Libraries shown", value: nViews.ToStr() + " movie and show libraries", kind: "info", key: "" },
-            { label: "Direct play", value: dp, kind: "cycle", key: "directPlay" }
+            { label: "Away address", value: away, kind: "entry", key: "serverAway" },
+            { label: "Libraries shown", value: nViews.ToStr() + " movie and show libraries", kind: "info", key: "" }
         ]
     else if name = "seerr"
         auto = m.extra.seerrAuto
@@ -530,17 +476,7 @@ sub detailOk()
     if it.kind = "tile"
         tl = it.tile
         if tl.kind = "info" then return
-        if tl.key = "maxBitrate"
-            steps = [0, 40000000, 20000000, 10000000, 6000000, 3000000]
-            cur = safeInt(m.global.prefs.maxBitrate)
-            setPref("maxBitrate", steps[(indexOf(steps, cur) + 1) mod steps.Count()])
-        else if tl.key = "directPlay"
-            if m.global.prefs.directPlay = "off"
-                setPref("directPlay", "prefer")
-            else
-                setPref("directPlay", "off")
-            end if
-        else if not admin
+        if not admin
             setMessage("The Admin changes this in the Admin Area.", t.warn)
             return
         else if tl.key = "arrFromSeerr"
@@ -549,7 +485,7 @@ sub detailOk()
         else if tl.key = "serverAway"
             away = readAway(readSetting("server"))
             if away = "" then away = "https://"
-            openEntry("serverAway", "Remote address", "The address that works outside your home, for example https://jellyfin.example.com", away, false)
+            openEntry("serverAway", "Away address", "The address that works outside your home, for example https://jellyfin.example.com", away, false)
             return
         else if tl.key = "seerrQuality"
             if readSetting("seerrQuality", "1080p") = "1080p"
@@ -836,234 +772,11 @@ sub closeEntry()
     m.top.setFocus(true)
 end sub
 
-' ---------- Other sections: a list of rows ----------
-
-function languageChoices() as object
-    return [["", "Any"], ["eng", "English"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["ita", "Italian"], ["por", "Portuguese"], ["dut", "Dutch"], ["jpn", "Japanese"], ["kor", "Korean"], ["chi", "Chinese"]]
-end function
-
-function sectionRows(key as string) as object
-    p = m.global.prefs
-    if key = "playback"
-        dp = "Prefer"
-        if p.directPlay = "off" then dp = "Always transcode"
-        return [
-            { label: "Max streaming bitrate", value: bitrateLabel(safeInt(p.maxBitrate)), kind: "cycle", key: "maxBitrate" },
-            { label: "Direct play", value: dp, kind: "cycle", key: "directPlay" },
-            { label: "Trailer previews on Home", value: "", kind: "toggle", key: "trailers", on: p.trailers <> false },
-            { label: "Trailer sound", value: "", kind: "toggle", key: "trailerSound", on: p.trailerSound <> false },
-            { label: "Start a title you stay on", value: "", kind: "toggle", key: "autoPlayTitle", on: isTrue(p.autoPlayTitle) },
-            { label: "Play the next episode automatically", value: "", kind: "toggle", key: "autoplayNext", on: p.autoplayNext <> false },
-            { label: "Skip intros automatically", value: "", kind: "toggle", key: "autoSkipIntro", on: isTrue(p.autoSkipIntro), hint: "Needs Intro Skipper on the server. The first episode you start still plays its intro." },
-            { label: "Ask if you" + Chr(8217) + "re still watching", value: "", kind: "toggle", key: "stillWatching", on: p.stillWatching <> false, hint: "After three episodes in a row without a button press" }
-        ]
-    else if key = "home"
-        ' Each person's Home Rows in their order, then Reset to default.
-        rows = []
-        for each hr in homeRowsFor(p)
-            note = ""
-            if Left(hr.id, 5) = "seerr" and m.global.seerrState <> "ready" then note = "Needs Seerr"
-            rows.Push({ label: hr.label, value: note, kind: "homeRow", key: hr.id, on: hr.on })
-        end for
-        rows.Push({ label: "Reset to default", value: "The usual Rows in the usual order", kind: "reset", key: "homeReset" })
-        return rows
-    else if key = "subtitles"
-        mode = "Server default"
-        if p.subtitles = "on" then mode = "On"
-        if p.subtitles = "off" then mode = "Off"
-        lang = "Any"
-        for each l in languageChoices()
-            if l[0] = safeStr(p.subtitleLang) then lang = l[1]
-        end for
-        return [
-            { label: "Subtitles", value: mode, kind: "cycle", key: "subtitles" },
-            { label: "Preferred language", value: lang, kind: "cycle", key: "subtitleLang" },
-            { label: "Size and style", value: "Roku settings " + Chr(8250) + " Accessibility " + Chr(8250) + " Captions style", kind: "info", key: "" }
-        ]
-    else if key = "users"
-        ' Who appears on Who's watching, and forgetting a sign-in, are in the
-        ' Admin Area's Viewers on this TV.
-        return [
-            { label: "Switch user", value: "Who" + Chr(8217) + "s watching", kind: "action", key: "switchUser" },
-            { label: "Sign out of " + m.global.userName, value: "", kind: "action", key: "signout" }
-        ]
-    end if
-    ' About this device
-    di = CreateObject("roDeviceInfo")
-    app = CreateObject("roAppInfo")
-    ip = ""
-    addrs = di.GetIPAddrs()
-    for each k in addrs
-        if ip = "" then ip = addrs[k]
-    end for
-    server = m.extra.serverName
-    if server = invalid then server = ""
-    ver = m.extra.serverVersion
-    if ver <> invalid then server = server + " " + Chr(183) + " Jellyfin " + ver
-    who = m.global.userName
-    if adminClaimed() and isTvAdmin() then who = who + " (Admin)"
-    return [
-        { label: "Matinee", value: "Version " + app.GetVersion(), kind: "info", key: "" },
-        { label: "Roku", value: di.GetModelDisplayName() + " (" + di.GetModel() + ")", kind: "info", key: "" },
-        { label: "Roku OS", value: di.GetOSVersion().major + "." + di.GetOSVersion().minor, kind: "info", key: "" },
-        { label: "Network address", value: ip, kind: "info", key: "" },
-        { label: "Jellyfin server", value: server, kind: "info", key: "" },
-        { label: "Signed in as", value: who, kind: "info", key: "" }
-    ]
-end function
-
-sub renderRows()
-    t = th()
-    c = m.content
-    key = m.sections[m.section].key
-    h = makeLabel(c, m.sections[m.section].label, 28, "semibold", t.text)
-    h.translation = [500, 150]
-    h.height = 66
-    h.vertAlign = "center"
-    m.rows = sectionRows(key)
-    m.rowNodes = []
-    ' Home lists every Row, so its rows are shorter to fit on screen.
-    rowH = 76
-    gap = 12
-    if key = "home"
-        rowH = 62
-        gap = 8
-    end if
-    y = 236
-    for i = 0 to m.rows.Count() - 1
-        r = m.rows[i]
-        g = c.CreateChild("Group")
-        g.translation = [500, y]
-        makeBox(g, 1340, rowH, 14, t.panel)
-        ring = makeFocusRing(g, 1340, rowH, 14)
-        l = makeLabel(g, r.label, 22, "regular", t.text)
-        if r.hint <> invalid
-            l.translation = [28, 8]
-            l.height = 36
-            hl = makeLabel(g, r.hint, 16, "regular", t.hint)
-            hl.translation = [28, 44]
-            hl.width = 1200
-        else
-            l.translation = [28, 0]
-            l.height = rowH
-        end if
-        l.vertAlign = "center"
-        if r.kind = "toggle" or r.kind = "homeRow"
-            tg = makeToggle(g)
-            tg.group.translation = [1340 - 28 - 56, (rowH - 32) \ 2]
-            setToggle(tg, r.on)
-            if r.value <> ""
-                ' A note such as "Needs Seerr", just left of the switch.
-                v = makeLabel(g, r.value, 18, "regular", t.muted)
-                v.translation = [500, 0]
-                v.width = 1340 - 28 - 56 - 24 - 500
-                v.height = rowH
-                v.horizAlign = "right"
-                v.vertAlign = "center"
-            end if
-        else
-            v = makeLabel(g, r.value, 20, "semibold", t.meta)
-            v.translation = [500, 0]
-            v.width = 812
-            v.height = rowH
-            v.horizAlign = "right"
-            v.vertAlign = "center"
-            if r.kind = "info" or r.kind = "reset" then v.font = makeFont(20, "regular")
-        end if
-        m.rowNodes.Push(ring)
-        y = y + rowH + gap
-    end for
-    if key = "subtitles"
-        note = makeLabel(c, "Subtitles you pick while watching are remembered for the rest of that session.", 18, "regular", t.muted)
-        note.translation = [500, y + 12]
-    else if key = "home"
-        note = makeLabel(c, "Just for you. OK shows or hides a Row. Rewind and Fast-forward move it up or down.", 18, "regular", t.muted)
-        note.translation = [500, y + 8]
-    end if
-    if m.rowIndex >= m.rows.Count() then m.rowIndex = 0
-    paintRows()
-end sub
-
-sub paintRows()
-    for i = 0 to m.rowNodes.Count() - 1
-        m.rowNodes[i].visible = (m.zone = "rows" and i = m.rowIndex)
-    end for
-end sub
-
-sub rowOk()
-    r = m.rows[m.rowIndex]
-    p = m.global.prefs
-    if r.kind = "info" then return
-    if r.kind = "action"
-        m.top.navigate = { action: r.key }
-        return
-    end if
-    if r.kind = "homeRow"
-        list = homeRowsFor(p)
-        list[m.rowIndex].on = not r.on
-        saveHomeRows(list)
-    else if r.kind = "reset"
-        setPref("homeRows", [])
-    else if r.kind = "toggle"
-        setPref(r.key, not r.on)
-    else if r.key = "maxBitrate"
-        steps = [0, 40000000, 20000000, 10000000, 6000000, 3000000]
-        setPref("maxBitrate", steps[(indexOf(steps, safeInt(p.maxBitrate)) + 1) mod steps.Count()])
-    else if r.key = "directPlay"
-        if p.directPlay = "off"
-            setPref("directPlay", "prefer")
-        else
-            setPref("directPlay", "off")
-        end if
-    else if r.key = "subtitles"
-        modes = ["auto", "on", "off"]
-        setPref("subtitles", modes[(indexOf(modes, safeStr(p.subtitles)) + 1) mod 3])
-    else if r.key = "subtitleLang"
-        langs = languageChoices()
-        codes = []
-        for each l in langs
-            codes.Push(l[0])
-        end for
-        setPref("subtitleLang", codes[(indexOf(codes, safeStr(p.subtitleLang)) + 1) mod codes.Count()])
-    end if
-    m.seenPrefs = m.global.prefsVersion
-    render()
-end sub
-
-' Save Home's Rows as { id, on } in the shown order.
-sub saveHomeRows(list as object)
-    saved = []
-    for each hr in list
-        saved.Push({ id: hr.id, on: hr.on })
-    end for
-    setPref("homeRows", saved)
-end sub
-
-' Rewind (-1) or Fast-forward (+1) on a Home Row moves it up or down.
-' Focus stays on the moved Row.
-sub moveHomeRow(delta as integer)
-    if m.rows[m.rowIndex].kind <> "homeRow" then return
-    list = homeRowsFor(m.global.prefs)
-    target = m.rowIndex + delta
-    if target < 0 or target > list.Count() - 1 then return
-    moved = list[m.rowIndex]
-    list[m.rowIndex] = list[target]
-    list[target] = moved
-    saveHomeRows(list)
-    m.rowIndex = target
-    m.seenPrefs = m.global.prefsVersion
-    render()
-end sub
-
 ' ---------- Focus & keys ----------
 
 sub onRefresh()
-    ' Back from Themes or a sign-in: redraw with the current look and state.
-    if m.global.prefsVersion <> m.seenPrefs
-        m.seenPrefs = m.global.prefsVersion
-        build()
-        return
-    end if
+    ' Back from a Seerr sign-in: redraw with the current state.
+    if not m.built then return
     loadDrafts()
     startChecks()
     render()
@@ -1073,86 +786,28 @@ sub onFocusChanged()
     if m.top.hasFocus() and m.panel <> invalid then m.panel.setFocus(true)
 end sub
 
-sub openSection(i as integer)
-    if m.sections[i].key = "themes"
-        m.top.navigate = { action: "themes" }
-        return
-    end if
-    m.section = i
-    m.rowIndex = 0
-    m.detailIndex = 0
-    m.message = ""
-    m.messageColor = ""
-    render()
-end sub
-
 function onKeyEvent(key as string, press as boolean) as boolean
-    if not press or m.panel <> invalid then return false
-    if m.zone = "back"
+    if not press or m.panel <> invalid or not m.built then return false
+    if m.zone = "back" or m.zone = "finish"
+        ' The back pill (Finish during Setup) is left of the services.
         if key = "OK"
             m.top.navigate = { action: "back" }
-        else if key = "down"
-            m.zone = "nav"
-            paintFrame()
-        end if
-        return key <> "back"
-    else if m.zone = "finish"
-        if key = "OK"
-            m.top.navigate = { action: "back" }
-        else if key = "right"
+        else if key = "right" or (key = "down" and m.zone = "back")
             m.zone = "list"
-            render()
+            paintServices()
+            paintFrame()
         end if
         return key <> "back"
-    else if m.zone = "nav"
-        if key = "up"
-            if m.navIndex = 0
-                m.zone = "back"
-            else
-                m.navIndex = m.navIndex - 1
-            end if
-            paintFrame()
-        else if key = "down"
-            if m.navIndex < m.sections.Count() - 1 then m.navIndex = m.navIndex + 1
-            paintFrame()
-        else if key = "OK" or key = "right"
-            if m.sections[m.navIndex].key = "themes"
-                if key = "OK" then openSection(m.navIndex)
-                return true
-            end if
-            if m.navIndex <> m.section then openSection(m.navIndex)
-            if key = "right" or isServices() or m.sections[m.section].key <> "themes"
-                if isServices()
-                    m.zone = "list"
-                else
-                    m.zone = "rows"
-                end if
-                render()
-            end if
-        else
-            return false
-        end if
-        return true
-    else if m.zone = "rows"
-        if key = "up"
-            if m.rowIndex > 0 then m.rowIndex = m.rowIndex - 1
-            paintRows()
-        else if key = "down"
-            if m.rowIndex < m.rows.Count() - 1 then m.rowIndex = m.rowIndex + 1
-            paintRows()
-        else if key = "OK"
-            rowOk()
-        else if (key = "rewind" or key = "fastforward") and m.sections[m.section].key = "home"
-            if key = "rewind" then moveHomeRow(-1) else moveHomeRow(1)
-        else if key = "left" or key = "back"
-            m.zone = "nav"
-            render()
-        else
-            return false
-        end if
-        return true
     else if m.zone = "list"
         if key = "up"
+            if m.svcIndex = 0 and m.back <> invalid
+                ' Up from the first service reaches the back pill.
+                m.zone = "back"
+                flushDetail()
+                paintServices()
+                paintFrame()
+                return true
+            end if
             if m.svcIndex > 0 then m.svcIndex = m.svcIndex - 1
             refreshDetail()
         else if key = "down"
@@ -1167,17 +822,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 m.detailIndex = 0
                 paintServices()
             end if
-        else if key = "left" or key = "back"
-            if m.top.setup
-                m.zone = "finish"
-            else
-                m.zone = "nav"
-            end if
+        else if key = "left"
+            if m.top.setup then m.zone = "finish" else m.zone = "back"
             flushDetail()
             paintServices()
             paintFrame()
-            if key = "back" and m.top.setup then return false
         else
+            ' Back leaves (MainScene pops the screen).
             return false
         end if
         return true

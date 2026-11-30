@@ -871,7 +871,7 @@ sub setFavorite(itemId as string, isOn as boolean, callback = "onIgnore" as stri
 end sub
 
 ' ================= Radarr and Sonarr =================
-' Set up per TV in Settings > Servers & services: "<name>Url", "<name>Key"
+' Set up per TV in the Admin Area's Services: "<name>Url", "<name>Key"
 ' and "<name>Enabled" in the registry, where name is "radarr" or "sonarr".
 
 function arrService(name as string) as object

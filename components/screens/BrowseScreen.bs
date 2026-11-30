@@ -1017,7 +1017,7 @@ sub onRefresh()
             m.top.navigate = { action: "rebuildHome" }
             return
         end if
-        ' Home's Rows were shown, hidden or moved in Settings.
+        ' Home's Rows were shown, hidden or moved in Playback & Home.
         if m.rowDefs <> invalid and homeRowsKey() <> m.seenRows then m.homeDirty = true
     end if
     if m.homeDirty

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Playback & Home: the Viewer's own choices that aren't Theme or
+     Accessibility settings. A section list on the left (Playback & quality,
+     Auto-play & trailers, Subtitles, Home, Requests) and the section's rows
+     on the right. Opened from the Profile Menu. -->
+<component name="PlaybackHomeScreen" extends="Group">
+  <interface>
+    <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="PlaybackHomeScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/HomeRows.bs" />
+  <children>
+    <Group id="chrome" />
+    <Group id="content" />
+    <Timer id="startTimer" duration="0.01" repeat="false" />
+  </children>
+</component>

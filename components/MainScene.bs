@@ -243,7 +243,7 @@ sub startUser(admin as boolean)
     ' Step 3 of setup, once per server, for an Administrator who just signed in.
     if admin and m.offerServices and readSetting("servicesOffered_" + sessionsKey(), "") = ""
         writeSetting("servicesOffered_" + sessionsKey(), "true")
-        s = CreateObject("roSGNode", "SettingsScreen")
+        s = CreateObject("roSGNode", "ServicesScreen")
         s.setup = true
         pushScreen(s)
     end if
@@ -926,8 +926,8 @@ sub navigateTo(nav as dynamic)
     else if a = "pinSwitchViewer"
         popScreen(false)
         pushScreen(CreateObject("roSGNode", "WhoScreen"))
-    else if a = "adminSettings"
-        st = CreateObject("roSGNode", "SettingsScreen")
+    else if a = "editServices"
+        st = CreateObject("roSGNode", "ServicesScreen")
         st.unlocked = true
         pushScreen(st)
     else if a = "addViewer"
@@ -944,9 +944,9 @@ sub navigateTo(nav as dynamic)
         lib.kind = a
         pushScreen(lib)
         lib.begin = true
-    else if a = "settings"
+    else if a = "playbackHome"
         popTo(1)
-        pushScreen(CreateObject("roSGNode", "SettingsScreen"))
+        pushScreen(CreateObject("roSGNode", "PlaybackHomeScreen"))
     else if a = "themes"
         pushScreen(CreateObject("roSGNode", "ThemesScreen"))
     else if a = "seerrSignIn"

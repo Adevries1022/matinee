@@ -1,0 +1,387 @@
+' Playback & Home: the Viewer's own choices that aren't Theme or
+' Accessibility settings, opened from the Profile Menu. The section list on
+' the left; the section's rows on the right:
+'   Playback & quality: bitrate, Direct play, the next episode, Skip intros
+'     and Still watching?
+'   Auto-play & trailers: Trailer Previews, Trailer sound and Auto-play
+'   Subtitles: on, off or the server's default, and a language
+'   Home: show, hide and reorder Home's Rows
+'   Requests: this Viewer's own Seerr sign-in
+' Everything here is per Viewer (prefs) except the Seerr sign-in, which is
+' per Viewer too. Settings for the whole TV are in the Admin Area.
+' Zones: back (the back pill), nav (sections), rows.
+
+sub init()
+    m.chrome = m.top.findNode("chrome")
+    m.content = m.top.findNode("content")
+    m.sections = [
+        { key: "playback", label: "Playback & quality" },
+        { key: "autoplay", label: "Auto-play & trailers" },
+        { key: "subtitles", label: "Subtitles" },
+        { key: "home", label: "Home" },
+        { key: "requests", label: "Requests" }
+    ]
+    m.section = 0
+    m.navIndex = 0
+    m.zone = "nav"
+    m.rowIndex = 0
+    m.rows = []
+    m.rowNodes = []
+    m.navBtns = []
+    m.back = invalid
+    m.built = false
+    m.seenPrefs = m.global.prefsVersion
+    m.global.observeField("seerrState", "onSeerrState")
+    ' Build after the screen is on the stack, so nothing paints before it exists.
+    t = m.top.findNode("startTimer")
+    t.observeField("fire", "build")
+    t.control = "start"
+end sub
+
+' ---------- Frame ----------
+
+sub build()
+    t = th()
+    m.chrome.removeChildrenIndex(m.chrome.getChildCount(), 0)
+    m.navBtns = []
+    m.back = makeBackPill(m.chrome, "Home")
+    makeTitle(m.chrome, "Playback & Home", 56).translation = [80, 150]
+    for i = 0 to m.sections.Count() - 1
+        b = makeBtn(m.chrome, { kind: "nav", text: m.sections[i].label, h: 64, size: 22, style: "regular", padX: 24, w: 360, align: "left" })
+        b.group.translation = [80, 260 + i * 72]
+        m.navBtns.Push(b)
+    end for
+    ' Which Matinee and Roku this is, for when someone asks.
+    di = CreateObject("roDeviceInfo")
+    app = CreateObject("roAppInfo")
+    about = makeLabel(m.chrome, "Matinee " + app.GetVersion() + " " + Chr(183) + " " + di.GetModelDisplayName(), 16, "regular", t.faint)
+    about.translation = [80, 1000]
+    about.width = 360
+    m.built = true
+    render()
+end sub
+
+sub paintFrame()
+    if not m.built then return
+    t = th()
+    for i = 0 to m.navBtns.Count() - 1
+        b = m.navBtns[i]
+        b.selected = (i = m.section)
+        paintBtn(b, m.zone = "nav" and i = m.navIndex)
+        b.label.width = 312
+        if b.selected
+            b.label.font = makeFont(22, "semibold")
+        else
+            b.label.font = makeFont(22, "regular")
+            b.label.color = t.meta
+        end if
+    end for
+    paintBtn(m.back, m.zone = "back")
+end sub
+
+sub render()
+    if not m.built then return
+    m.content.removeChildrenIndex(m.content.getChildCount(), 0)
+    renderRows()
+    paintFrame()
+end sub
+
+' ---------- Rows ----------
+
+function languageChoices() as object
+    return [["", "Any"], ["eng", "English"], ["spa", "Spanish"], ["fre", "French"], ["ger", "German"], ["ita", "Italian"], ["por", "Portuguese"], ["dut", "Dutch"], ["jpn", "Japanese"], ["kor", "Korean"], ["chi", "Chinese"]]
+end function
+
+function bitrateLabel(b as integer) as string
+    if b <= 0 then return "Auto"
+    return (b \ 1000000).ToStr() + " Mbps"
+end function
+
+function indexOf(list as object, value as dynamic) as integer
+    for i = 0 to list.Count() - 1
+        if list[i] = value then return i
+    end for
+    return -1
+end function
+
+' One section's rows: { label, value, kind, key, on, hint }. kind is
+' "cycle" (OK picks the next value), "toggle", "homeRow", "reset",
+' "action" (navigates) or "info".
+function sectionRows(key as string) as object
+    p = m.global.prefs
+    if key = "playback"
+        dp = "Prefer"
+        if p.directPlay = "off" then dp = "Always transcode"
+        return [
+            { label: "Max streaming bitrate", value: bitrateLabel(safeInt(p.maxBitrate)), kind: "cycle", key: "maxBitrate" },
+            { label: "Direct play", value: dp, kind: "cycle", key: "directPlay" },
+            { label: "Play the next episode automatically", value: "", kind: "toggle", key: "autoplayNext", on: p.autoplayNext <> false },
+            { label: "Skip intros automatically", value: "", kind: "toggle", key: "autoSkipIntro", on: isTrue(p.autoSkipIntro), hint: "Needs Intro Skipper on the server. The first episode you start still plays its intro." },
+            { label: "Ask if you" + Chr(8217) + "re still watching", value: "", kind: "toggle", key: "stillWatching", on: p.stillWatching <> false, hint: "After three episodes in a row without a button press" }
+        ]
+    else if key = "autoplay"
+        return [
+            { label: "Trailer previews on Home", value: "", kind: "toggle", key: "trailers", on: p.trailers <> false, hint: "Up Next" + Chr(8217) + "s trailer plays behind it after 5 seconds, when the server has one" },
+            { label: "Trailer sound", value: "", kind: "toggle", key: "trailerSound", on: p.trailerSound <> false, hint: "Play turns a trailer" + Chr(8217) + "s sound on or off while it plays" },
+            { label: "Start a title you stay on", value: "", kind: "toggle", key: "autoPlayTitle", on: isTrue(p.autoPlayTitle), hint: "Up Next or the Hero plays when its trailer ends, or after 12 seconds" }
+        ]
+    else if key = "subtitles"
+        mode = "Server default"
+        if p.subtitles = "on" then mode = "On"
+        if p.subtitles = "off" then mode = "Off"
+        lang = "Any"
+        for each l in languageChoices()
+            if l[0] = safeStr(p.subtitleLang) then lang = l[1]
+        end for
+        return [
+            { label: "Subtitles", value: mode, kind: "cycle", key: "subtitles" },
+            { label: "Preferred language", value: lang, kind: "cycle", key: "subtitleLang" },
+            { label: "Size and style", value: "Roku settings " + Chr(8250) + " Accessibility " + Chr(8250) + " Captions style", kind: "info", key: "" }
+        ]
+    else if key = "home"
+        ' The Viewer's Home Rows in their order, then Reset to default.
+        rows = []
+        for each hr in homeRowsFor(p)
+            note = ""
+            if homeRowNeedsSeerr(hr.id) and m.global.seerrState <> "ready" then note = "Needs Seerr"
+            rows.Push({ label: hr.label, value: note, kind: "homeRow", key: hr.id, on: hr.on })
+        end for
+        rows.Push({ label: "Reset to default", value: "The usual Rows in the usual order", kind: "reset", key: "homeReset" })
+        return rows
+    end if
+    ' Requests: this Viewer's Seerr sign-in. Seerr's address is the Admin's.
+    st = m.global.seerrState
+    if st = "ready"
+        return [{ label: "Seerr", value: "Signed in as " + m.global.userName, kind: "action", key: "seerrSignOut", hint: "Your Requests are sent in your name. OK signs you out of Seerr on this TV." }]
+    else if st = "signedOut"
+        return [{ label: "Seerr", value: "Not signed in", kind: "action", key: "seerrSignIn", hint: "OK signs you in with your Jellyfin account, so you can make Requests." }]
+    end if
+    return [{ label: "Seerr", value: "Not set up", kind: "info", key: "", hint: "The Admin adds Seerr in the Admin Area" + Chr(8217) + "s Services." }]
+end function
+
+sub renderRows()
+    t = th()
+    c = m.content
+    key = m.sections[m.section].key
+    h = makeLabel(c, m.sections[m.section].label, 28, "semibold", t.text)
+    h.translation = [500, 150]
+    h.height = 66
+    h.vertAlign = "center"
+    m.rows = sectionRows(key)
+    m.rowNodes = []
+    ' Home lists every Row, so its rows are shorter to fit on screen.
+    rowH = 76
+    gap = 12
+    if key = "home"
+        rowH = 62
+        gap = 8
+    end if
+    y = 236
+    for i = 0 to m.rows.Count() - 1
+        r = m.rows[i]
+        g = c.CreateChild("Group")
+        g.translation = [500, y]
+        makeBox(g, 1340, rowH, 14, t.panel)
+        ring = makeFocusRing(g, 1340, rowH, 14)
+        l = makeLabel(g, r.label, 22, "regular", t.text)
+        if r.hint <> invalid
+            l.translation = [28, 8]
+            l.height = 36
+            hl = makeLabel(g, r.hint, 16, "regular", t.hint)
+            hl.translation = [28, 44]
+            hl.width = 1000
+        else
+            l.translation = [28, 0]
+            l.height = rowH
+        end if
+        l.vertAlign = "center"
+        if r.kind = "toggle" or r.kind = "homeRow"
+            tg = makeToggle(g)
+            tg.group.translation = [1340 - 28 - 56, (rowH - 32) \ 2]
+            setToggle(tg, r.on)
+            if r.value <> ""
+                ' A note such as "Needs Seerr", just left of the switch.
+                v = makeLabel(g, r.value, 18, "regular", t.muted)
+                v.translation = [500, 0]
+                v.width = 1340 - 28 - 56 - 24 - 500
+                v.height = rowH
+                v.horizAlign = "right"
+                v.vertAlign = "center"
+            end if
+        else
+            v = makeLabel(g, r.value, 20, "semibold", t.meta)
+            v.translation = [500, 0]
+            v.width = 812
+            v.height = rowH
+            v.horizAlign = "right"
+            v.vertAlign = "center"
+            if r.kind = "info" or r.kind = "reset" then v.font = makeFont(20, "regular")
+        end if
+        m.rowNodes.Push(ring)
+        y = y + rowH + gap
+    end for
+    if key = "subtitles"
+        note = makeLabel(c, "Subtitles you pick while watching are remembered for the rest of that session.", 18, "regular", t.muted)
+        note.translation = [500, y + 12]
+    else if key = "home"
+        note = makeLabel(c, "Just for you. OK shows or hides a Row. Rewind and Fast-forward move it up or down.", 18, "regular", t.muted)
+        note.translation = [500, y + 8]
+    end if
+    if m.rowIndex >= m.rows.Count() then m.rowIndex = 0
+    paintRows()
+end sub
+
+sub paintRows()
+    for i = 0 to m.rowNodes.Count() - 1
+        m.rowNodes[i].visible = (m.zone = "rows" and i = m.rowIndex)
+    end for
+end sub
+
+sub rowOk()
+    if m.rowIndex > m.rows.Count() - 1 then return
+    r = m.rows[m.rowIndex]
+    p = m.global.prefs
+    if r.kind = "info" then return
+    if r.kind = "action"
+        if r.key = "seerrSignOut"
+            m.top.navigate = { action: "seerrSignedOut" }
+        else
+            m.top.navigate = { action: r.key }
+        end if
+        return
+    end if
+    if r.kind = "homeRow"
+        list = homeRowsFor(p)
+        list[m.rowIndex].on = not r.on
+        saveHomeRows(list)
+    else if r.kind = "reset"
+        setPref("homeRows", [])
+    else if r.kind = "toggle"
+        setPref(r.key, not r.on)
+    else if r.key = "maxBitrate"
+        steps = [0, 40000000, 20000000, 10000000, 6000000, 3000000]
+        setPref("maxBitrate", steps[(indexOf(steps, safeInt(p.maxBitrate)) + 1) mod steps.Count()])
+    else if r.key = "directPlay"
+        if p.directPlay = "off"
+            setPref("directPlay", "prefer")
+        else
+            setPref("directPlay", "off")
+        end if
+    else if r.key = "subtitles"
+        modes = ["auto", "on", "off"]
+        setPref("subtitles", modes[(indexOf(modes, safeStr(p.subtitles)) + 1) mod 3])
+    else if r.key = "subtitleLang"
+        codes = []
+        for each l in languageChoices()
+            codes.Push(l[0])
+        end for
+        setPref("subtitleLang", codes[(indexOf(codes, safeStr(p.subtitleLang)) + 1) mod codes.Count()])
+    end if
+    m.seenPrefs = m.global.prefsVersion
+    render()
+end sub
+
+' Save Home's Rows as { id, on } in the shown order.
+sub saveHomeRows(list as object)
+    saved = []
+    for each hr in list
+        saved.Push({ "id": hr.id, "on": hr.on })
+    end for
+    setPref("homeRows", saved)
+end sub
+
+' Rewind (-1) or Fast-forward (+1) on a Home Row moves it up or down.
+' Focus stays on the moved Row.
+sub moveHomeRow(delta as integer)
+    if m.rowIndex > m.rows.Count() - 1 then return
+    if m.rows[m.rowIndex].kind <> "homeRow" then return
+    list = homeRowsFor(m.global.prefs)
+    target = m.rowIndex + delta
+    if target < 0 or target > list.Count() - 1 then return
+    moved = list[m.rowIndex]
+    list[m.rowIndex] = list[target]
+    list[target] = moved
+    saveHomeRows(list)
+    m.rowIndex = target
+    m.seenPrefs = m.global.prefsVersion
+    render()
+end sub
+
+' ---------- Refresh ----------
+
+sub onRefresh()
+    ' Back from a Seerr sign-in, or the Theme changed: redraw.
+    if not m.built then return
+    if m.global.prefsVersion <> m.seenPrefs
+        m.seenPrefs = m.global.prefsVersion
+        build()
+        return
+    end if
+    render()
+end sub
+
+' Signing in or out of Seerr changes the Requests section and Home's notes.
+sub onSeerrState()
+    render()
+end sub
+
+' ---------- Keys ----------
+
+sub openSection(i as integer)
+    if i <> m.section
+        m.section = i
+        m.rowIndex = 0
+    end if
+    m.zone = "rows"
+    render()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or not m.built then return false
+    if m.zone = "back"
+        if key = "OK"
+            m.top.navigate = { action: "back" }
+        else if key = "down"
+            m.zone = "nav"
+            paintFrame()
+        end if
+        return key <> "back"
+    else if m.zone = "nav"
+        if key = "up"
+            if m.navIndex = 0
+                m.zone = "back"
+            else
+                m.navIndex = m.navIndex - 1
+            end if
+            paintFrame()
+        else if key = "down"
+            if m.navIndex < m.sections.Count() - 1 then m.navIndex = m.navIndex + 1
+            paintFrame()
+        else if key = "OK" or key = "right"
+            openSection(m.navIndex)
+        else
+            return false
+        end if
+        return true
+    else if m.zone = "rows"
+        if key = "up"
+            if m.rowIndex > 0 then m.rowIndex = m.rowIndex - 1
+            paintRows()
+        else if key = "down"
+            if m.rowIndex < m.rows.Count() - 1 then m.rowIndex = m.rowIndex + 1
+            paintRows()
+        else if key = "OK"
+            rowOk()
+        else if (key = "rewind" or key = "fastforward") and m.sections[m.section].key = "home"
+            if key = "rewind" then moveHomeRow(-1) else moveHomeRow(1)
+        else if key = "left" or key = "back"
+            m.zone = "nav"
+            m.navIndex = m.section
+            render()
+        else
+            return false
+        end if
+        return true
+    end if
+    return false
+end function

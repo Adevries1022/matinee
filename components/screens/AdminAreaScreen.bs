@@ -278,7 +278,7 @@ sub onPoll()
     if sectionKey() = "downloads" and m.top.visible then dlLoadQueue()
 end sub
 
-' Back from Settings, a PIN change or adding a Viewer: look again.
+' Back from Services, a PIN change or adding a Viewer: look again.
 sub onRefresh()
     key = sectionKey()
     if key = "services"
@@ -310,7 +310,7 @@ sub apvLoad()
     st = m.global.seerrState
     m.apvNote = ""
     if st = "signedOut"
-        m.apvNote = "Sign in to Seerr in Playback & Home " + Chr(8250) + " Servers & services to see Requests waiting."
+        m.apvNote = "Sign in to Seerr in Playback & Home " + Chr(8250) + " Requests to see Requests waiting."
     else if st <> "ready"
         m.apvNote = "Seerr isn" + Chr(8217) + "t reachable right now, or isn" + Chr(8217) + "t set up. Check it in Services."
     else if not seerrCanManage(safeInt(m.global.seerrPerms))

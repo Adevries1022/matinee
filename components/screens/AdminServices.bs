@@ -1,7 +1,7 @@
 ' The Admin Area's Services: the Home Server's home and away addresses,
 ' Seerr, Radarr and Sonarr, each with a status dot, how long it took to
-' answer, Test, and Change (or Add), which opens Settings › Servers &
-' services for now; Phone Link comes later. Part of AdminAreaScreen.
+' answer, Test, and Change (or Add), which opens ServicesScreen for now;
+' Phone Link comes later. Part of AdminAreaScreen.
 
 sub svcInit()
     m.svcState = {}
@@ -37,7 +37,7 @@ function svcList() as object
         if arrReady(n)
             list.Push({ id: n, name: name, addr: svcShort(arrService(n).url) + " " + Chr(183) + " " + what, url: arrService(n).url, added: true })
         else
-            list.Push({ id: n, name: name, addr: "Not added " + Chr(183) + " Seerr can share it, from Settings", url: "", added: false })
+            list.Push({ id: n, name: name, addr: "Not added " + Chr(183) + " Seerr can share it: Add, then Set up from Seerr", url: "", added: false })
         end if
     end for
     return list
@@ -148,5 +148,5 @@ sub svcOk(index as integer, col as integer)
         render()
         return
     end if
-    m.top.navigate = { action: "adminSettings" }
+    m.top.navigate = { action: "editServices" }
 end sub
