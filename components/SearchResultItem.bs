@@ -1,0 +1,116 @@
+sub init()
+    t = th()
+    m.bg = m.top.findNode("bg")
+    m.ring = m.top.findNode("ring")
+    m.thumbBg = m.top.findNode("thumbBg")
+    m.thumb = m.top.findNode("thumb")
+    m.corners = m.top.findNode("corners")
+    m.nameLabel = m.top.findNode("name")
+    m.metaLabel = m.top.findNode("meta")
+    m.chip = m.top.findNode("chip")
+    m.chipBg = m.top.findNode("chipBg")
+    m.chipDot = m.top.findNode("chipDot")
+    m.chipText = m.top.findNode("chipText")
+
+    m.rowH = t.searchRowH
+    m.pad = (t.searchRowH - t.searchThumbH) \ 2
+    m.panel = t.panel
+    m.raised = t.raised
+    m.bg.uri = "pkg:/images/fill_r" + snapRadius(t.searchRowR).ToStr() + ".9.png"
+    m.bg.height = t.searchRowH
+    m.bg.blendColor = t.panel
+    m.ring.uri = "pkg:/images/ring_r" + (snapRadius(t.searchRowR) + 4).ToStr() + "_w4.9.png"
+    m.ring.blendColor = t.accent
+    m.ring.translation = [-4, -4]
+    m.ring.height = t.searchRowH + 8
+
+    thumbR = snapRadius(t.searchRowR - m.pad)
+    m.thumbBg.uri = "pkg:/images/fill_r" + thumbR.ToStr() + ".9.png"
+    m.thumbBg.blendColor = t.raised
+    for each p in [m.thumbBg, m.thumb, m.corners]
+        p.translation = [m.pad, m.pad]
+        p.width = t.searchThumbW
+        p.height = t.searchThumbH
+    end for
+    m.thumb.loadWidth = t.searchThumbW
+    m.thumb.loadHeight = t.searchThumbH
+    ' Covers the artwork's square corners in the row's own fill.
+    m.corners.uri = "pkg:/images/corners_r" + thumbR.ToStr() + ".9.png"
+    m.corners.blendColor = t.panel
+
+    m.textX = m.pad + t.searchThumbW + 24
+    m.nameLabel.font = makeFont(28, "display")
+    m.nameLabel.color = t.text
+    m.nameLabel.translation = [m.textX, 22]
+    m.nameLabel.height = 40
+    m.metaLabel.font = makeFont(19)
+    m.metaLabel.color = t.muted
+    m.metaLabel.translation = [m.textX, 66]
+    m.metaLabel.height = 30
+
+    ch = t.searchChipH
+    m.chipH = ch
+    m.chipBg.uri = "pkg:/images/fill_r" + snapRadius(ch \ 2).ToStr() + ".9.png"
+    m.chipBg.height = ch
+    m.chipBg.blendColor = t.black
+    m.chipBg.opacity = t.chipShade
+    m.chipDot.uri = "pkg:/images/circle.png"
+    m.chipDot.width = 10
+    m.chipDot.height = 10
+    m.chipDot.translation = [16, (ch - 10) \ 2]
+    m.chipText.font = makeFont(18, "semibold")
+    m.chipText.translation = [36, 0]
+    m.chipText.height = ch
+    m.chipW = 0
+    m.w = 0
+end sub
+
+sub showContent()
+    c = m.top.itemContent
+    if c = invalid then return
+    t = th()
+    m.thumb.uri = c.HDPosterUrl
+    m.nameLabel.text = c.heading
+    m.metaLabel.text = c.subtitle
+    st = titleState(c)
+    label = "Requestable"
+    color = t.stateRequestable
+    if st = "available"
+        label = "Available"
+        color = t.stateAvailable
+    else if st = "arriving"
+        label = "Arriving"
+        color = t.stateArriving
+    end if
+    m.chipText.text = label
+    m.chipText.color = color
+    m.chipDot.blendColor = color
+    m.chipW = 36 + measureText(label, 18, "semibold") + 16
+    m.chipBg.width = m.chipW
+    m.chipText.width = m.chipW - 36
+    layout()
+end sub
+
+sub layout()
+    w = m.top.width
+    if w = invalid or w <= 0 then return
+    m.w = w
+    m.bg.width = w
+    m.ring.width = w + 8
+    chipX = w - 28 - m.chipW
+    m.chip.translation = [chipX, (m.rowH - m.chipH) \ 2]
+    textW = chipX - 24 - m.textX
+    if textW < 100 then textW = 100
+    m.nameLabel.width = textW
+    m.metaLabel.width = textW
+    updateFocus()
+end sub
+
+sub updateFocus()
+    focused = m.top.gridHasFocus and m.top.focusPercent > 0.5
+    m.ring.visible = focused
+    fill = m.panel
+    if focused then fill = m.raised
+    m.bg.blendColor = fill
+    m.corners.blendColor = fill
+end sub

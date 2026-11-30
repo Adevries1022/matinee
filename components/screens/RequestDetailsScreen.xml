@@ -9,7 +9,7 @@
     <field id="media" type="assocarray" onChange="load" />
     <!-- The Card it was opened from, whose badge a request updates. -->
     <field id="card" type="node" />
-    <field id="backLabel" type="string" value="Discover" />
+    <field id="backLabel" type="string" value="Back" />
     <field id="refresh" type="boolean" alwaysNotify="true" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>

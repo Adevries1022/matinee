@@ -1,24 +1,39 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Search: Matinee's own A-Z / 0-9 keys on the left, results on the right. -->
+<!-- Search (the Find board): the query bar under the Header menu, Matinee's
+     own A-Z keys on the left, and on the right one list of results or,
+     before anything is typed, Discover's Rows and pills. -->
 <component name="SearchScreen" extends="Group">
   <interface>
     <field id="refresh" type="boolean" alwaysNotify="true" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="SearchScreen.bs" />
+  <script type="text/brightscript" uri="SearchDiscover.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
   <children>
     <Group id="layer" />
+    <!-- Takes the Roku voice remote's dictation while the query bar is Focused. -->
+    <VoiceTextEditBox id="voice" />
     <MarkupGrid
-      id="grid"
-      itemComponentName="CardItem"
-      numColumns="3"
-      numRows="4"
+      id="results"
+      itemComponentName="SearchResultItem"
+      numColumns="1"
+      numRows="5"
       drawFocusFeedback="false"
       vertFocusAnimationStyle="floatingFocus"
+      visible="false" />
+    <RowList
+      id="discover"
+      itemComponentName="DiscoverItem"
+      numRows="5"
+      drawFocusFeedback="false"
+      vertFocusAnimationStyle="fixedFocus"
+      rowFocusAnimationStyle="floatingFocus"
+      showRowLabel="[true]"
       visible="false" />
     <Group id="sink" focusable="true" />
     <Timer id="debounce" duration="0.35" repeat="false" />

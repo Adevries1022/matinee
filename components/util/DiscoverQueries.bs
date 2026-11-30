@@ -1,0 +1,28 @@
+' Seerr's Discover lists shared by Search (its Discover Rows and pills)
+' and the Discover category screens.
+
+' Seerr's public settings: the country for streaming services.
+function seerrRegion(settings as dynamic) as string
+    if isValid(settings)
+        for each k in ["streamingRegion", "discoverRegion", "region"]
+            v = safeStr(settings[k])
+            if Len(v) = 2 then return v
+        end for
+    end if
+    return "US"
+end function
+
+' The streaming services offered as pills, in this order, when Seerr's
+' region has them. Ids are TMDB watch providers.
+function serviceList() as object
+    return [
+        { id: 8, name: "Netflix" }
+        { id: 9, name: "Prime Video" }
+        { id: 337, name: "Disney+" }
+        { id: 1899, name: "Max" }
+        { id: 15, name: "Hulu" }
+        { id: 350, name: "Apple TV+" }
+        { id: 531, name: "Paramount+" }
+        { id: 386, name: "Peacock" }
+    ]
+end function

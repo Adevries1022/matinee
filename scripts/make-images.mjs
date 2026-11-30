@@ -164,8 +164,6 @@ const icons = {
     mylist: [P.poly([[6, 3], [18, 3], [18, 21], [12, 17], [6, 21]], S, true)],
     mylist_on: [P.fillPoly([[6, 3], [18, 3], [18, 21], [12, 17], [6, 21]]), P.poly([[6, 3], [18, 3], [18, 21], [12, 17], [6, 21]], S, true)],
     requests: [P.poly([[12, 3], [14.6, 8.6], [20.6, 9.3], [16.1, 13.4], [17.3, 19.4], [12, 16.5], [6.7, 19.4], [7.9, 13.4], [3.4, 9.3], [9.4, 8.6]], S, true)],
-    // Discover: a compass, its needle pointing to the top right.
-    discover: [P.circle(12, 12, 9, S), P.poly([[15.5, 8.5], [13.4, 13.4], [8.5, 15.5], [10.6, 10.6]], S, true)],
     // Rotten Tomatoes score: a tomato with its leafy crown.
     tomato: [P.fillCircle(12, 14, 7.5), P.fillPoly([[7.5, 4.5], [10.5, 5.5], [12, 2.5], [13.5, 5.5], [16.5, 4.5], [14.5, 6.4], [9.5, 6.4]])],
     activity: [P.line(12, 4, 12, 15, S), P.poly([[7, 10.5], [12, 15.5], [17, 10.5]], S), P.line(5, 20, 19, 20, S)],
@@ -207,6 +205,10 @@ const icons = {
         if (Math.abs(x - 18.2) < 0.4 && y > 5.6 && y < 18.4 && Math.floor((y - 5.6) / 1.6) % 2 === 0) return false;
         return true;
     }],
+    // Search's voice entry: a microphone on its stand.
+    mic: [P.rect(9, 3, 6, 11, 3, S), P.arc(12, 11, 7, 0, 180, S), P.line(12, 18, 12, 21, S)],
+    // Search's Space key: an open bracket lying on its back.
+    space: [P.poly([[5, 10], [5, 15], [19, 15], [19, 10]], S)],
     backspace: [P.poly([[9, 6], [20, 6], [20, 18], [9, 18], [3, 12]], S, true), P.line(12, 9.5, 17, 14.5, S), P.line(17, 9.5, 12, 14.5, S)],
     user: [P.circle(12, 8, 4, S), P.arc(12, 21, 8, 180, 360, S)],
     signout: [P.poly([[10, 4], [5, 4], [5, 20], [10, 20]], S), P.line(9, 12, 20, 12, S), P.poly([[16, 8], [20, 12], [16, 16]], S)],
@@ -289,6 +291,9 @@ for (const r of RADII) {
 for (const r of [10, 12, 14]) corners(r);
 
 // Circles: a solid dot (seek thumb, status dots), avatars and the profile focus ring.
+// Fully transparent, for nodes that draw a background we don't want (the
+// search bar's voice box).
+save('clear.png', 4, 4, new Uint8Array(4 * 4 * 4));
 save('circle.png', 64, 64, raster(64, 64, 1, [P.fillCircle(32, 32, 31.5)]));
 save('circle_fill.png', 240, 240, raster(240, 240, 1, [P.fillCircle(120, 120, 119.5)]));
 save('circle_ring.png', 248, 248, raster(248, 248, 1, [P.circle(124, 124, 120, 4)]));

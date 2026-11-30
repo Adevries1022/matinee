@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- An item in Search's Discover Rows: a Card for a Title, or a pill for a
+     streaming service or genre (content itemType "discover-service" or
+     "discover-genre"). Only the Focused pill is solid. -->
+<component name="DiscoverItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="showContent" />
+    <field id="width" type="float" />
+    <field id="height" type="float" />
+    <field id="focusPercent" type="float" onChange="updateFocus" />
+    <field id="rowFocusPercent" type="float" value="1.0" onChange="updateFocus" />
+    <field id="rowListHasFocus" type="boolean" onChange="updateFocus" />
+  </interface>
+  <script type="text/brightscript" uri="DiscoverItem.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <children>
+    <CardItem id="card" visible="false" />
+    <Group id="pill" visible="false">
+      <Poster id="pillBg" />
+      <Label id="pillText" horizAlign="center" vertAlign="center" />
+    </Group>
+  </children>
+</component>

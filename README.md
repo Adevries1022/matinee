@@ -41,9 +41,9 @@ Download **[matinee.zip](https://github.com/Adevries1022/matinee/releases/latest
 That's it. If several people use Jellyfin, each one picks their name the first time, and Matinee remembers them.
 
 ### 5. Requests through Seerr (optional)
-If you have Seerr, Matinee looks for it on its own (on port 5055 of the Jellyfin machine, and at a few common names). When it finds it, **Discover** and **My requests** appear in the menu on the left. Each person signs in to Seerr once with their Jellyfin account.
+If you have Seerr, Matinee looks for it on its own (on port 5055 of the Jellyfin machine, and at a few common names). When it finds it, **Search** also finds titles you can ask for, and shows Discover (trending titles, streaming services and genres) before you type. Each person signs in to Seerr once with their Jellyfin account.
 
-If Discover doesn't appear, a Jellyfin administrator can enter Seerr's address in **Settings › Servers & services › Seerr**.
+If Search says requests are unavailable, a Jellyfin administrator can enter Seerr's address in **Playback & Home › Servers & services › Seerr** (in the profile menu).
 
 ## Update Matinee
 1. Download the latest **[matinee.zip](https://github.com/Adevries1022/matinee/releases/latest/download/matinee.zip)**.
@@ -52,7 +52,7 @@ If Discover doesn't appear, a Jellyfin administrator can enter Seerr's address i
 Your server, sign-ins and settings stay as they were. To hear about new versions, click **Watch → Custom → Releases** at the top of this page.
 
 ## Using Matinee
-- **Getting around:** press **Left** to open the menu (Search, Home, Series, Movies, My List and more). **Back** goes back; on Home it opens the menu, and Back again leaves Matinee.
+- **Getting around:** press **Up** to reach the menu across the top (Home, Search, Films and Shows) and the profile button. **Back** goes back; on Home it moves to the menu, and Back again leaves Matinee.
 - **Title Options:** hold **OK** on any title, or press **\***, to start it over, mark it watched, add it to your Watchlist, or remove it from Continue watching.
 - **Watchlist:** titles on your server are your Jellyfin Favorites, so they're the same on every device. While you're signed in to Seerr, titles that aren't on the server yet go in your Seerr watchlist and move into Favorites when they arrive.
 - **Trailers** play behind the title you're on when your server has trailers for it. Jellyfin doesn't download trailers by itself; [Trailarr](https://github.com/nandyalu/trailarr) can.

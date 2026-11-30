@@ -414,7 +414,7 @@ sub finishSending()
     else if c = 409
         m.message = "Someone has already requested this."
     else if c = 401
-        m.message = "Your Seerr sign-in has expired. Sign in again in Discover."
+        m.message = "Your Seerr sign-in has expired. Sign in again in Playback & Home " + Chr(8250) + " Servers & services."
     else
         m.message = "The request didn" + Chr(8217) + "t go through (error " + c.ToStr() + ")."
     end if
