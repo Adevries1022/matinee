@@ -89,8 +89,8 @@ _Avoid_: Movie
 A Title made of seasons and episodes.
 _Avoid_: Series, TV show
 
-**Title State** (Redesign):
-Where a Title stands for the Household: Available, Arriving, Requestable or Unavailable.
+**Title State**:
+Where a Title stands for the Household: Available, Arriving, Requestable or Unavailable. Search marks each result with it.
 _Avoid_: Status, availability
 
 **Available**:
@@ -216,7 +216,7 @@ A short message at the bottom of the screen that confirms a change, such as "Add
 _Avoid_: Snackbar, notification, popup
 
 **Search**:
-The one place to look up a Title by name, both in the library and among Requestable Titles. Child Viewers, and everyone while Seerr is down, see Available Titles only.
+The one place to look up a Title by name, both in the library and among Requestable Titles, typed on its keys or said into the voice remote. Results are one list, Available Titles first, then Arriving and Requestable ones, and a scope note says what it covers. Before anything is typed it shows Discover. Child Viewers, and everyone while Seerr is down, see Available Titles only.
 _Avoid_: Discover search, request search
 
 **Suggestion**:
@@ -268,7 +268,7 @@ A Viewer asking Seerr to add a Requestable Film, or some or all seasons of a Sho
 _Avoid_: Order, download, add
 
 **Discover**:
-The Rows Search shows before anything is typed, for browsing Titles to Request: trending, popular and coming-soon Titles, then streaming services and genres. Each service or genre opens a Discover category: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Typing narrows Search down as usual. Child Viewers, and everyone while Seerr is down, don't see these Rows.
+The Rows Search shows before anything is typed, for browsing Titles to Request: trending, popular and coming-soon Titles, then pills for streaming services and genres. Each pill opens a Discover category: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Typing narrows Search down as usual. Child Viewers, and everyone while Seerr is down, don't see these Rows.
 _Avoid_: Requests screen, Explore, Discover grid, Discover screen
 
 **Request Details**:

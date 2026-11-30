@@ -41,9 +41,9 @@ Download **[matinee.zip](https://github.com/Adevries1022/matinee/releases/latest
 That's it. If several people use Jellyfin, each one picks their name the first time, and Matinee remembers them.
 
 ### 5. Requests through Seerr (optional)
-If you have Seerr, Matinee looks for it on its own (on port 5055 of the Jellyfin machine, and at a few common names). When it finds it, **Discover** and **My requests** appear in the menu on the left. Each person signs in to Seerr once with their Jellyfin account.
+If you have Seerr, Matinee looks for it on its own (on port 5055 of the Jellyfin machine, and at a few common names). When it finds it, **Search** also finds titles you can ask for, and shows Discover (trending titles, streaming services and genres) before you type. Each person signs in to Seerr once with their Jellyfin account.
 
-If Discover doesn't appear, a Jellyfin administrator can enter Seerr's address in **Settings › Servers & services › Seerr**.
+If Search says requests are unavailable, a Jellyfin administrator can enter Seerr's address in **Playback & Home › Servers & services › Seerr** (in the profile menu).
 
 ## Update Matinee
 1. Download the latest **[matinee.zip](https://github.com/Adevries1022/matinee/releases/latest/download/matinee.zip)**.
