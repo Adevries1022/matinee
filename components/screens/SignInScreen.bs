@@ -72,6 +72,19 @@ sub start()
     m.instr.text = "Approve this TV from your phone with Quick Connect, or use your password."
     showCode("")
     m.isSeerr = (m.top.mode = "seerr")
+    m.adding = (m.top.mode = "addViewer")
+    m.typedName = ""
+    if m.adding
+        ' Add Viewer: nobody to name yet; whoever approves the code is added.
+        m.steps.visible = false
+        m.avatar.removeChildrenIndex(m.avatar.getChildCount(), 0)
+        makeIcon(m.avatar, "user", 120, th().idle).translation = [20, 20]
+        m.nameLabel.text = "Add a Viewer to this TV"
+        m.instr.text = "The new Viewer opens the Home Server on their phone, chooses Quick Connect and enters this code. They only do this once on this TV."
+        m.status.text = "Starting Quick Connect..."
+        apiRequest("/QuickConnect/Enabled", {}, "onQcEnabled")
+        return
+    end if
     if m.isSeerr
         m.steps.visible = false
         m.nameLabel.text = "Sign in to Seerr"
@@ -169,8 +182,12 @@ end sub
 
 sub openPassword()
     if m.panel <> invalid or m.done then return
+    if m.adding and m.typedName = ""
+        openUsername()
+        return
+    end if
     p = CreateObject("roSGNode", "TextEntryPanel")
-    p.title = "Password for " + safeStr(m.top.user.name)
+    p.title = "Password for " + signInName()
     p.hint = "Leave it blank if this account doesn't have a password."
     p.buttonText = "Sign In"
     p.secure = true
@@ -181,6 +198,33 @@ sub openPassword()
     m.panel = p
     p.setFocus(true)
 end sub
+
+' Add Viewer without Quick Connect: their Jellyfin username first.
+sub openUsername()
+    p = CreateObject("roSGNode", "TextEntryPanel")
+    p.title = "Add Viewer"
+    p.hint = "Type the Jellyfin username to sign in with."
+    p.buttonText = "Next"
+    p.text = ""
+    p.observeField("submitted", "onUsername")
+    p.observeField("cancelled", "closePanel")
+    m.top.appendChild(p)
+    m.panel = p
+    p.setFocus(true)
+end sub
+
+sub onUsername()
+    name = m.panel.submitted.Trim()
+    closePanel()
+    if name = "" then return
+    m.typedName = name
+    openPassword()
+end sub
+
+function signInName() as string
+    if m.adding then return m.typedName
+    return safeStr(m.top.user.name)
+end function
 
 sub onPassword()
     pw = m.panel.submitted
@@ -200,7 +244,7 @@ sub passwordAuth(pw as string)
     if m.isSeerr
         seerrRequest("/auth/jellyfin", {}, "onAuth", "POST", { "username": safeStr(m.top.user.name), "password": pw })
     else
-        apiRequest("/Users/AuthenticateByName", {}, "onAuth", "POST", { "Username": safeStr(m.top.user.name), "Pw": pw })
+        apiRequest("/Users/AuthenticateByName", {}, "onAuth", "POST", { "Username": signInName(), "Pw": pw })
     end if
 end sub
 
@@ -230,8 +274,11 @@ sub onAuth(event as object)
             m.done = true
             m.poll.control = "stop"
             usr = res.data.User
+            act = "authenticated"
+            if m.adding then act = "viewerAdded"
             m.top.navigate = {
-                action: "authenticated",
+                action: act,
+                stay: m.top.stay,
                 token: safeStr(res.data.AccessToken),
                 userId: safeStr(usr.Id),
                 userName: safeStr(usr.Name),

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The Admin Area (the AdminArea board): Approvals, Downloads, Services and
+     Viewers on this TV, for this TV's Admin only, behind the Admin PIN. -->
+<component name="AdminAreaScreen" extends="Group">
+  <interface>
+    <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    <field id="closed" type="boolean" onChange="onClosed" />
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="AdminAreaScreen.bs" />
+  <script type="text/brightscript" uri="AdminDownloads.bs" />
+  <script type="text/brightscript" uri="AdminServices.bs" />
+  <script type="text/brightscript" uri="AdminViewers.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
+  <children>
+    <Group id="chrome" />
+    <Group id="main" />
+    <Group id="sink" focusable="true" />
+    <Group id="modal" visible="false" />
+    <Timer id="poll" repeat="true" duration="30" />
+  </children>
+</component>

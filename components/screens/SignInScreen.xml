@@ -3,7 +3,10 @@
      code first, the password as a backup. -->
 <component name="SignInScreen" extends="Group">
   <interface>
+    <!-- "jellyfin", "seerr", or "addViewer" (Add Viewer: whoever approves
+         the code is added; with stay, the Viewer watching stays signed in). -->
     <field id="mode" type="string" value="jellyfin" />
+    <field id="stay" type="boolean" />
     <field id="user" type="assocarray" onChange="start" />
     <field id="closed" type="boolean" onChange="onClosed" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />

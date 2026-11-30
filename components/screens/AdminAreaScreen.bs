@@ -1,0 +1,695 @@
+' The Admin Area (the AdminArea board). At the left: Leave Admin Area, the
+' Admin's name and the four sections, Approvals carrying how many Requests
+' wait. At the right, the chosen section: Approvals here, Downloads in
+' AdminDownloads.bs, Services in AdminServices.bs and Viewers on this TV in
+' AdminViewers.bs. Only the Admin reaches it, after the Admin PIN; leaving
+' locks it again.
+'
+' Focus zones: "back" (Leave Admin Area), "nav" (the sections; moving shows
+' each one) and "main" (the section's rows, m.row, and their buttons,
+' m.col). Each section fills m.items with { btns: [buttons] }; rows without
+' buttons are skipped. Back steps out of a section, then leaves.
+
+sub init()
+    m.chrome = m.top.findNode("chrome")
+    m.main = m.top.findNode("main")
+    m.sink = m.top.findNode("sink")
+    m.modal = m.top.findNode("modal")
+    m.poll = m.top.findNode("poll")
+    m.poll.observeField("fire", "onPoll")
+    m.top.observeField("focusedChild", "onFocusChanged")
+    m.global.observeField("seerrState", "onSeerrChanged")
+    m.sections = [
+        { key: "approvals", label: "Approvals" },
+        { key: "downloads", label: "Downloads" },
+        { key: "services", label: "Services" },
+        { key: "viewers", label: "Viewers on this TV" }
+    ]
+    m.section = 0
+    m.zone = "nav"
+    m.row = 0
+    m.col = 0
+    m.items = []
+    m.modalOpen = false
+    m.confirm = invalid
+    m.touched = false
+    m.busy = false
+    ' Approvals: the Requests waiting, title details per "movie/123", and
+    ' how many were approved or declined this visit.
+    m.apvLoaded = false
+    m.apvNote = ""
+    m.apvList = []
+    m.apvInfo = {}
+    m.apvFirst = 0
+    m.approved = 0
+    m.declined = 0
+    dlInit()
+    svcInit()
+    vwInit()
+    buildChrome()
+    apvLoad()
+    render()
+end sub
+
+' ---------- Frame ----------
+
+sub buildChrome()
+    t = th()
+    m.chrome.removeChildrenIndex(m.chrome.getChildCount(), 0)
+    m.leave = makeBackPill(m.chrome, "Leave Admin Area")
+    m.leave.group.translation = [t.adminNavX, 48]
+    eb = makeLabel(m.chrome, UCase("Admin Area " + Chr(183) + " " + m.global.userName), 20, "semibold", t.accent)
+    eb.translation = [t.adminNavX, 156]
+    eb.width = t.adminNavW
+    m.navRows = []
+    y = 200
+    for i = 0 to m.sections.Count() - 1
+        g = m.chrome.CreateChild("Group")
+        g.translation = [t.adminNavX, y]
+        bg = makeBox(g, t.adminNavW, t.adminNavRowH, 18, t.panel)
+        ring = makeFocusRing(g, t.adminNavW, t.adminNavRowH, 18)
+        l = makeLabel(g, m.sections[i].label, 26, "semibold", t.meta)
+        l.translation = [24, 0]
+        l.height = t.adminNavRowH
+        l.vertAlign = "center"
+        badge = g.CreateChild("Group")
+        badge.translation = [t.adminNavW - 24 - 36, (t.adminNavRowH - 36) \ 2]
+        makeShape(badge, "pkg:/images/circle_fill.png", 36, 36, t.alert)
+        bl = makeLabel(badge, "", 20, "semibold", t.white)
+        bl.width = 36
+        bl.height = 36
+        bl.horizAlign = "center"
+        bl.vertAlign = "center"
+        badge.visible = false
+        m.navRows.Push({ bg: bg, ring: ring, label: l, badge: badge, count: bl })
+        y = y + t.adminNavRowH + 8
+    end for
+    note = makeLabel(m.chrome, "Only the Admin sees these controls. Leaving locks the Admin Area again.", 22, "regular", t.hint)
+    note.translation = [t.adminNavX, 940]
+    note.width = t.adminNavW
+    note.wrap = true
+    note.lineSpacing = 6
+    paintNav()
+end sub
+
+sub paintNav()
+    t = th()
+    for i = 0 to m.navRows.Count() - 1
+        r = m.navRows[i]
+        isCur = (i = m.section)
+        focused = (m.zone = "nav" and isCur)
+        r.ring.visible = focused
+        if focused
+            r.bg.blendColor = t.solid
+            r.bg.opacity = 1.0
+            r.label.color = t.onSolid
+        else if isCur
+            r.bg.blendColor = t.panel
+            r.bg.opacity = 1.0
+            r.label.color = t.text
+        else
+            r.bg.opacity = 0.0
+            r.label.color = t.meta
+        end if
+    end for
+    n = apvCount()
+    r0 = m.navRows[0]
+    r0.badge.visible = n > 0
+    text = n.ToStr()
+    if n > 9 then text = "9+"
+    r0.count.text = text
+    paintBtn(m.leave, m.zone = "back")
+end sub
+
+function sectionKey() as string
+    return m.sections[m.section].key
+end function
+
+' Draw the chosen section from what's loaded.
+sub render()
+    m.main.removeChildrenIndex(m.main.getChildCount(), 0)
+    m.items = []
+    key = sectionKey()
+    if key = "approvals"
+        apvRender()
+    else if key = "downloads"
+        dlRender()
+    else if key = "services"
+        svcRender()
+    else
+        vwRender()
+    end if
+    if m.zone = "main" and not hasFocusable() then m.zone = "nav"
+    clampFocus()
+    paintNav()
+    paintMain()
+end sub
+
+' The heading and the line under it, at the top of a section.
+sub drawHeading(title as string, sub1 as string)
+    t = th()
+    h = makeTitle(m.main, title, 60)
+    h.translation = [t.adminMainX, 136]
+    s = makeLabel(m.main, sub1, 24, "regular", t.muted)
+    s.translation = [t.adminMainX, 214]
+    s.width = 900
+end sub
+
+' A panel with a message, where a section has nothing else to show.
+sub drawNote(y as integer, head as string, body as string)
+    t = th()
+    g = m.main.CreateChild("Group")
+    g.translation = [t.adminMainX, y]
+    makePanel(g, t.adminMainW, 150, 20)
+    makeLabel(g, head, 30, "semibold", t.text).translation = [40, 32]
+    b = makeLabel(g, body, 24, "regular", t.muted)
+    b.translation = [40, 80]
+    b.width = t.adminMainW - 80
+end sub
+
+' Buttons right-aligned in a row w wide, vertically centered in h.
+sub placeBtns(btns as object, w as integer, h as integer, padR as integer)
+    total = 0
+    for each b in btns
+        total = total + b.w + 16
+    end for
+    total = total - 16
+    x = w - padR - total
+    for each b in btns
+        b.group.translation = [x, (h - b.h) \ 2]
+        x = x + b.w + 16
+    end for
+end sub
+
+' ---------- Focus in a section ----------
+
+' A row can take focus when it has buttons, or is scrolled out of view
+' (focusing it scrolls it in).
+function canFocus(it as object) as boolean
+    return it.btns.Count() > 0 or isTrue(it.hidden)
+end function
+
+function hasFocusable() as boolean
+    for each it in m.items
+        if canFocus(it) then return true
+    end for
+    return false
+end function
+
+sub clampFocus()
+    if m.items.Count() = 0
+        m.row = 0
+        m.col = 0
+        return
+    end if
+    if m.row > m.items.Count() - 1 then m.row = m.items.Count() - 1
+    if m.row < 0 then m.row = 0
+    ' Land on a row with buttons.
+    if not canFocus(m.items[m.row])
+        r = nextRow(m.row, 1)
+        if r = m.row then r = nextRow(m.row, -1)
+        m.row = r
+    end if
+    n = m.items[m.row].btns.Count()
+    if m.col > n - 1 then m.col = n - 1
+    if m.col < 0 then m.col = 0
+end sub
+
+' The next row with buttons going dirn (+1 or -1), or row when there's none.
+function nextRow(row as integer, dirn as integer) as integer
+    r = row + dirn
+    while r >= 0 and r < m.items.Count()
+        if canFocus(m.items[r]) then return r
+        r = r + dirn
+    end while
+    return row
+end function
+
+sub paintMain()
+    for i = 0 to m.items.Count() - 1
+        btns = m.items[i].btns
+        for j = 0 to btns.Count() - 1
+            paintBtn(btns[j], m.zone = "main" and i = m.row and j = m.col)
+        end for
+    end for
+end sub
+
+' Called by a section when moving between rows scrolls it.
+sub moveRow(dirn as integer)
+    r = nextRow(m.row, dirn)
+    if r = m.row then return
+    m.row = r
+    key = sectionKey()
+    if key = "approvals" and apvScroll() then return
+    if key = "downloads" and dlScroll() then return
+    if key = "viewers" and vwScroll() then return
+    clampFocus()
+    paintMain()
+end sub
+
+sub enterMain()
+    if not hasFocusable() then return
+    m.zone = "main"
+    m.col = 0
+    clampFocus()
+    paintNav()
+    paintMain()
+end sub
+
+sub showSection(index as integer)
+    if index < 0 or index > m.sections.Count() - 1 or index = m.section then return
+    m.section = index
+    m.row = 0
+    m.col = 0
+    key = sectionKey()
+    m.poll.control = "stop"
+    if key = "downloads"
+        dlLoad()
+        if dlServices().Count() > 0 then m.poll.control = "start"
+    else if key = "services"
+        svcCheckAll()
+    else if key = "viewers"
+        vwLoad()
+    end if
+    render()
+end sub
+
+sub onPoll()
+    if sectionKey() = "downloads" and m.top.visible then dlLoadQueue()
+end sub
+
+' Back from Settings, a PIN change or adding a Viewer: look again.
+sub onRefresh()
+    key = sectionKey()
+    if key = "services"
+        svcCheckAll()
+    else if key = "viewers"
+        vwLoad()
+    else if key = "downloads"
+        dlLoad()
+    end if
+    render()
+end sub
+
+sub onSeerrChanged()
+    apvLoad()
+end sub
+
+sub onClosed()
+    if m.top.closed then m.poll.control = "stop"
+end sub
+
+' ---------- Approvals ----------
+
+function apvCount() as integer
+    if m.apvLoaded then return m.apvList.Count()
+    return safeInt(m.global.requestsPending)
+end function
+
+sub apvLoad()
+    st = m.global.seerrState
+    m.apvNote = ""
+    if st = "signedOut"
+        m.apvNote = "Sign in to Seerr in Playback & Home " + Chr(8250) + " Servers & services to see Requests waiting."
+    else if st <> "ready"
+        m.apvNote = "Seerr isn" + Chr(8217) + "t reachable right now, or isn" + Chr(8217) + "t set up. Check it in Services."
+    else if not seerrCanManage(safeInt(m.global.seerrPerms))
+        m.apvNote = "Your Seerr account can" + Chr(8217) + "t approve Requests. Give it Manage Requests in Seerr" + Chr(8217) + "s Users page."
+    end if
+    if m.apvNote <> ""
+        m.apvLoaded = true
+        m.apvList = []
+        if sectionKey() = "approvals" then render()
+        return
+    end if
+    seerrRequest("/request", { "take": "50", "skip": "0", "filter": "pending", "sort": "added", "sortDirection": "asc" }, "onApprovals")
+end sub
+
+sub onApprovals(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    if not res.ok or not isValid(res.data)
+        m.apvNote = "Couldn" + Chr(8217) + "t reach Seerr. Try again in a moment."
+        m.apvLoaded = true
+        m.apvList = []
+        if sectionKey() = "approvals" then render()
+        return
+    end if
+    list = []
+    if type(res.data.results) = "roArray"
+        for each rq in res.data.results
+            md = rq.media
+            if isValid(md) and safeInt(rq.status) = 1
+                who = ""
+                if isValid(rq.requestedBy) then who = safeStr(rq.requestedBy.displayName)
+                seasons = 0
+                if type(rq.seasons) = "roArray" then seasons = rq.seasons.Count()
+                mt = safeStr(md.mediaType)
+                list.Push({ id: safeInt(rq.id), key: mt + "/" + safeStr(md.tmdbId), tmdbId: safeInt(md.tmdbId), mediaType: mt, is4k: isTrue(rq.is4k), seasons: seasons, who: who, createdAt: safeStr(rq.createdAt) })
+            end if
+        end for
+    end if
+    ' Oldest first, whichever order Seerr answered in.
+    list.SortBy("createdAt")
+    m.apvList = list
+    m.apvLoaded = true
+    m.global.requestsPending = list.Count()
+    for each a in list
+        apvInfo(a.key)
+    end for
+    ' Opening on Approvals with Requests waiting lands on the first Approve.
+    if not m.touched and list.Count() > 0 and sectionKey() = "approvals" then m.zone = "main"
+    if sectionKey() = "approvals" then render() else paintNav()
+end sub
+
+' Title, poster, year and genre for "movie/123", fetched once.
+function apvInfo(key as string) as object
+    d = m.apvInfo[key]
+    if d = invalid
+        d = { title: "", poster: "", year: "", genre: "" }
+        m.apvInfo[key] = d
+        seerrRequest("/" + key, {}, "onApvInfo", "GET", invalid, key)
+    end if
+    return d
+end function
+
+sub onApvInfo(event as object)
+    res = event.getData()
+    key = safeStr(res.tag)
+    if m.top.closed or not res.ok or not isValid(res.data) then return
+    r = res.data
+    name = safeStr(r.title)
+    if name = "" then name = safeStr(r.name)
+    day = safeStr(r.releaseDate)
+    if day = "" then day = safeStr(r.firstAirDate)
+    genre = ""
+    if type(r.genres) = "roArray"
+        if r.genres.Count() > 0 then genre = safeStr(r.genres[0].name)
+    end if
+    m.apvInfo[key] = { title: name, poster: tmdbImage(r.posterPath, "w185"), year: Left(day, 4), genre: genre }
+    if sectionKey() = "approvals" then render()
+end sub
+
+' "Sam asked 2 days ago"
+function askedText(a as object) as string
+    who = a.who
+    if who = "" then who = "Someone"
+    if a.createdAt = "" then return who + " asked"
+    d = CreateObject("roDateTime")
+    d.FromISO8601String(a.createdAt)
+    days = (adminNow() - d.AsSeconds()) \ 86400
+    if days <= 0 then return who + " asked today"
+    if days = 1 then return who + " asked yesterday"
+    return who + " asked " + days.ToStr() + " days ago"
+end function
+
+function apvMeta(a as object, d as object) as string
+    parts = []
+    if a.mediaType = "tv"
+        parts.Push("Show")
+        if a.seasons = 1 then parts.Push("1 season")
+        if a.seasons > 1 then parts.Push(a.seasons.ToStr() + " seasons")
+    else
+        parts.Push("Film")
+    end if
+    if d.year <> "" then parts.Push(d.year)
+    if d.genre <> "" then parts.Push(d.genre)
+    if a.is4k then parts.Push("4K")
+    return parts.Join(" " + Chr(183) + " ")
+end function
+
+function apvVisible() as integer
+    return 4
+end function
+
+' Keep the Focused Request on screen; true when that meant drawing again.
+function apvScroll() as boolean
+    first = m.apvFirst
+    if m.row < first then first = m.row
+    if m.row > first + apvVisible() - 1 then first = m.row - apvVisible() + 1
+    if first = m.apvFirst then return false
+    m.apvFirst = first
+    render()
+    return true
+end function
+
+sub apvRender()
+    t = th()
+    drawHeading("Approvals", "Requests from Viewers, oldest first. An approved Title starts arriving straight away.")
+    if m.apvNote <> ""
+        drawNote(t.adminTop, "Approvals aren" + Chr(8217) + "t available", m.apvNote)
+        return
+    end if
+    if not m.apvLoaded
+        drawNote(t.adminTop, "Loading" + Chr(8230), "Asking Seerr for Requests waiting for Approval.")
+        return
+    end if
+    if m.apvList.Count() = 0
+        note = "No Requests are waiting."
+        parts = []
+        if m.approved > 0 then parts.Push(m.approved.ToStr() + " approved")
+        if m.declined > 0 then parts.Push(m.declined.ToStr() + " declined, back to Requestable")
+        if parts.Count() > 0 then note = parts.Join(", ") + "."
+        drawNote(t.adminTop, "All caught up", note)
+        return
+    end if
+    if m.apvFirst > m.apvList.Count() - 1 then m.apvFirst = 0
+    rowH = 160
+    y = t.adminTop
+    for i = 0 to m.apvList.Count() - 1
+        if i < m.apvFirst or i > m.apvFirst + apvVisible() - 1
+            m.items.Push({ btns: [], hidden: true })
+        else
+            a = m.apvList[i]
+            d = apvInfo(a.key)
+            g = m.main.CreateChild("Group")
+            g.translation = [t.adminMainX, y]
+            makeBox(g, t.adminMainW, rowH, 20, t.panel)
+            makeBox(g, 96, 144, 12, t.raised).translation = [8, 8]
+            if d.poster <> ""
+                p = g.CreateChild("Poster")
+                p.translation = [8, 8]
+                p.width = 96
+                p.height = 144
+                p.loadWidth = 96
+                p.loadHeight = 144
+                p.loadDisplayMode = "scaleToZoom"
+                p.uri = d.poster
+                makeShape(g, "pkg:/images/corners_r12.9.png", 96, 144, t.panel).translation = [8, 8]
+            end if
+            title = d.title
+            if title = "" then title = "Loading" + Chr(8230)
+            btns = [makeBtn(g, { kind: "primary", text: "Approve", h: 76, size: 26, padX: 36 }), makeBtn(g, { kind: "secondary", text: "Decline", h: 76, size: 24, padX: 32 })]
+            placeBtns(btns, t.adminMainW, rowH, 28)
+            textW = btns[0].group.translation[0] - 132 - 28
+            tl = makeLabel(g, title, 32, "display", t.text)
+            tl.translation = [132, 24]
+            tl.width = textW
+            ml = makeLabel(g, apvMeta(a, d), 24, "regular", t.meta)
+            ml.translation = [132, 72]
+            ml.width = textW
+            wl = makeLabel(g, askedText(a), 22, "regular", t.muted)
+            wl.translation = [132, 110]
+            wl.width = textW
+            m.items.Push({ btns: btns })
+            y = y + rowH + 24
+        end if
+    end for
+end sub
+
+sub apvOk(index as integer, col as integer)
+    if index < 0 or index > m.apvList.Count() - 1 then return
+    a = m.apvList[index]
+    title = apvInfo(a.key).title
+    if title = "" then title = "This Title"
+    if col = 0
+        apvAnswer(a, "approve")
+    else
+        openConfirm("decline", "Decline this Request?", title + " won" + Chr(8217) + "t be downloaded and goes back to Requestable. Seerr tells whoever asked.", "Decline", a)
+    end if
+end sub
+
+sub apvAnswer(a as object, what as string)
+    if m.busy then return
+    m.busy = true
+    seerrRequest("/request/" + a.id.ToStr() + "/" + what, {}, "onApvAnswered", "POST", {}, { what: what, id: a.id, key: a.key })
+end sub
+
+sub onApvAnswered(event as object)
+    res = event.getData()
+    m.busy = false
+    tag = res.tag
+    if m.top.closed or tag = invalid then return
+    print "[Matinee] admin area: "; tag.what; " request "; tag.id; " HTTP "; res.code
+    if not res.ok
+        if res.code = 403
+            showToast("Your Seerr account can" + Chr(8217) + "t do that", "close")
+        else
+            showToast("That didn" + Chr(8217) + "t go through. Try again.", "close")
+        end if
+        return
+    end if
+    title = apvInfo(tag.key).title
+    keep = []
+    for each a in m.apvList
+        if a.id <> tag.id then keep.Push(a)
+    end for
+    m.apvList = keep
+    m.global.requestsPending = keep.Count()
+    if tag.what = "approve"
+        m.approved = m.approved + 1
+        if title <> "" then showToast(title + " is on its way", "check") else showToast("Approved", "check")
+    else
+        m.declined = m.declined + 1
+        showToast("Declined", "close")
+    end if
+    m.col = 0
+    render()
+end sub
+
+' ---------- Asking first ----------
+
+sub openConfirm(what as string, head as string, body as string, okText as string, item as object)
+    t = th()
+    m.confirm = { what: what, item: item }
+    m.modalOpen = true
+    m.confirmCol = 1
+    m.modal.removeChildrenIndex(m.modal.getChildCount(), 0)
+    md = makeModal(m.modal, 800, 320)
+    makeTitle(md.body, head, 36).translation = [48, 44]
+    l = makeLabel(md.body, body, 22, "regular", t.muted)
+    l.translation = [48, 104]
+    l.width = 704
+    l.wrap = true
+    m.confirmBtns = [makeBtn(md.body, { kind: "primary", text: okText, size: 22, padX: 36 }), makeBtn(md.body, { kind: "secondary", text: "Keep it", size: 22, padX: 32 })]
+    rowBtns(m.confirmBtns, 48, 216, 16)
+    paintBtns(m.confirmBtns, m.confirmCol)
+    m.modal.visible = true
+end sub
+
+sub closeConfirm()
+    m.modalOpen = false
+    m.modal.visible = false
+end sub
+
+sub confirmed()
+    c = m.confirm
+    m.confirm = invalid
+    closeConfirm()
+    if c = invalid then return
+    if c.what = "decline"
+        apvAnswer(c.item, "decline")
+    else if c.what = "remove"
+        dlRemove(c.item)
+    else if c.what = "forget"
+        vwForget(c.item)
+    end if
+end sub
+
+' ---------- Keys ----------
+
+sub restoreContentFocus()
+    m.sink.setFocus(true)
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() then restoreContentFocus()
+end sub
+
+sub mainOk()
+    key = sectionKey()
+    if key = "approvals"
+        apvOk(m.row, m.col)
+    else if key = "downloads"
+        dlOk(m.row, m.col)
+    else if key = "services"
+        svcOk(m.row, m.col)
+    else
+        vwOk(m.row, m.col)
+    end if
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    m.touched = true
+    if m.modalOpen
+        if key = "left"
+            m.confirmCol = 0
+        else if key = "right"
+            m.confirmCol = 1
+        else if key = "OK"
+            if m.confirmCol = 0
+                confirmed()
+            else
+                m.confirm = invalid
+                closeConfirm()
+            end if
+            return true
+        else if key = "back"
+            m.confirm = invalid
+            closeConfirm()
+            return true
+        end if
+        paintBtns(m.confirmBtns, m.confirmCol)
+        return true
+    end if
+    if m.zone = "back"
+        if key = "OK"
+            m.top.navigate = { action: "back" }
+        else if key = "down" or key = "right"
+            m.zone = "nav"
+            paintNav()
+        else
+            return key <> "back"
+        end if
+        return true
+    end if
+    if m.zone = "nav"
+        if key = "up"
+            if m.section = 0
+                m.zone = "back"
+                paintNav()
+            else
+                showSection(m.section - 1)
+            end if
+        else if key = "down"
+            showSection(m.section + 1)
+        else if key = "right" or key = "OK"
+            enterMain()
+        else
+            return key <> "back"
+        end if
+        return true
+    end if
+    ' A section's rows.
+    if key = "up"
+        moveRow(-1)
+    else if key = "down"
+        moveRow(1)
+    else if key = "left"
+        if m.col > 0
+            m.col = m.col - 1
+            paintMain()
+        else
+            m.zone = "nav"
+            paintNav()
+            paintMain()
+        end if
+    else if key = "right"
+        if m.items.Count() > 0
+            if m.col < m.items[m.row].btns.Count() - 1
+                m.col = m.col + 1
+                paintMain()
+            end if
+        end if
+    else if key = "OK"
+        mainOk()
+    else if key = "back"
+        m.zone = "nav"
+        paintNav()
+        paintMain()
+    else
+        return false
+    end if
+    return true
+end function

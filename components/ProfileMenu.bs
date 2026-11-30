@@ -38,7 +38,7 @@ sub build()
     panel.appendChild(av)
     av.translation = [pad + 8, pad + 4]
     who = "Watching now"
-    if m.global.isAdmin then who = "Admin"
+    if adminClaimed() and isTvAdmin() then who = "Admin"
     name = makeLabel(panel, m.global.userName, 36, "display", t.text)
     name.translation = [pad + 108, pad + 4]
     name.height = 46
