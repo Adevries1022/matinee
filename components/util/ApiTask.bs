@@ -29,7 +29,7 @@ sub execute()
 end sub
 
 function send(req as object, server as string, extra as dynamic) as object
-    result = { ok: false, code: 0, data: invalid, error: "", tag: req.tag, cookie: "" }
+    result = { ok: false, code: 0, data: invalid, error: "", errorBody: "", tag: req.tag, cookie: "" }
 
     xfer = CreateObject("roUrlTransfer")
     port = CreateObject("roMessagePort")
@@ -104,6 +104,8 @@ function send(req as object, server as string, extra as dynamic) as object
             end if
         else
             result.error = msg.GetFailureReason()
+            ' The server's own explanation, for the log.
+            if text <> invalid then result.errorBody = Left(text, 300)
         end if
     else
         xfer.AsyncCancel()
@@ -150,7 +152,7 @@ end function
 ' that one is in sync. req.server is the master playlist URL; req.start is
 ' the start point in seconds.
 sub warmHls(req as object)
-    result = { ok: false, code: 0, data: invalid, error: "", tag: req.tag, cookie: "" }
+    result = { ok: false, code: 0, data: invalid, error: "", errorBody: "", tag: req.tag, cookie: "" }
     url = req.server
     cut = Instr(1, url, "master.m3u8")
     if cut = 0

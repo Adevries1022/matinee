@@ -699,7 +699,7 @@ sub onListSaved(event as object)
         m.global.watchVersion = m.global.watchVersion + 1
         return
     end if
-    print "[Matinee] request details: saving the Watchlist failed, HTTP "; res.code
+    print "[Matinee] request details: saving the Watchlist failed, HTTP "; res.code; " "; res.errorBody
     showToast("Couldn" + Chr(8217) + "t save that. Try again.", "close")
     m.listed = not m.listed
     buildButtons()

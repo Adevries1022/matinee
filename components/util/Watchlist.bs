@@ -46,7 +46,9 @@ sub setSeerrListed(tmdbId as string, mediaType as string, title as string, isOn 
     seerrListLocal(tmdbId, mediaType, title, isOn)
     tag = { tmdbId: tmdbId, mediaType: mediaType, title: title, isOn: isOn }
     if isOn
-        seerrRequest("/watchlist", {}, callback, "POST", { tmdbId: tmdbId.ToInt(), mediaType: mediaType, title: title }, tag)
+        ' Quoted keys: BrightScript lowercases bare ones, and Seerr wants camelCase.
+        body = { "tmdbId": tmdbId.ToInt(), "mediaType": mediaType, "title": title }
+        seerrRequest("/watchlist", {}, callback, "POST", body, tag)
     else
         seerrRequest("/watchlist/" + tmdbId, { "mediaType": mediaType }, callback, "DELETE", invalid, tag)
     end if

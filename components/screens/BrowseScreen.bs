@@ -1292,7 +1292,7 @@ end sub
 sub onHeroListSaved(event as object)
     res = event.getData()
     if seerrListSaved(res) then return
-    print "[Matinee] Seerr watchlist: saving failed, HTTP "; res.code
+    print "[Matinee] Seerr watchlist: saving failed, HTTP "; res.code; " "; res.errorBody
     seerrListUndo(res)
     showToast("Couldn" + Chr(8217) + "t save that. Try again.", "close")
     c = m.heroItem
