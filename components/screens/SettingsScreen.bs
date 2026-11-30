@@ -1,8 +1,10 @@
 ' Settings (the Servers & services board). The section list on the left;
 ' Themes opens its own screen. Servers & services lists Jellyfin, Seerr,
 ' and Radarr and Sonarr once needed (see serviceNames) with a detail panel: address, API key or sign-in, four
-' option tiles, Test connection and Save. Only an Administrator can change
-' the services; everyone can change their own Home Rows, Playback and Subtitles.
+' option tiles, Test connection and Save. The services belong to the whole
+' TV, so they change only during Setup or when the Admin opens Settings from
+' the Admin Area's Services (unlocked); everyone can change their own Seerr
+' sign-in, Home Rows, Playback and Subtitles.
 ' Zones: back, nav, list (services), detail (services), rows (other sections).
 
 sub init()
@@ -63,7 +65,9 @@ sub build()
         m.finish = makeBtn(m.chrome, { kind: "primary", text: "Finish", padX: 40 })
         m.finish.group.translation = [80, 470]
     else
-        m.back = makeBackPill(m.chrome, "Home")
+        backTo = "Home"
+        if m.top.unlocked then backTo = "Admin Area"
+        m.back = makeBackPill(m.chrome, backTo)
         makeTitle(m.chrome, "Settings", 56).translation = [80, 150]
         for i = 0 to m.sections.Count() - 1
             b = makeBtn(m.chrome, { kind: "nav", text: m.sections[i].label, h: 64, size: 22, style: "regular", padX: 24, w: 360, align: "left" })
@@ -137,6 +141,11 @@ function serviceInfo(name as string) as object
     if name = "seerr" then return { name: "Seerr", mono: "S", tint: "0x60A5FAFF", role: "Requests & discovery" }
     if name = "radarr" then return { name: "Radarr", mono: "R", tint: "0xFBBF24FF", role: "Movies" }
     return { name: "Sonarr", mono: "S", tint: "0x38BDF8FF", role: "Series" }
+end function
+
+' Whole-TV settings change during Setup, or from the Admin Area.
+function canEditTv() as boolean
+    return m.top.setup or m.top.unlocked
 end function
 
 ' Ask each service whether it answers, for the status dots.
@@ -275,8 +284,8 @@ function serviceTiles(name as string) as object
             { label: "Show 4K requests", value: fourK, kind: "cycle", key: "seerr4k" },
             { label: "Auto-approve", value: auto, kind: "info", key: "" }
         ]
-        ' Seerr already knows Radarr and Sonarr, so an Administrator can copy them.
-        if m.global.isAdmin = true and m.global.seerrState = "ready" and not (arrReady("radarr") and arrReady("sonarr"))
+        ' Seerr already knows Radarr and Sonarr, so the Admin can copy them.
+        if canEditTv() and m.global.seerrState = "ready" and not (arrReady("radarr") and arrReady("sonarr"))
             rows.Push({ label: "Radarr and Sonarr", value: "Set up from Seerr", kind: "action", key: "arrFromSeerr" })
         end if
         return rows
@@ -285,12 +294,10 @@ function serviceTiles(name as string) as object
     if profile = invalid then profile = Chr(8212)
     root = m.extra[name + "Root"]
     if root = invalid then root = Chr(8212)
-    showQ = "Off"
-    if readSetting(name + "ShowQueue", "false") = "true" then showQ = "On"
     return [
         { label: "Quality profile", value: profile, kind: "info", key: "" },
         { label: "Root folder", value: root, kind: "info", key: "" },
-        { label: "Show queue on Home", value: showQ, kind: "cycle", key: name + "ShowQueue" },
+        { label: "Downloads", value: "In the Admin Area", kind: "info", key: "" },
         { label: "Refresh every", value: readSetting("arrRefresh", "30") + " s", kind: "cycle", key: "arrRefresh" }
     ]
 end function
@@ -365,7 +372,7 @@ sub renderDetail()
     d.translation = [detailX, 150]
     makePanel(d, 760, 870, 24)
     makeTitle(d, info.name, 34).translation = [48, 44]
-    admin = m.global.isAdmin = true
+    admin = canEditTv()
     if n <> "jellyfin"
         el = makeLabel(d, "Enabled", 20, "regular", t.meta)
         el.translation = [760 - 48 - 56 - 16 - measureText("Enabled", 20, "regular"), 52]
@@ -385,7 +392,7 @@ sub renderDetail()
         addressText = m.global.serverUrl
         keyLabel = "Signed in as"
         keyText = m.global.userName
-        if admin then keyText = keyText + " (Administrator)"
+        if adminClaimed() and isTvAdmin() then keyText = keyText + " (Admin)"
         keyHint = "Press OK on the address to connect to a different server."
         keySecure = false
     else if n = "seerr"
@@ -446,7 +453,7 @@ sub renderDetail()
     m.msgLabel.wrap = true
     m.msgLabel.vertAlign = "center"
     if not admin
-        ro = makeLabel(d, "Only an Administrator can change these.", 16, "regular", t.faint)
+        ro = makeLabel(d, "The Admin changes these in the Admin Area" + Chr(8217) + "s Services.", 16, "regular", t.faint)
         ro.translation = [48, 834]
     end if
     if m.detailIndex >= m.detailItems.Count() then m.detailIndex = 0
@@ -499,7 +506,7 @@ sub detailOk()
     t = th()
     n = currentService()
     it = m.detailItems[m.detailIndex]
-    admin = m.global.isAdmin = true
+    admin = canEditTv()
     if it.kind = "buttons"
         if it.col = 0
             testService(n)
@@ -534,7 +541,7 @@ sub detailOk()
                 setPref("directPlay", "off")
             end if
         else if not admin
-            setMessage("Only an Administrator can change this.", t.warn)
+            setMessage("The Admin changes this in the Admin Area.", t.warn)
             return
         else if tl.key = "arrFromSeerr"
             arrFromSeerr()
@@ -555,7 +562,7 @@ sub detailOk()
             cur = readSetting("arrRefresh", "30")
             writeSetting("arrRefresh", opts[(indexOf(opts, cur) + 1) mod 3])
         else
-            ' On/off settings: seerr4k, radarrShowQueue, sonarrShowQueue
+            ' On/off settings: seerr4k
             if readSetting(tl.key, "false") = "true"
                 writeSetting(tl.key, "false")
             else
@@ -567,7 +574,7 @@ sub detailOk()
         return
     end if
     if not admin
-        setMessage("Only an Administrator can change these.", t.warn)
+        setMessage("The Admin changes these in the Admin Area.", t.warn)
         return
     end if
     if it.kind = "toggle"
@@ -629,8 +636,8 @@ end sub
 
 sub saveService(n as string)
     t = th()
-    if m.global.isAdmin <> true
-        setMessage("Only an Administrator can change these.", t.warn)
+    if not canEditTv()
+        setMessage("The Admin changes these in the Admin Area.", t.warn)
         return
     end if
     if n = "jellyfin"
@@ -874,17 +881,10 @@ function sectionRows(key as string) as object
             { label: "Size and style", value: "Roku settings " + Chr(8250) + " Accessibility " + Chr(8250) + " Captions style", kind: "info", key: "" }
         ]
     else if key = "users"
-        ask = readSetting("alwaysAsk", "false") = "true"
-        askRow = { label: "Always show Who" + Chr(8217) + "s watching", value: "", kind: "toggle", key: "alwaysAsk", on: ask }
-        if m.global.isAdmin <> true
-            askRow.kind = "info"
-            askRow.value = "Off (an Administrator can change this)"
-            if ask then askRow.value = "On (an Administrator can change this)"
-        end if
+        ' Who appears on Who's watching, and forgetting a sign-in, are in the
+        ' Admin Area's Viewers on this TV.
         return [
             { label: "Switch user", value: "Who" + Chr(8217) + "s watching", kind: "action", key: "switchUser" },
-            { label: "Manage profiles", value: "Forget saved sign-ins", kind: "action", key: "switchUser" },
-            askRow,
             { label: "Sign out of " + m.global.userName, value: "", kind: "action", key: "signout" }
         ]
     end if
@@ -901,7 +901,7 @@ function sectionRows(key as string) as object
     ver = m.extra.serverVersion
     if ver <> invalid then server = server + " " + Chr(183) + " Jellyfin " + ver
     who = m.global.userName
-    if m.global.isAdmin = true then who = who + " (Administrator)"
+    if adminClaimed() and isTvAdmin() then who = who + " (Admin)"
     return [
         { label: "Matinee", value: "Version " + app.GetVersion(), kind: "info", key: "" },
         { label: "Roku", value: di.GetModelDisplayName() + " (" + di.GetModel() + ")", kind: "info", key: "" },
@@ -1004,9 +1004,6 @@ sub rowOk()
         saveHomeRows(list)
     else if r.kind = "reset"
         setPref("homeRows", [])
-    else if r.kind = "toggle" and r.key = "alwaysAsk"
-        ' For the whole TV, unlike the other rows.
-        if r.on then writeSetting(r.key, "false") else writeSetting(r.key, "true")
     else if r.kind = "toggle"
         setPref(r.key, not r.on)
     else if r.key = "maxBitrate"
@@ -1285,9 +1282,9 @@ sub flushDetail()
 end sub
 
 sub addServer()
-    if m.global.isAdmin = true
+    if canEditTv()
         m.top.navigate = { action: "changeServer" }
     else
-        setMessage("Only an Administrator can add a server.", th().warn)
+        setMessage("The Admin adds a server from the Admin Area.", th().warn)
     end if
 end sub

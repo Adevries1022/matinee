@@ -6,10 +6,8 @@
 ' why ("Stalled: no connections", "Waiting to import"...). Refreshes every
 ' 30 seconds while shown. Ready titles drop off the list (they're in the
 ' library) and show under Ready to watch until they're played, with
-' Report a problem.
-' For people whose Seerr account can approve (ADMIN or MANAGE_REQUESTS),
-' everyone's requests waiting for approval come first, with Approve and
-' Decline (which asks first).
+' Report a problem. Approving and declining everyone's Requests is in the
+' Admin Area's Approvals.
 ' Focus: a row, or Right to its buttons. OK on a row opens its Request
 ' Details (or Detail when it's ready to watch).
 
@@ -18,7 +16,6 @@ sub init()
     m.layer = m.top.findNode("layer")
     m.list = m.top.findNode("list")
     m.sink = m.top.findNode("sink")
-    m.modal = m.top.findNode("modal")
     m.poll = m.top.findNode("poll")
 
     makeTitle(m.layer, "My requests", 64).translation = [160, 80]
@@ -26,10 +23,8 @@ sub init()
     m.summary.translation = [160, 166]
     m.summary.width = 1600
 
-    ' The raw Seerr requests: the User's own, and (for approvers) everyone's
-    ' waiting for approval.
+    ' The raw Seerr requests: the Viewer's own.
     m.mine = []
-    m.pendingAll = []
     m.items = []
     ' Title and artwork per title, kept across refreshes.
     m.details = {}
@@ -40,16 +35,12 @@ sub init()
     m.first = 0
     m.rows = []
     m.gen = 0
-    m.modalOpen = false
-    m.confirmItem = invalid
     m.report = invalid
-    m.busy = false
 
     m.poll.observeField("fire", "load")
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("visible", "onVisible")
     m.global.observeField("seerrState", "onSeerrState")
-    m.global.observeField("seerrPerms", "onPerms")
     m.global.observeField("readyItems", "onReadyItems")
     onVisible()
 end sub
@@ -68,17 +59,9 @@ sub onSeerrState()
     onVisible()
 end sub
 
-sub onPerms()
-    if m.top.visible and m.global.seerrState = "ready" then load()
-end sub
-
 sub onReadyItems()
     rebuild()
 end sub
-
-function canManage() as boolean
-    return seerrCanManage(safeInt(m.global.seerrPerms))
-end function
 
 ' ---------- Loading ----------
 
@@ -89,11 +72,6 @@ sub load()
     end if
     m.gen = m.gen + 1
     seerrRequest("/request", { "take": "40", "skip": "0", "sort": "added", "filter": "all", "requestedBy": m.global.seerrUserId }, "onRequests", "GET", invalid, { gen: m.gen, part: "mine" })
-    if canManage()
-        seerrRequest("/request", { "take": "40", "skip": "0", "sort": "added", "filter": "pending" }, "onRequests", "GET", invalid, { gen: m.gen, part: "pending" })
-    else
-        m.pendingAll = []
-    end if
     for each n in ["radarr", "sonarr"]
         if arrReady(n)
             q = { "pageSize": "100" }
@@ -126,14 +104,7 @@ sub onRequests(event as object)
     end if
     list = []
     if type(res.data.results) = "roArray" then list = res.data.results
-    if tag.part = "pending"
-        m.pendingAll = list
-        n = list.Count()
-        if isValid(res.data.pageInfo) then n = safeInt(res.data.pageInfo.results)
-        m.global.requestsPending = n
-    else
-        m.mine = list
-    end if
+    m.mine = list
     rebuild()
 end sub
 
@@ -183,26 +154,14 @@ end function
 
 ' ---------- Rows ----------
 
-' Approvals first, then the User's own open requests, then Ready to watch.
+' The Viewer's own open requests, then Ready to watch.
 sub rebuild()
     t = th()
     list = []
-    seen = {}
     downloading = 0
-    for each rq in m.pendingAll
-        if isValid(rq.media)
-            it = requestRow(rq, rq.media)
-            it.actions = [{ id: "approve", label: "Approve" }, { id: "decline", label: "Decline" }]
-            by = ""
-            if isValid(rq.requestedBy) then by = safeStr(rq.requestedBy.displayName)
-            if by <> "" then it.detail = "Requested by " + by
-            seen[safeStr(rq.id)] = true
-            list.Push(it)
-        end if
-    end for
     for each rq in m.mine
         md = rq.media
-        if isValid(md) and not seen.DoesExist(safeStr(rq.id))
+        if isValid(md)
             ms = safeInt(md.status)
             if isTrue(rq.is4k) then ms = safeInt(md.status4k)
             ' Declined requests and ready titles aren't shown.
@@ -318,11 +277,6 @@ sub render()
         return
     end if
     parts = [safeInt(m.downloadingCount).ToStr() + " downloading", safeInt(m.openCount).ToStr() + " not ready yet"]
-    approvals = 0
-    for each it in m.items
-        if it.actions.Count() > 0 and it.actions[0].id = "approve" then approvals = approvals + 1
-    end for
-    if approvals > 0 then parts.Push(approvals.ToStr() + " to approve")
     parts.Push("from Seerr")
     m.summary.text = parts.Join(" " + Chr(183) + " ")
     if m.items.Count() = 0
@@ -407,62 +361,7 @@ end sub
 
 sub doAction()
     it = m.items[m.index]
-    a = it.actions[m.col].id
-    if a = "approve"
-        answerRequest(it, "approve")
-    else if a = "decline"
-        openConfirm(it)
-    else if a = "report"
-        openReport(it)
-    end if
-end sub
-
-' Approve or decline one request in Seerr.
-sub answerRequest(it as object, what as string)
-    if m.busy then return
-    m.busy = true
-    seerrRequest("/request/" + it.reqId.ToStr() + "/" + what, {}, "onStatusSet", "POST", {}, { what: what, title: it.title })
-end sub
-
-sub onStatusSet(event as object)
-    res = event.getData()
-    m.busy = false
-    tag = res.tag
-    print "[Matinee] my requests: "; tag.what; " HTTP "; res.code
-    if res.ok
-        if tag.what = "approve" then showToast("Approved", "check") else showToast("Declined", "close")
-        n = m.global.requestsPending
-        if n > 0 then m.global.requestsPending = n - 1
-    else if res.code = 403
-        showToast("Your Seerr account can" + Chr(8217) + "t do that", "close")
-    else
-        showToast("That didn" + Chr(8217) + "t go through. Try again.", "close")
-    end if
-    load()
-end sub
-
-sub openConfirm(it as object)
-    t = th()
-    m.confirmItem = it
-    m.modalOpen = true
-    m.confirmCol = 1
-    m.modal.removeChildrenIndex(m.modal.getChildCount(), 0)
-    md = makeModal(m.modal, 760, 300)
-    makeTitle(md.body, "Decline this request?", 36).translation = [48, 44]
-    l = makeLabel(md.body, it.title + " won" + Chr(8217) + "t be downloaded. Seerr tells whoever asked.", 22, "regular", t.muted)
-    l.translation = [48, 104]
-    l.width = 664
-    l.wrap = true
-    m.confirmBtns = [makeBtn(md.body, { kind: "primary", text: "Decline", size: 22, padX: 36 }), makeBtn(md.body, { kind: "secondary", text: "Keep it", size: 22, padX: 32 })]
-    rowBtns(m.confirmBtns, 48, 196, 16)
-    paintBtns(m.confirmBtns, m.confirmCol)
-    m.modal.visible = true
-end sub
-
-sub closeConfirm()
-    m.modalOpen = false
-    m.modal.visible = false
-    m.confirmItem = invalid
+    if it.actions[m.col].id = "report" then openReport(it)
 end sub
 
 sub openReport(it as object)
@@ -492,24 +391,6 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if m.modalOpen
-        if key = "left"
-            m.confirmCol = 0
-        else if key = "right"
-            m.confirmCol = 1
-        else if key = "OK"
-            it = m.confirmItem
-            keep = m.confirmCol = 1
-            closeConfirm()
-            if not keep and it <> invalid then answerRequest(it, "decline")
-            return true
-        else if key = "back"
-            closeConfirm()
-            return true
-        end if
-        paintBtns(m.confirmBtns, m.confirmCol)
-        return true
-    end if
     if key = "left"
         if m.col >= 0
             m.col = m.col - 1
