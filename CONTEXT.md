@@ -60,7 +60,7 @@ The Admin Area section that replaces the Activity screen: what Radarr and Sonarr
 _Avoid_: Activity, queue screen
 
 **Services**:
-The Admin Area section for the Home Server's home and away addresses, Seerr, Radarr and Sonarr on this TV, with connection tests. It takes over from Settings › Servers & services, which it still opens to change the home address or Seerr. Adding Radarr or Sonarr first copies the address and API key from Seerr's settings, and falls back to Phone Link when Seerr can't supply them.
+The Admin Area section for the Home Server's home and away addresses, Seerr, Radarr and Sonarr on this TV, with connection tests. It opens the Services screen to change the home address or Seerr. Adding Radarr or Sonarr first copies the address and API key from Seerr's settings, and falls back to Phone Link when Seerr can't supply them.
 _Avoid_: Connections, Servers & services, admin page
 
 **Phone Link**:

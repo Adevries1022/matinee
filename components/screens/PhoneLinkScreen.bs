@@ -295,7 +295,7 @@ sub linkFailed(text as string, canForce as boolean)
     showStage("failed")
 end sub
 
-' Save it with the same registry keys as Settings › Servers & services.
+' Save it with the same registry keys as the Services screen.
 sub linkSave(url as string, key as string, via as string)
     n = m.top.service
     if m.isAway
