@@ -27,12 +27,12 @@ sub init()
     g.addField("seerrCookie", "string", false)
     g.addField("seerrState", "string", false)
     ' The signed-in User's Seerr account id, and how many of their requests
-    ' are downloading (the number on My requests in the Rail).
+    ' are downloading.
     g.addField("seerrUserId", "string", false)
     g.addField("requestsDownloading", "integer", false)
     ' The signed-in User's Seerr permission bits (see Requests.bs), and,
     ' for people who can approve, how many Requests from everyone wait for
-    ' approval (the second number on My requests in the Rail).
+    ' approval (the number on the profile button in the Header menu).
     g.addField("seerrPerms", "integer", false)
     g.addField("requestsPending", "integer", false)
     ' Ready to watch: the signed-in User's Requests that arrived on the
@@ -45,6 +45,13 @@ sub init()
     ' title (or an episode of it) is played here, or after 14 days.
     ' Replace the whole array to change it; observers see each change.
     g.addField("readyItems", "array", false)
+    ' On its way: the signed-in Viewer's own Requests that haven't arrived,
+    ' newest first, as { tmdbId, mediaType, label, pct }. Replaced only when
+    ' a Request is added, arrives or changes state, not as a download moves.
+    g.addField("onItsWay", "array", false)
+    ' Just Arrived shows what became Available after this time (an ISO date,
+    ' UTC): when the Viewer last opened Matinee, and never less than a day.
+    g.addField("arrivedSince", "string", false)
     g.addField("servicesVersion", "integer", false)
     ' { text, icon } for the Toast; set it with showToast().
     g.addField("toast", "assocarray", true)
@@ -62,6 +69,9 @@ sub init()
     g.requestsPending = 0
     g.seerrPerms = 0
     g.readyItems = []
+    g.onItsWay = []
+    g.arrivedSince = ""
+    m.onItsWayKey = "-"
     m.readyState = invalid
     m.readyToasts = []
     m.readyWaiting = 0
@@ -211,6 +221,7 @@ sub startUser(admin as boolean)
     rememberLast(m.global.userId)
     applyPrefs(readPrefs(m.global.userId))
     loadReady()
+    markOpened()
     clearStack()
     showHome()
     initSeerr()
@@ -227,6 +238,22 @@ sub startUser(admin as boolean)
         pushScreen(s)
     end if
     m.offerServices = false
+end sub
+
+' Just Arrived starts from when this Viewer last opened Matinee on this
+' Home Server, or a day ago if that was more recent (a quick relaunch
+' shouldn't empty it), or a week ago the first time.
+sub markOpened()
+    key = "opened_" + m.global.userId + "_" + Mid(sessionsKey(), 10)
+    now = nowSeconds()
+    last = safeInt(readSetting(key, "0"))
+    since = now - 7 * 86400
+    if last > 0 then since = last
+    if since > now - 86400 then since = now - 86400
+    d = CreateObject("roDateTime")
+    d.FromSeconds(since)
+    m.global.arrivedSince = d.ToISOString()
+    writeSetting(key, now.ToStr())
 end sub
 
 sub rememberLast(id as string)
@@ -379,7 +406,7 @@ sub forgetSeerrSession()
     m.global.seerrState = "signedOut"
 end sub
 
-' ---------- Watching requests (the Rail's counts, Ready to watch) ----------
+' ---------- Watching requests (the counts, On its way, Just Arrived) ----------
 
 ' While Seerr is ready, look at the User's Requests every minute: how many
 ' are downloading, which have arrived on the server, and, for people who
@@ -392,6 +419,7 @@ sub onSeerrStateForWatch()
         m.downloadWatch.control = "stop"
         m.global.requestsDownloading = 0
         m.global.requestsPending = 0
+        m.global.onItsWay = []
     end if
 end sub
 
@@ -431,7 +459,39 @@ sub onWatchRequests(event as object)
     end for
     if n <> m.global.requestsDownloading then print "[Matinee] requests downloading: "; n
     m.global.requestsDownloading = n
+    setOnItsWay(results)
     checkReady(results)
+end sub
+
+' The Viewer's Requests that haven't arrived: waiting for Approval, or
+' approved and on the way. Declined Requests and Available titles aren't.
+sub setOnItsWay(results as object)
+    list = []
+    keys = []
+    for each rq in results
+        md = rq.media
+        if isValid(md)
+            ms = safeInt(md.status)
+            if isTrue(rq.is4k) then ms = safeInt(md.status4k)
+            st = safeInt(rq.status)
+            if st <> 3 and (ms = 2 or ms = 3 or st = 1)
+                dl = seerrDownloads(md)
+                label = "On its way"
+                if st = 1
+                    label = "Waiting for Approval"
+                else if dl.count > 0
+                    label = "Downloading"
+                end if
+                e = { tmdbId: safeInt(md.tmdbId), mediaType: safeStr(md.mediaType), label: label, pct: dl.pct }
+                list.Push(e)
+                keys.Push(e.mediaType + "/" + e.tmdbId.ToStr() + "/" + label)
+            end if
+        end if
+    end for
+    key = keys.Join(",")
+    if key = m.onItsWayKey then return
+    m.onItsWayKey = key
+    m.global.onItsWay = list
 end sub
 
 ' Everyone's Requests waiting for approval, for people who can approve.
@@ -722,6 +782,8 @@ sub showWho(msg as string)
     m.global.seerrPerms = 0
     m.global.seerrState = "none"
     m.global.readyItems = []
+    m.global.onItsWay = []
+    m.onItsWayKey = "-"
     m.readyState = invalid
     w = CreateObject("roSGNode", "WhoScreen")
     w.message = msg
@@ -910,13 +972,13 @@ function screenLabel(s as object) as string
     if kind = "BrowseScreen"
         lib = s.library
         if lib <> invalid
-            if lib.kind = "series" then return "Series"
-            if lib.kind = "movies" then return "Movies"
+            if lib.kind = "series" then return "Shows"
+            if lib.kind = "movies" then return "Films"
         end if
         return "Home"
     end if
     if kind = "SearchScreen" then return "Search"
-    if kind = "MyListScreen" then return "My List"
+    if kind = "MyListScreen" then return "Watchlist"
     if kind = "DiscoverScreen" then return "Discover"
     if kind = "MyRequestsScreen" then return "My requests"
     if kind = "DiscoverCategoryScreen" then return safeStr(s.category.name)

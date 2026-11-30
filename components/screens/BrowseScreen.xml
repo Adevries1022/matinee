@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Home, and the Series and Movies screens when "library" is set:
-     the Rail, a Hero for the focused title, and Rows of Cards. -->
+<!-- Home, and the Films and Shows screens when "library" is set: the
+     Header menu, Up Next (Home) or a Hero for the Focused title, and Rows of Cards. -->
 <component name="BrowseScreen" extends="Group">
   <interface>
     <!-- library: { kind: "series" | "movies" } -->

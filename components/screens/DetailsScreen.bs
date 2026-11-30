@@ -503,7 +503,7 @@ sub buildButtons()
     if not m.isSeries and resume > 0 then addButton({ kind: "secondary", text: "Start over", size: 22, padX: 30 }, "start")
     listIcon = "mylist"
     if m.favorite then listIcon = "mylist_on"
-    addButton({ kind: "secondary", icon: listIcon, text: "My List", size: 22, padX: 30, iconSize: 24 }, "mylist")
+    addButton({ kind: "secondary", icon: listIcon, text: "Watchlist", size: 22, padX: 30, iconSize: 24 }, "mylist")
     if m.trailerCount > 0 then addButton({ kind: "secondary", icon: "trailer", text: "Trailer", size: 22, padX: 30, iconSize: 24 }, "trailer")
     addButton({ kind: "secondary", icon: "more", text: "More", size: 22, padX: 30, iconSize: 24 }, "more")
 
@@ -547,10 +547,10 @@ sub doButton()
         setFavorite(safeStr(m.item.Id), m.favorite)
         if m.favorite
             setBtnIcon(m.buttons[m.btnIndex], "mylist_on")
-            showToast("Added to My List", "mylist_on")
+            showToast("Added to Watchlist", "mylist_on")
         else
             setBtnIcon(m.buttons[m.btnIndex], "mylist")
-            showToast("Removed from My List", "mylist")
+            showToast("Removed from Watchlist", "mylist")
         end if
         m.global.watchVersion = m.global.watchVersion + 1
         m.seenVersion = m.global.watchVersion

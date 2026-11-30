@@ -5,7 +5,7 @@ For people who want to change Matinee or build it themselves. To just install it
 ## Files
 - `components/screens/`: the screens
 - `components/MainScene.*`: start-up, the screen stack and saved sign-ins
-- `components/MainMenu.*`: the Rail
+- `components/HeaderMenu.*`: the Header menu; `components/ProfileMenu.*`: the Profile Menu (both hosted by `components/util/MenuHost.bs`)
 - `components/CardItem.*`: the Cards
 - `components/util/Api.bs`: Theme tokens, requests to each service, shared drawing helpers
 - `components/util/Ui.bs`: buttons, pills, fields and the rest of the component kit

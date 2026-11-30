@@ -22,7 +22,6 @@ sub init()
 
     m.loaded = false
     m.region = "US"
-    setupMenu("discover")
     start()
 end sub
 
@@ -139,7 +138,7 @@ sub noRows()
 end sub
 
 function canTakeFocus() as boolean
-    return not menuIsOpen()
+    return true
 end function
 
 sub showEmpty()
@@ -194,16 +193,12 @@ sub restoreContentFocus()
 end sub
 
 sub onFocusChanged()
-    if m.top.hasFocus() and not menuIsOpen() then restoreContentFocus()
+    if m.top.hasFocus() then restoreContentFocus()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if menuIsOpen() then return false
-    if key = "left"
-        openMenu()
-        return true
-    else if key = "OK" and not m.rows.visible and m.emptyBtn <> invalid
+    if key = "OK" and not m.rows.visible and m.emptyBtn <> invalid
         m.top.navigate = { action: m.emptyBtn }
         return true
     else if key = "back"

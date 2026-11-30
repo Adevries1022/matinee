@@ -637,48 +637,6 @@ function makeModal(parent as object, w as integer, h as integer) as object
     return { group: g, panel: p, body: body, x: x, y: y, w: w, h: h }
 end function
 
-' ================= Top-right badges =================
-
-' The server pill and the signed-in User's avatar, at the top right of Home.
-function makeTopBadges(parent as object) as object
-    t = th()
-    g = parent.CreateChild("Group")
-    serverName = readSetting("serverName", "")
-    text = "Jellyfin"
-    if serverName <> "" and LCase(serverName) <> "jellyfin" then text = serverName + " " + Chr(183) + " Jellyfin"
-    textW = measureText(text, 18, "regular")
-    pillW = 18 + 10 + 10 + textW + 18
-    avatarSize = 56
-    right = 1920 - 80
-    pill = g.CreateChild("Group")
-    pill.translation = [right - avatarSize - 20 - pillW, 62]
-    makeBox(pill, pillW, 44, 22, t.black, 0.45)
-    pillRing = makeFocusRing(pill, pillW, 44, 22)
-    dotShape = makeBox(pill, 10, 10, 4, t.ok)
-    dotShape.translation = [18, 17]
-    l = makeLabel(pill, text, 18, "regular", t.soft)
-    l.translation = [38, 0]
-    l.height = 44
-    l.vertAlign = "center"
-
-    avatarTag = ""
-    sessions = readSessions()
-    s = sessions[m.global.userId]
-    if s <> invalid then avatarTag = safeStr(s.imageTag)
-    av = g.CreateChild("Group")
-    av.translation = [right - avatarSize, 56]
-    av.appendChild(makeAvatar(m.global.userId, m.global.userName, avatarTag, avatarSize, true))
-    border = makeOutline(av, avatarSize, avatarSize, 28, t.white)
-    border.opacity = 0.25
-    avRing = makeFocusRing(av, avatarSize, avatarSize, 28)
-    return { group: g, pillRing: pillRing, avatarRing: avRing }
-end function
-
-sub paintTopBadges(b as object, focusIndex as integer)
-    b.pillRing.visible = (focusIndex = 0)
-    b.avatarRing.visible = (focusIndex = 1)
-end sub
-
 ' ================= Checkboxes =================
 
 ' A 28 px checkbox with a label, as on the Connect board.

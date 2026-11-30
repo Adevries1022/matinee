@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Toast: a short message at the bottom of the screen ("Added to My List")
+<!-- Toast: a short message at the bottom of the screen ("Added to Watchlist")
      that fades after a moment. MainScene owns the one Toast; anything else
      calls showToast() in Api.bs. -->
 <component name="Toast" extends="Group">

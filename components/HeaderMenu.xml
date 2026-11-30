@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The Header menu: the row at the top of Home, Search, Films and Shows. -->
+<component name="HeaderMenu" extends="Group">
+  <interface>
+    <!-- items: [{ key, label, icon }], drawn left to right after the mark. -->
+    <field id="items" type="array" onChange="build" />
+    <field id="currentKey" type="string" onChange="paint" />
+    <field id="open" type="boolean" onChange="onOpen" />
+    <!-- An item's key, or "profile" for the profile button. -->
+    <field id="chosen" type="string" alwaysNotify="true" />
+    <field id="closeRequested" type="boolean" alwaysNotify="true" />
+    <!-- True while the Profile Menu is open over it: no focus shows here. -->
+    <field id="covered" type="boolean" onChange="paint" />
+    <!-- True while Back on Home opened the Header menu: a second Back exits the app. -->
+    <field id="backExits" type="boolean" value="false" />
+  </interface>
+  <script type="text/brightscript" uri="HeaderMenu.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Group id="layer" />
+  </children>
+</component>

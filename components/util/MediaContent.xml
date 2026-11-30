@@ -14,6 +14,8 @@
     <field id="length" type="string" />
     <field id="genre" type="string" />
     <field id="epCode" type="string" />
+    <!-- An episode's number in its season (0 when unknown), for "Play episode 10". -->
+    <field id="episodeNumber" type="integer" />
     <field id="rowTitle" type="string" />
     <field id="backdropUrl" type="string" />
     <!-- The title's own Logo artwork, drawn in place of the title text. -->
@@ -31,7 +33,7 @@
     <field id="favorite" type="boolean" />
     <!-- Episode Cards: title and description under the artwork, not over it. -->
     <field id="textBelow" type="boolean" />
-    <!-- My List: a remove badge at the top right while the Card is Focused. -->
+    <!-- Watchlist screen: a remove badge at the top right while the Card is Focused. -->
     <field id="removable" type="boolean" />
     <field id="badge" type="string" />
     <field id="requestStatus" type="integer" />

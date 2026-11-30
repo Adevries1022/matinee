@@ -20,8 +20,8 @@
 
 ' area: [x, y, w, h] where the trailer plays; its left, top and bottom edges
 ' fade into the background. backdrop: the Hero artwork (with an id), faded
-' out while the trailer plays. chrome: the header (wordmark, server pill,
-' avatar) to fade out too. It needs an id.
+' out while the trailer plays. chrome: the header (the Header menu) to
+' fade out too. It needs an id.
 sub setupTrailer(layer as object, insertIndex as integer, area as object, backdrop as object, chrome as object)
     t = th()
     x = area[0]
@@ -401,7 +401,7 @@ end sub
 ' Fade the header out so it doesn't sit on the trailer.
 sub trailerHideChrome()
     if m.trailerChrome = invalid or not m.trailerPlaying then return
-    if m.zone = "badges" then return
+    if m.zone = "header" then return
     m.chromeFade.control = "start"
 end sub
 
