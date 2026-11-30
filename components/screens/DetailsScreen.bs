@@ -551,6 +551,11 @@ sub doButton()
         else
             setBtnIcon(m.buttons[m.btnIndex], "mylist")
             showToast("Removed from Watchlist", "mylist")
+            tmdb = ""
+            if isValid(m.item.ProviderIds) then tmdb = safeStr(m.item.ProviderIds.Tmdb)
+            mt = "movie"
+            if m.isSeries then mt = "tv"
+            seerrListDrop(tmdb, mt)
         end if
         m.global.watchVersion = m.global.watchVersion + 1
         m.seenVersion = m.global.watchVersion

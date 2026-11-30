@@ -1,5 +1,7 @@
 ' Title Options: a list of actions for one title, drawn like the Track
-' Picker. Watched and Watchlist changes are saved here; the screen hears
+' Picker. Watched and Watchlist changes are saved here (the Watchlist is a
+' Jellyfin Favorite for a Title on the Home Server and the Seerr Watchlist
+' for one that isn't, see Watchlist.bs); the screen hears
 ' about them through "changed". Playing and opening a show go back to the
 ' screen through "done", which also fires whenever the panel closes.
 ' Marking a whole show or season asks first. "Remove from Continue watching"
@@ -41,6 +43,15 @@ sub buildRows()
         ' Details. Both open Request Details, whose Request button opens the
         ' request sheet with the title's seasons, quality and quota.
         if c.requestStatus < 2 or c.requestStatus = 4 then m.rows.Push({ id: "request", icon: "plus", label: "Request" })
+        ' A Seerr title that's on the Home Server keeps its Watchlist as a
+        ' Favorite, on its Detail; until then it's in the Seerr Watchlist.
+        if seerrListOn()
+            if seerrListed(c.tmdbId, Mid(kind, 7))
+                m.rows.Push({ id: "unlist", icon: "mylist_on", label: "Remove from Watchlist" })
+            else if c.jellyfinId = ""
+                m.rows.Push({ id: "list", icon: "mylist", label: "Add to Watchlist" })
+            end if
+        end if
         if c.requestStatus = 5 and c.jellyfinId <> ""
             m.rows.Push({ id: "requestDetails", icon: "info", label: "Details" })
         else
@@ -201,7 +212,15 @@ sub choose()
         listIcon = "mylist"
         if isOn then listIcon = "mylist_on"
         m.pending = { itemId: id, what: "favorite", value: isOn, icon: listIcon }
-        setFavorite(id, isOn, "onSaved")
+        mt = seerrMediaType(c.itemType)
+        if Left(c.itemType, 6) = "seerr-"
+            setSeerrListed(c.tmdbId, mt, c.heading, isOn, "onSeerrSaved")
+            ' Moved into Favorites since this Card was drawn: drop that too.
+            if not isOn and c.jellyfinId <> "" then setFavorite(c.jellyfinId, false)
+        else
+            setFavorite(id, isOn, "onSaved")
+            if not isOn then seerrListDrop(c.tmdbId, mt)
+        end if
         finish({ action: "close" })
     end if
 end sub
@@ -210,11 +229,30 @@ sub onSaved(event as object)
     res = event.getData()
     if m.pending = invalid then return
     if not res.ok
-        print "[Matinee] title options: saving "; m.pending.what; " failed"
-        showToast("Couldn't save that. Try again.", "close")
-        m.pending = invalid
+        savedFailed()
         return
     end if
+    savedDone()
+end sub
+
+sub onSeerrSaved(event as object)
+    res = event.getData()
+    if m.pending = invalid then return
+    if not seerrListSaved(res)
+        seerrListUndo(res)
+        savedFailed()
+        return
+    end if
+    savedDone()
+end sub
+
+sub savedFailed()
+    print "[Matinee] title options: saving "; m.pending.what; " failed"
+    showToast("Couldn't save that. Try again.", "close")
+    m.pending = invalid
+end sub
+
+sub savedDone()
     print "[Matinee] title options: "; m.pending.what; " = "; m.pending.value; " for "; m.pending.itemId
     showToast(savedText(m.pending), m.pending.icon)
     m.global.watchVersion = m.global.watchVersion + 1

@@ -7,7 +7,10 @@
 ' place of the button. A title on the server offers Report a problem
 ' (ReportProblem). A movie in a collection gets "More in this collection"
 ' and "Request the collection". "More like this" holds Seerr's
-' recommendations. Focus zones: back, buttons, seasons, collection, cards.
+' recommendations. Watchlist adds the title to the Viewer's Seerr
+' Watchlist, or, when part of it is on the server, to their Jellyfin
+' Favorites (ADR 0005). Focus zones: back, buttons, seasons, collection,
+' cards.
 ' Requests go out as the signed-in User's own Seerr account.
 
 sub init()
@@ -81,6 +84,9 @@ sub init()
     m.autoSheet = false
     m.settings = invalid
     m.noteText = ""
+    ' On the Viewer's Watchlist: in their Seerr Watchlist, or a Favorite
+    ' when part of it is on the server.
+    m.listed = false
     m.itemRatings = invalid
     m.metaParts = []
     m.simItems = invalid
@@ -166,6 +172,14 @@ sub onTitle(event as object)
     showLogo(m.logo, m.title, logo, m.logoBox)
 
     m.blurb.text = safeStr(d.overview)
+    ' Seerr's title answer says whether it's in the Viewer's Seerr
+    ' Watchlist; the copy read at sign-in is the fallback.
+    if isValid(d.onUserWatchlist)
+        m.listed = isTrue(d.onUserWatchlist)
+    else
+        m.listed = seerrListed(safeStr(d.id), mediaKind())
+    end if
+    if jf <> "" then apiRequest("/Items/" + jf, { "userId": m.global.userId }, "onJellyfinItem", "GET", invalid, jf)
     m.itemRatings = ratingsFor(mediaKind(), safeStr(d.id), 0, toFloat(d.voteAverage))
     drawMeta()
 
@@ -179,6 +193,18 @@ sub onTitle(event as object)
     buildButtons()
     if not m.isTv then loadCollection()
     if screenOwnsFocus() then restoreFocus()
+end sub
+
+' Part of it is on the server: its Favorite is the Watchlist too.
+sub onJellyfinItem(event as object)
+    res = event.getData()
+    if not res.ok or not isValid(res.data) or safeStr(res.tag) <> jellyfinId() then return
+    ud = res.data.UserData
+    if not isValid(ud) then return
+    if isTrue(ud.IsFavorite) and not m.listed
+        m.listed = true
+        buildButtons()
+    end if
 end sub
 
 function mediaKind() as string
@@ -562,6 +588,11 @@ sub buildButtons()
         addButton({ kind: "primary", icon: "plus", text: lbl }, "request")
     end if
     if jellyfinId() <> "" then addButton({ kind: "secondary", icon: "play", text: "Watch", size: 22, padX: 30, iconSize: 24 }, "watch")
+    if jellyfinId() <> "" or seerrListOn()
+        listIcon = "mylist"
+        if m.listed then listIcon = "mylist_on"
+        addButton({ kind: "secondary", icon: listIcon, text: "Watchlist", size: 22, padX: 30, iconSize: 24 }, "watchlist")
+    end if
     if collectionOpen() then addButton({ kind: "secondary", text: "Request the collection", size: 22, padX: 30 }, "collection")
     if canReport() then addButton({ kind: "secondary", icon: "info", text: "Report a problem", size: 22, padX: 30, iconSize: 24 }, "report")
     endX = rowBtns(m.buttons, x, y, 20)
@@ -632,7 +663,46 @@ sub doButton()
         openReport()
     else if action = "watch"
         m.top.navigate = { action: "details", itemId: jellyfinId() }
+    else if action = "watchlist"
+        toggleListed()
     end if
+end sub
+
+sub toggleListed()
+    m.listed = not m.listed
+    id = safeStr(m.data.id)
+    jf = jellyfinId()
+    if jf <> ""
+        setFavorite(jf, m.listed, "onListSaved")
+        if not m.listed then seerrListDrop(id, mediaKind())
+    else
+        setSeerrListed(id, mediaKind(), titleName(), m.listed, "onListSaved")
+    end if
+    if m.listed
+        setBtnIcon(m.buttons[m.btnIndex], "mylist_on")
+        showToast("Added to Watchlist", "mylist_on")
+    else
+        setBtnIcon(m.buttons[m.btnIndex], "mylist")
+        showToast("Removed from Watchlist", "mylist")
+    end if
+end sub
+
+sub onListSaved(event as object)
+    res = event.getData()
+    ok = res.ok
+    if type(res.tag) = "roAssociativeArray"
+        ' A Seerr Watchlist change.
+        ok = seerrListSaved(res)
+        if not ok then seerrListUndo(res)
+    end if
+    if ok
+        m.global.watchVersion = m.global.watchVersion + 1
+        return
+    end if
+    print "[Matinee] request details: saving the Watchlist failed, HTTP "; res.code
+    showToast("Couldn" + Chr(8217) + "t save that. Try again.", "close")
+    m.listed = not m.listed
+    buildButtons()
 end sub
 
 ' ---------- The request sheet ----------

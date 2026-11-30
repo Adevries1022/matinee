@@ -18,6 +18,7 @@
   <script type="text/brightscript" uri="TitleOptions.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
   <children>
     <Group id="layer" visible="false" />
   </children>
