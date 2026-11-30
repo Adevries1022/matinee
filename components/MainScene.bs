@@ -930,6 +930,12 @@ sub navigateTo(nav as dynamic)
         st = CreateObject("roSGNode", "ServicesScreen")
         st.unlocked = true
         pushScreen(st)
+    else if a = "phoneLink"
+        pl = CreateObject("roSGNode", "PhoneLinkScreen")
+        pl.service = safeStr(nav.service)
+        pl.mode = safeStr(nav.mode)
+        pushScreen(pl)
+        pl.begin = true
     else if a = "addViewer"
         sv = CreateObject("roSGNode", "SignInScreen")
         sv.mode = "addViewer"

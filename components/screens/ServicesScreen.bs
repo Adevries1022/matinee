@@ -604,9 +604,7 @@ end sub
 ' Seerr keeps each Radarr and Sonarr server's address and API key, and
 ' shares them with accounts allowed to manage its settings. Copy the
 ' default (non-4K) one of each, trying addresses until one answers with
-' that key. Seerr's own address for it is often one only Seerr can reach (a
-' Docker name), so its external address, a name like Seerr's own
-' (seerr.home -> radarr.home) and its port on Seerr's machine are tried too.
+' that key (see arrAddresses in Api.bs).
 sub arrFromSeerr()
     setMessage("Asking Seerr for Radarr and Sonarr...", th().muted)
     m.arrSetup = { pending: 2, done: [], failed: [], noAccess: false }
@@ -641,35 +639,6 @@ sub onSeerrArr(event as object)
     m.arrSetup[n] = { key: safeStr(pick.apiKey), tries: arrAddresses(n, pick), index: 0 }
     tryArrAddress(n)
 end sub
-
-function arrAddresses(n as string, sv as object) as object
-    tries = []
-    scheme = "http://"
-    if isTrue(sv.useSsl) then scheme = "https://"
-    base = safeStr(sv.baseUrl)
-    if base <> "" and Left(base, 1) <> "/" then base = "/" + base
-    port = safeInt(sv.port).ToStr()
-    ext = normalizeUrl(safeStr(sv.externalUrl))
-    if ext <> "" then tries.Push(ext)
-    host = safeStr(sv.hostname)
-    if host <> "" then tries.Push(normalizeUrl(scheme + host + ":" + port + base))
-    seerrBase = hostBase(m.global.seerrUrl)
-    sep = Instr(1, seerrBase, "://")
-    seerrHost = Mid(seerrBase, sep + 3)
-    dotAt = Instr(1, seerrHost, ".")
-    if dotAt > 0
-        label = LCase(Left(seerrHost, dotAt - 1))
-        if label = "seerr" or label = "overseerr" or label = "jellyseerr"
-            tries.Push(normalizeUrl(Left(seerrBase, sep + 2) + n + Mid(seerrHost, dotAt) + base))
-        end if
-    end if
-    tries.Push(normalizeUrl(seerrBase + ":" + port + base))
-    unique = []
-    for each u in tries
-        if indexOf(unique, u) < 0 then unique.Push(u)
-    end for
-    return unique
-end function
 
 sub tryArrAddress(n as string)
     st = m.arrSetup[n]
