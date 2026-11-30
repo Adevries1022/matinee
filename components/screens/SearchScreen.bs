@@ -1,125 +1,223 @@
-' Search (the Search board): a query field with an Accent border, a 6-column
-' A-Z / 0-9 key grid with Space, Delete and Clear, and results in three
-' columns. Under the keys, up to three Suggestions finish what's being typed
-' (the top one also shows faintly in the field); OK on one searches for it.
-' With no query it shows "Popular right now". Titles that aren't on
-' the server but can be requested through Seerr come after library matches.
+' Search (the Find board), lined up with the Header menu at leftPad. The
+' query bar runs across the top: Focus it (Up from the keys) and hold the
+' voice remote's mic button to say a title. Under it, Matinee's own keys (A-Z
+' in 7 columns, then Space and Delete) on the left, with up to three
+' Suggestions below them that finish what's being typed (the top one also
+' shows faintly in the bar). On the right, one list of results, each with
+' its Title State: Home Server Titles first, then Arriving and Requestable
+' ones from Seerr. Before anything is typed, the right side shows Discover
+' (SearchDiscover.bs) instead; without Seerr it shows popular Titles from
+' the Home Server, and the scope note says why.
 
 sub init()
     t = th()
     m.layer = m.top.findNode("layer")
-    m.grid = m.top.findNode("grid")
+    m.results = m.top.findNode("results")
+    m.discover = m.top.findNode("discover")
+    m.voice = m.top.findNode("voice")
     m.sink = m.top.findNode("sink")
     m.debounce = m.top.findNode("debounce")
+    m.zone = "keys"
+    m.zoneBeforeHeader = "keys"
 
-    ' Query field
-    field = m.layer.CreateChild("Group")
-    field.translation = [160, 96]
-    makeBox(field, 520, 80, 16, t.panel)
-    makeOutline(field, 520, 80, 16, t.accent)
-    makeIcon(field, "search", 30, t.idle).translation = [24, 25]
-    m.queryLabel = makeLabel(field, "", 30, "medium", t.faint)
-    m.queryLabel.translation = [70, 0]
-    m.queryLabel.width = 430
-    m.queryLabel.height = 80
-    m.queryLabel.vertAlign = "center"
-    ' The rest of the top Suggestion, faint, right after what's typed.
-    m.ghost = makeLabel(field, "", 30, "medium", t.faint)
-    m.ghost.height = 80
-    m.ghost.vertAlign = "center"
-
-    ' Keys: 36 characters in 6 columns, then Space, Delete and Clear.
-    m.keys = []
-    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
-    for i = 0 to 35
-        k = makeKey(Mid(chars, i + 1, 1), "", 80, 160 + (i mod 6) * 88, 204 + (i \ 6) * 80)
-        m.keys.Push(k)
-    end for
-    m.keys.Push(makeKey("Space", "", 168, 160, 708))
-    m.keys.Push(makeKey("", "backspace", 168, 336, 708))
-    m.keys.Push(makeKey("Clear", "", 168, 512, 708))
-
-    ' Suggestions: up to three titles that finish what's being typed.
-    m.sugRows = []
-    for i = 0 to 2
-        g = m.layer.CreateChild("Group")
-        g.translation = [160, 804 + i * 72]
-        bg = makeBox(g, 520, 60, 12, t.raised)
-        ic = makeIcon(g, "search", 22, t.muted)
-        ic.translation = [20, 19]
-        lbl = makeLabel(g, "", 22, "regular", t.heading)
-        lbl.translation = [56, 0]
-        lbl.width = 444
-        lbl.height = 60
-        lbl.vertAlign = "center"
-        g.visible = false
-        m.sugRows.Push({ group: g, bg: bg, icon: ic, label: lbl })
-    end for
-
-    ' Results
-    m.heading = makeLabel(m.layer, "Popular right now", 30, "semibold", t.heading)
-    m.heading.translation = [760, 96]
-    m.heading.width = 1080
-    m.heading.height = 80
-    m.heading.vertAlign = "center"
-    m.grid.translation = [760 - t.cellPadX, 204 - t.cellPadY + t.searchShift]
-    m.grid.itemSize = [340 + t.cellPadX * 2, 191 + t.cellPadY * 2]
-    m.grid.itemSpacing = [30 - t.cellPadX * 2, 30 - t.cellPadY * 2]
-    m.empty = m.layer.CreateChild("Group")
-    m.empty.translation = [760, 204]
-    makePanel(m.empty, 1080, 170, 18)
-    et = makeLabel(m.empty, "Nothing matches that yet", 28, "semibold", t.text)
-    et.translation = [48, 44]
-    eb = makeLabel(m.empty, "Try a different title, or search by genre like " + Chr(8220) + "drama" + Chr(8221) + " or " + Chr(8220) + "mystery" + Chr(8221) + ".", 22, "regular", t.muted)
-    eb.translation = [48, 92]
-    eb.width = 984
-    m.empty.visible = false
+    m.left = t.leftPad
+    m.right = 1920 - t.leftPad
+    m.rightX = m.left + t.searchKeysW + t.searchGap
+    m.rightW = m.right - m.rightX
+    buildBar()
+    buildKeys()
+    buildSuggestions()
+    buildRight()
 
     m.debounce.observeField("fire", "doSearch")
-    m.grid.observeField("itemSelected", "onSelected")
+    m.results.observeField("itemSelected", "onResultSelected")
+    m.voice.observeField("text", "onVoiceText")
     m.top.observeField("focusedChild", "onFocusChanged")
+    m.global.observeField("seerrState", "onSeerrState")
 
     m.query = ""
     m.searched = "-"
     m.keyIndex = 0
-    m.zone = "keys"
-    m.zoneBeforeHeader = "keys"
     m.libItems = []
     m.seerrItems = []
     m.flat = []
     m.suggestions = []
     m.sugIndex = 0
     m.jumpToResults = false
-    ' Everything sits below the Header menu.
-    m.layer.translation = [0, t.searchShift]
+    m.libDone = false
     setupMenu("search")
     setupOptions()
+    discoverSetup()
     showQuery()
     paintKeys()
     doSearch()
 end sub
 
+' ---------- Drawing ----------
+
+' The query bar: the mic, what's typed (or said), and the voice hint.
+sub buildBar()
+    t = th()
+    w = m.right - m.left
+    h = t.searchBarH
+    bar = m.layer.CreateChild("Group")
+    bar.translation = [m.left, t.searchBarTop]
+    makeBox(bar, w, h, t.searchBarR, t.panel)
+    m.barRing = makeRing(bar, w, h, t.searchBarR, t.accent)
+    m.barRing.visible = false
+    mic = t.searchMic
+    padX = (h - mic) \ 2 + 12
+    disc = makeShape(bar, "pkg:/images/circle_fill.png", mic, mic, t.accent)
+    disc.translation = [padX, (h - mic) \ 2]
+    ic = makeIcon(bar, "mic", 28, t.onAccent)
+    ic.translation = [padX + (mic - 28) \ 2, (h - 28) \ 2]
+    m.queryX = padX + mic + 24
+    hintW = 640
+    m.hint = makeLabel(bar, "", 20, "regular", t.muted)
+    m.hint.translation = [w - padX - hintW, 0]
+    m.hint.width = hintW
+    m.hint.height = h
+    m.hint.horizAlign = "right"
+    m.hint.vertAlign = "center"
+    m.queryW = w - padX - hintW - 24 - m.queryX
+    m.queryLabel = makeLabel(bar, "", 34, "medium", t.faint)
+    m.queryLabel.translation = [m.queryX, 0]
+    m.queryLabel.width = m.queryW
+    m.queryLabel.height = h
+    m.queryLabel.vertAlign = "center"
+    ' The rest of the top Suggestion, faint, right after what's typed.
+    m.ghost = makeLabel(bar, "", 34, "medium", t.faint)
+    m.ghost.height = h
+    m.ghost.vertAlign = "center"
+
+    ' The voice box sits over the query, drawn clear: the labels above show
+    ' the text, and the box only takes what's said into the mic.
+    v = m.voice
+    v.translation = [m.left + m.queryX, t.searchBarTop + (h - 60) \ 2]
+    v.width = m.queryW
+    v.maxTextLength = 40
+    v.clearOnDownKey = false
+    v.textColor = t.clear
+    v.hintTextColor = t.clear
+    v.hintText = ""
+    v.backgroundUri = ""
+    v.voiceEnabled = true
+    v.voiceEntryType = "generic"
+    v.active = false
+    paintBar()
+end sub
+
+sub paintBar()
+    focused = m.zone = "voice"
+    m.barRing.visible = focused
+    if focused
+        m.hint.text = "Hold the mic button on your remote and say a title"
+    else
+        m.hint.text = "Move up here and hold the mic button to say a title"
+    end if
+end sub
+
+' The keys: A-Z in 7 columns, then Space and Delete.
+sub buildKeys()
+    t = th()
+    cols = t.searchKeyCols
+    gap = t.searchKeyGap
+    keyW = (t.searchKeysW - (cols - 1) * gap) \ cols
+    lbl = makeLabel(m.layer, "Or type", 20, "semibold", t.muted)
+    lbl.translation = [m.left, t.searchTop]
+    lbl.height = 24
+    m.keysTop = t.searchTop + 24 + 14
+    m.keyCols = cols
+    m.keys = []
+    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    for i = 0 to 27
+        x = m.left + (i mod cols) * (keyW + gap)
+        y = m.keysTop + (i \ cols) * (t.searchKeyH + gap)
+        if i < 26
+            m.keys.Push(makeKey(Mid(chars, i + 1, 1), "", keyW, x, y))
+        else if i = 26
+            m.keys.Push(makeKey(" ", "space", keyW, x, y))
+        else
+            m.keys.Push(makeKey("", "backspace", keyW, x, y))
+        end if
+    end for
+    m.keyRows = (m.keys.Count() + cols - 1) \ cols
+    m.keysBottom = m.keysTop + m.keyRows * (t.searchKeyH + gap) - gap
+end sub
+
 function makeKey(text as string, iconName as string, w as integer, x as integer, y as integer) as object
     t = th()
+    h = t.searchKeyH
     g = m.layer.CreateChild("Group")
     g.translation = [x, y]
-    bg = makeBox(g, w, 72, 12, t.raised)
+    bg = makeBox(g, w, h, t.searchKeyR, t.raised)
     lbl = invalid
     ic = invalid
     if iconName <> ""
-        ic = makeIcon(g, iconName, 30, t.heading)
-        ic.translation = [(w - 30) \ 2, 21]
+        ic = makeIcon(g, iconName, 28, t.heading)
+        ic.translation = [(w - 28) \ 2, (h - 28) \ 2]
     else
-        size = 26
-        if Len(text) > 1 then size = 22
-        lbl = makeLabel(g, text, size, "semibold", t.heading)
+        lbl = makeLabel(g, text, 24, "semibold", t.heading)
         lbl.width = w
-        lbl.height = 72
+        lbl.height = h
         lbl.horizAlign = "center"
         lbl.vertAlign = "center"
     end if
     return { bg: bg, label: lbl, icon: ic, text: text }
 end function
+
+' Suggestions: up to three titles under the keys that finish the query.
+sub buildSuggestions()
+    t = th()
+    m.sugRows = []
+    w = t.searchKeysW
+    for i = 0 to 2
+        g = m.layer.CreateChild("Group")
+        g.translation = [m.left, m.keysBottom + 40 + i * 72]
+        bg = makeBox(g, w, 60, t.searchKeyR, t.raised)
+        ic = makeIcon(g, "search", 22, t.muted)
+        ic.translation = [20, 19]
+        lbl = makeLabel(g, "", 22, "regular", t.heading)
+        lbl.translation = [56, 0]
+        lbl.width = w - 76
+        lbl.height = 60
+        lbl.vertAlign = "center"
+        g.visible = false
+        m.sugRows.Push({ group: g, bg: bg, icon: ic, label: lbl })
+    end for
+end sub
+
+' The right side: a heading with the scope note, then the results list,
+' the "nothing found" panel or Discover.
+sub buildRight()
+    t = th()
+    x = m.rightX
+    m.heading = makeLabel(m.layer, "", 26, "semibold", t.heading)
+    m.heading.translation = [x, t.searchTop]
+    m.heading.height = 32
+    m.heading.vertAlign = "center"
+    m.scope = makeLabel(m.layer, "", 18, "regular", t.muted)
+    m.scope.translation = [x, t.searchTop]
+    m.scope.width = m.rightW
+    m.scope.height = 32
+    m.scope.horizAlign = "right"
+    m.scope.vertAlign = "center"
+    m.listTop = t.searchTop + 32 + 16
+
+    m.results.translation = [x, m.listTop]
+    m.results.itemSize = [m.rightW, t.searchRowH]
+    m.results.itemSpacing = [0, t.searchRowGap]
+
+    m.empty = m.layer.CreateChild("Group")
+    m.empty.translation = [x, m.listTop]
+    makePanel(m.empty, m.rightW, 150, 18)
+    m.emptyTitle = makeLabel(m.empty, "", 28, "semibold", t.text)
+    m.emptyTitle.translation = [40, 34]
+    m.emptyBody = makeLabel(m.empty, "", 22, "regular", t.muted)
+    m.emptyBody.translation = [40, 82]
+    m.emptyBody.width = m.rightW - 80
+    m.empty.visible = false
+end sub
 
 sub paintKeys()
     t = th()
@@ -141,12 +239,13 @@ end sub
 sub showQuery()
     t = th()
     if m.query = ""
-        m.queryLabel.text = "Titles, genres"
+        m.queryLabel.text = "Search"
         m.queryLabel.color = t.faint
     else
         m.queryLabel.text = m.query
         m.queryLabel.color = t.text
     end if
+    if m.voice.text <> m.query then m.voice.text = m.query
     showGhost()
 end sub
 
@@ -157,11 +256,12 @@ sub showGhost()
     if q = "" or m.suggestions.Count() = 0 then return
     s = m.suggestions[0]
     if Len(s) <= Len(q) or LCase(Left(s, Len(q))) <> LCase(q) then return
-    x = 70 + measureText(q, 30, "medium")
-    if Right(q, 1) = " " then x = x + measureText("a a", 30, "medium") - measureText("aa", 30, "medium")
-    if x >= 500 then return
+    x = m.queryX + measureText(q, 34, "medium")
+    if Right(q, 1) = " " then x = x + measureText("a a", 34, "medium") - measureText("aa", 34, "medium")
+    limit = m.queryX + m.queryW
+    if x >= limit - 20 then return
     m.ghost.translation = [x, 0]
-    m.ghost.width = 500 - x
+    m.ghost.width = limit - x
     m.ghost.text = Mid(s, Len(q) + 1)
 end sub
 
@@ -174,7 +274,7 @@ sub makeSuggestions()
     tiers = [[], [], []]
     seen = {}
     for each c in m.flat
-        title = safeStr(c.title)
+        title = safeStr(c.heading)
         low = LCase(title)
         if title <> "" and low <> q and not seen.DoesExist(low)
             seen[low] = true
@@ -214,6 +314,8 @@ sub paintSuggestions()
     end for
 end sub
 
+' ---------- Typing ----------
+
 ' Search for the chosen Suggestion, then move to its results.
 sub pickSuggestion()
     if m.sugIndex >= m.suggestions.Count() then return
@@ -225,71 +327,74 @@ sub pickSuggestion()
 end sub
 
 sub pressKey()
-    if m.keyIndex < 36
-        if Len(m.query) < 24 then m.query = m.query + LCase(m.keys[m.keyIndex].text)
-    else if m.keyIndex = 36
+    if m.keyIndex < 26
+        if Len(m.query) < 40 then m.query = m.query + LCase(m.keys[m.keyIndex].text)
+    else if m.keyIndex = 26
         if m.query <> "" and Right(m.query, 1) <> " " then m.query = m.query + " "
-    else if m.keyIndex = 37
-        if m.query <> "" then m.query = Left(m.query, Len(m.query) - 1)
     else
-        m.query = ""
+        if m.query <> "" then m.query = Left(m.query, Len(m.query) - 1)
     end if
+    queryChanged()
+end sub
+
+sub queryChanged()
     showQuery()
     m.debounce.control = "stop"
     m.debounce.control = "start"
 end sub
 
-' Move around the key grid: 6 rows of 6, then a row of 3 wide keys.
+' The voice remote filled the box: search for what was said.
+sub onVoiceText()
+    said = m.voice.text
+    if said = m.query then return
+    m.query = Left(said, 40)
+    queryChanged()
+end sub
+
+' Move around the keys: rows of 7, the last one ending in Space and Delete.
 sub moveKey(key as string)
     i = m.keyIndex
-    if i < 36
-        row = i \ 6
-        col = i mod 6
-        if key = "left"
-            if col = 0 then return
-            i = i - 1
-        else if key = "right"
-            if col = 5
-                if m.flat.Count() > 0 then setZone("grid")
-                return
-            end if
-            i = i + 1
-        else if key = "up"
-            if row = 0
-                openHeader()
-                return
-            end if
-            i = i - 6
-        else if key = "down"
-            if row < 5
-                i = i + 6
-            else
-                i = 36 + col \ 2
-            end if
+    cols = m.keyCols
+    row = i \ cols
+    col = i mod cols
+    last = m.keys.Count() - 1
+    if key = "left"
+        if col = 0 then return
+        i = i - 1
+    else if key = "right"
+        if col = cols - 1 or i = last
+            goRight()
+            return
         end if
-    else
-        col = i - 36
-        if key = "left"
-            if col = 0 then return
-            i = i - 1
-        else if key = "right"
-            if col = 2
-                if m.flat.Count() > 0 then setZone("grid")
-                return
-            end if
-            i = i + 1
-        else if key = "up"
-            i = 30 + col * 2
-        else if key = "down"
+        i = i + 1
+    else if key = "up"
+        if row = 0
+            setZone("voice")
+            return
+        end if
+        i = i - cols
+    else if key = "down"
+        if i + cols > last
             if m.suggestions.Count() > 0
                 m.sugIndex = 0
                 setZone("suggest")
             end if
             return
         end if
+        i = i + cols
     end if
     m.keyIndex = i
     paintKeys()
+end sub
+
+' Right from the keys, the Suggestions or the query bar: the results, or
+' Discover before anything is typed.
+sub goRight()
+    if m.results.visible and m.flat.Count() > 0
+        setZone("results")
+    else if discoverShown()
+        setZone("discover")
+    end if
 end sub
 
 ' ---------- Searching ----------
@@ -299,20 +404,31 @@ sub doSearch()
     if q = m.searched then return
     m.searched = q
     m.seerrItems = []
+    m.libItems = []
+    m.libDone = false
+    fields = "Genres,ChildCount,ProviderIds"
     if q = ""
-        apiRequest("/Items", { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "PlayCount,CommunityRating", "SortOrder": "Descending", "Limit": "18", "Fields": "Genres,ChildCount", "EnableTotalRecordCount": "false" }, "onResults", "GET", invalid, q)
+        if m.global.seerrState = "ready"
+            m.libDone = true
+            render()
+            return
+        end if
+        apiRequest("/Items", { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "PlayCount,CommunityRating", "SortOrder": "Descending", "Limit": "18", "Fields": fields, "EnableTotalRecordCount": "false" }, "onResults", "GET", invalid, q)
+        render()
         return
     end if
-    apiRequest("/Items", { "userId": m.global.userId, "searchTerm": q, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Limit": "36", "Fields": "Genres,ChildCount", "EnableTotalRecordCount": "false" }, "onResults", "GET", invalid, q)
+    apiRequest("/Items", { "userId": m.global.userId, "searchTerm": q, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Limit": "30", "Fields": fields, "EnableTotalRecordCount": "false" }, "onResults", "GET", invalid, q)
     if m.global.seerrState = "ready"
         seerrRequest("/search", { "query": q, "page": "1" }, "onSeerrResults", "GET", invalid, q)
     end if
+    render()
 end sub
 
 sub onResults(event as object)
     res = event.getData()
     if safeStr(res.tag) <> m.searched then return
     m.libItems = []
+    m.libDone = true
     if res.ok and isValid(res.data)
         if isValid(res.data.Items) then m.libItems = res.data.Items
     end if
@@ -325,20 +441,10 @@ sub onSeerrResults(event as object)
     m.seerrItems = []
     if res.ok and isValid(res.data)
         if isValid(res.data.results)
-            ' Titles already fully on the server show up above. Ones with
-            ' no artwork at all (usually obscure) go last.
-            bare = []
             for each r in res.data.results
                 mt = safeStr(r.mediaType)
-                if (mt = "movie" or mt = "tv") and seerrStatus(r) <> 5
-                    if safeStr(r.backdropPath) = "" and safeStr(r.posterPath) = ""
-                        bare.Push(r)
-                    else
-                        m.seerrItems.Push(r)
-                    end if
-                end if
+                if (mt = "movie" or mt = "tv") then m.seerrItems.Push(r)
             end for
-            m.seerrItems.Append(bare)
         end if
     else if res.code = 401 or res.code = 403
         m.top.navigate = { action: "seerrSignedOut" }
@@ -346,54 +452,138 @@ sub onSeerrResults(event as object)
     render()
 end sub
 
+' "Show · Drama · 2 seasons" for a Home Server Title.
+function libraryMeta(c as object) as string
+    parts = []
+    if c.itemType = "Series" then parts.Push("Show") else parts.Push("Film")
+    if c.genre <> "" then parts.Push(c.genre)
+    if c.length <> "" then parts.Push(c.length)
+    return parts.Join(" " + Chr(183) + " ")
+end function
+
+' "Film · 2025 · waiting for Approval" for a Seerr title.
+function seerrMeta(c as object) as string
+    parts = []
+    if c.itemType = "seerr-tv" then parts.Push("Show") else parts.Push("Film")
+    if c.year <> "" then parts.Push(c.year)
+    if c.requestStatus = 2 then parts.Push("waiting for Approval")
+    if c.requestStatus = 3 then parts.Push("downloading")
+    return parts.Join(" " + Chr(183) + " ")
+end function
+
+' One list: Home Server Titles, then Arriving, then Requestable ones (those
+' with no artwork, usually obscure, last). Seerr titles already found on
+' the Home Server aren't repeated.
 sub render()
+    t = th()
     root = CreateObject("roSGNode", "ContentNode")
     m.flat = []
+    onServer = {}
     for each it in m.libItems
         c = itemToContent(it, true)
-        c.cardW = 340
-        c.cardH = 191
-        c.subtitle = c.genre
-        root.appendChild(c)
+        c.subtitle = libraryMeta(c)
+        if c.tmdbId <> "" then onServer[c.tmdbId] = true
         m.flat.Push(c)
     end for
+    arriving = []
+    requestable = []
+    bare = []
     for each r in m.seerrItems
         c = seerrToContent(r)
-        img = tmdbImage(r.backdropPath, "w500")
-        if img = "" then img = tmdbImage(r.posterPath, "w342")
-        c.HDPosterUrl = img
-        c.cardW = 340
-        c.cardH = 191
-        c.subtitle = "Not on your server " + Chr(183) + " Request it"
-        root.appendChild(c)
-        m.flat.Push(c)
+        st = titleState(c)
+        if c.requestStatus <> 5 and st <> "unavailable" and not onServer.DoesExist(c.tmdbId)
+            img = tmdbImage(r.backdropPath, "w300")
+            if img = "" then img = tmdbImage(r.posterPath, "w185")
+            c.HDPosterUrl = img
+            c.subtitle = seerrMeta(c)
+            if img = ""
+                bare.Push(c)
+            else if st = "requestable"
+                requestable.Push(c)
+            else
+                arriving.Push(c)
+            end if
+        end if
     end for
+    m.flat.Append(arriving)
+    m.flat.Append(requestable)
+    m.flat.Append(bare)
+    for each c in m.flat
+        c.cardW = t.searchThumbW
+        c.cardH = t.searchThumbH
+        root.appendChild(c)
+    end for
+
     q = m.searched
     n = m.flat.Count()
-    if q = ""
-        m.heading.text = "Popular right now"
-    else if n = 1
-        m.heading.text = "1 result for " + Chr(8220) + q + Chr(8221)
+    showDisc = (q = "" and m.global.seerrState = "ready")
+    if showDisc
+        m.heading.text = "Discover " + Chr(183) + " Titles you can ask for"
+    else if q = ""
+        m.heading.text = "Popular on your Home Server"
     else
-        m.heading.text = n.ToStr() + " results for " + Chr(8220) + q + Chr(8221)
+        m.heading.text = "Results for " + Chr(8220) + q + Chr(8221)
     end if
-    m.grid.content = root
-    m.grid.visible = n > 0
-    m.empty.visible = (n = 0 and q <> "")
+    paintScope()
+    m.results.content = root
+    m.results.visible = n > 0 and not showDisc
+    discoverShow(showDisc)
+    if not showDisc and n = 0 and m.libDone and q <> ""
+        showEmpty("Nothing found for that", "Try fewer letters, or another word from the title.")
+    else if not showDisc
+        m.empty.visible = false
+    end if
     makeSuggestions()
     if m.sugIndex >= m.suggestions.Count() then m.sugIndex = 0
     showGhost()
     if m.jumpToResults and n > 0
         m.jumpToResults = false
-        setZone("grid")
-    else if (n = 0 and m.zone = "grid") or (m.suggestions.Count() = 0 and m.zone = "suggest")
+        setZone("results")
+    else if (m.zone = "results" and not m.results.visible) or (m.zone = "discover" and not discoverShown()) or (m.suggestions.Count() = 0 and m.zone = "suggest")
         setZone("keys")
     else
         paintSuggestions()
     end if
 end sub
 
-sub onSelected(event as object)
+sub showEmpty(title as string, body as string)
+    m.emptyTitle.text = title
+    m.emptyBody.text = body
+    m.empty.visible = true
+end sub
+
+' What Search covers: both places, or only the Home Server and why.
+sub paintScope()
+    t = th()
+    st = m.global.seerrState
+    color = t.muted
+    note = ""
+    if st = "ready"
+        if m.searched = ""
+            note = "Start typing to search your Home Server too"
+        else
+            note = "On your Home Server first, then what can be asked for"
+        end if
+    else if st = "signedOut"
+        note = "Sign in to Seerr in Playback & Home to include what can be asked for"
+        color = t.accent
+    else if safeStr(m.global.seerrUrl) <> ""
+        note = "Requests are unavailable right now, so this is only your Home Server"
+        color = t.accent
+    end if
+    m.scope.text = note
+    m.scope.color = color
+    m.heading.width = m.rightW - measureText(note, 18, "regular") - 24
+end sub
+
+sub onSeerrState()
+    ' Search again so Seerr's titles join (or leave) the list.
+    m.searched = "-"
+    doSearch()
+    discoverSeerrChanged()
+end sub
+
+sub onResultSelected(event as object)
     i = event.getData()
     if i < 0 or i >= m.flat.Count() then return
     optionsCardPressed(m.flat[i])
@@ -418,6 +608,7 @@ sub setZone(zone as string)
     m.zone = zone
     paintKeys()
     paintSuggestions()
+    paintBar()
     restoreContentFocus()
 end sub
 
@@ -427,6 +618,7 @@ sub openHeader()
     m.zone = "header"
     paintKeys()
     paintSuggestions()
+    paintBar()
     openMenu()
 end sub
 
@@ -435,13 +627,20 @@ sub restoreContentFocus()
         m.zone = m.zoneBeforeHeader
         paintKeys()
         paintSuggestions()
+        paintBar()
     end if
-    if m.zone = "grid" and m.grid.visible
-        m.grid.setFocus(true)
+    if m.zone = "voice"
+        m.voice.setFocus(true)
+    else if m.zone = "results" and m.results.visible
+        m.results.setFocus(true)
+    else if m.zone = "discover" and discoverShown()
+        m.discover.setFocus(true)
     else if m.zone = "suggest" and m.suggestions.Count() > 0
         m.sink.setFocus(true)
     else
         m.zone = "keys"
+        paintKeys()
+        paintBar()
         m.sink.setFocus(true)
     end if
 end sub
@@ -453,7 +652,8 @@ end sub
 function onKeyEvent(key as string, press as boolean) as boolean
     if optionsKey(key, press) then return true
     if not press or menuIsOpen() then return false
-    if m.zone = "keys"
+    z = m.zone
+    if z = "keys"
         if key = "OK"
             pressKey()
             return true
@@ -461,13 +661,31 @@ function onKeyEvent(key as string, press as boolean) as boolean
             moveKey(key)
             return true
         else if key = "replay"
-            m.keyIndex = 37
+            m.keyIndex = m.keys.Count() - 1
+            paintKeys()
             pressKey()
             return true
         end if
         return false
     end if
-    if m.zone = "suggest"
+    if z = "voice"
+        if key = "up"
+            openHeader()
+        else if key = "down" or key = "back"
+            setZone("keys")
+        else if key = "right"
+            goRight()
+        else if key = "replay"
+            if m.query <> ""
+                m.query = Left(m.query, Len(m.query) - 1)
+                queryChanged()
+            end if
+        else if key <> "left" and key <> "OK"
+            return false
+        end if
+        return true
+    end if
+    if z = "suggest"
         if key = "OK"
             pickSuggestion()
         else if key = "up"
@@ -475,18 +693,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 m.sugIndex = m.sugIndex - 1
                 paintSuggestions()
             else
-                m.keyIndex = 37
+                m.keyIndex = m.keys.Count() - 1
                 setZone("keys")
             end if
         else if key = "down"
             if m.sugIndex < m.suggestions.Count() - 1 then m.sugIndex = m.sugIndex + 1
             paintSuggestions()
         else if key = "right"
-            if m.flat.Count() > 0 then setZone("grid")
+            goRight()
         else if key = "left" or key = "back"
             setZone("keys")
         else if key = "replay"
-            m.keyIndex = 37
+            m.keyIndex = m.keys.Count() - 1
             setZone("keys")
             pressKey()
         else
@@ -494,20 +712,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return true
     end if
-    ' In the results: Left from the first column goes back to the keys.
+    if z = "discover" then return discoverKey(key)
+    ' In the results: Left goes back to the keys, Up from the top to the bar.
     if key = "options"
-        i = m.grid.itemFocused
+        i = m.results.itemFocused
         if i >= 0 and i < m.flat.Count() then openOptions(m.flat[i], "row")
         return true
-    else if key = "left"
+    else if key = "left" or key = "back"
         setZone("keys")
         return true
     else if key = "up"
-        ' Up from the top row of results.
-        openHeader()
-        return true
-    else if key = "back"
-        setZone("keys")
+        setZone("voice")
         return true
     end if
     return false

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- One Search result: the Title's artwork, its name and meta line, and a
+     Title State chip (Available, Arriving or Requestable) at the right. The
+     Focused one gets the raised fill and the Accent ring. -->
+<component name="SearchResultItem" extends="Group">
+  <interface>
+    <field id="itemContent" type="node" onChange="showContent" />
+    <field id="width" type="float" onChange="layout" />
+    <field id="height" type="float" />
+    <field id="focusPercent" type="float" onChange="updateFocus" />
+    <field id="gridHasFocus" type="boolean" onChange="updateFocus" />
+  </interface>
+  <script type="text/brightscript" uri="SearchResultItem.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <children>
+    <Poster id="bg" />
+    <Poster id="ring" visible="false" />
+    <Poster id="thumbBg" />
+    <Poster id="thumb" loadDisplayMode="scaleToZoom" />
+    <Poster id="corners" />
+    <Label id="name" vertAlign="center" />
+    <Label id="meta" vertAlign="center" />
+    <Group id="chip">
+      <Poster id="chipBg" />
+      <Poster id="chipDot" />
+      <Label id="chipText" vertAlign="center" />
+    </Group>
+  </children>
+</component>

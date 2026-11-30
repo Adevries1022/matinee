@@ -1,0 +1,53 @@
+sub init()
+    t = th()
+    m.card = m.top.findNode("card")
+    m.pill = m.top.findNode("pill")
+    m.pillBg = m.top.findNode("pillBg")
+    m.pillText = m.top.findNode("pillText")
+    m.isPill = false
+    m.idle = t.panel
+    m.idleText = t.text
+    m.solid = t.solid
+    m.onSolid = t.onSolid
+    w = t.searchPillW
+    h = t.searchPillH
+    ' The pill sits in a padded cell like a Card, so the Rows line up.
+    m.pill.translation = [t.cellPadX, t.cellPadY]
+    m.pillBg.uri = "pkg:/images/fill_r" + snapRadius(h \ 2).ToStr() + ".9.png"
+    m.pillBg.width = w
+    m.pillBg.height = h
+    m.pillText.font = makeFont(20, "semibold")
+    m.pillText.width = w
+    m.pillText.height = h
+end sub
+
+sub showContent()
+    c = m.top.itemContent
+    if c = invalid then return
+    m.isPill = Left(c.itemType, 9) = "discover-"
+    m.pill.visible = m.isPill
+    m.card.visible = not m.isPill
+    if m.isPill
+        m.pillText.text = c.heading
+    else
+        m.card.itemContent = c
+    end if
+    updateFocus()
+end sub
+
+sub updateFocus()
+    if m.isPill
+        focused = m.top.rowListHasFocus and m.top.focusPercent * m.top.rowFocusPercent > 0.5
+        if focused
+            m.pillBg.blendColor = m.solid
+            m.pillText.color = m.onSolid
+        else
+            m.pillBg.blendColor = m.idle
+            m.pillText.color = m.idleText
+        end if
+        return
+    end if
+    m.card.focusPercent = m.top.focusPercent
+    m.card.rowFocusPercent = m.top.rowFocusPercent
+    m.card.rowListHasFocus = m.top.rowListHasFocus
+end sub

@@ -1,0 +1,291 @@
+' Discover on Search: what the right side shows before anything is typed,
+' while Seerr is ready. Rows of Cards (Trending to request, Popular to
+' request, Coming soon), then pill Rows of Streaming services and Genres.
+' A pill opens its Discover category (DiscoverCategoryScreen), the only
+' place with a Hero. No title shows twice, and titles already on the Home
+' Server are left out of the "to request" Rows.
+
+sub discoverSetup()
+    t = th()
+    d = m.discover
+    d.translation = [m.rightX - t.cellPadX, m.listTop]
+    d.itemSize = [1920 - m.rightX + t.cellPadX, t.searchCardH + t.cellPadY * 2 + 52]
+    d.rowItemSpacing = [[0, 0]]
+    d.itemSpacing = [0, 12]
+    d.rowLabelOffset = [[t.cellPadX, 0]]
+    d.rowLabelColor = t.heading
+    d.rowLabelFont = makeFont(24, "semibold")
+    d.observeField("rowItemSelected", "onDiscoverSelected")
+    m.discGen = 0
+    m.discState = "idle"
+    m.pillCats = []
+    m.discWanted = false
+    if m.global.seerrState = "ready" then discoverLoad()
+end sub
+
+function discoverShown() as boolean
+    return m.discover.visible and m.discover.content <> invalid
+end function
+
+' Show or hide Discover in place of the results.
+sub discoverShow(wanted as boolean)
+    m.discWanted = wanted
+    if not wanted
+        m.discover.visible = false
+        return
+    end if
+    if m.discState = "idle" then discoverLoad()
+    hasRows = m.discover.content <> invalid
+    m.discover.visible = hasRows
+    if hasRows
+        m.empty.visible = false
+    else if m.discState = "done"
+        showEmpty("Nothing to browse right now", "Seerr didn" + Chr(8217) + "t send anything. Type a title to search instead.")
+    else
+        m.empty.visible = false
+    end if
+end sub
+
+sub discoverSeerrChanged()
+    if m.global.seerrState = "ready" and m.discState = "idle" then discoverLoad()
+end sub
+
+' Seerr's region first (for its streaming services), then every list at once.
+sub discoverLoad()
+    m.discGen = m.discGen + 1
+    m.discState = "loading"
+    seerrRequest("/settings/public", {}, "onDiscoverSettings", "GET", invalid, m.discGen)
+end sub
+
+sub onDiscoverSettings(event as object)
+    res = event.getData()
+    if res.tag <> m.discGen then return
+    settings = invalid
+    if res.ok then settings = res.data
+    m.discRegion = seerrRegion(settings)
+    m.discPaths = [
+        { path: "/discover/trending", query: {}, mt: "" }
+        { path: "/discover/movies", query: {}, mt: "movie" }
+        { path: "/discover/tv", query: {}, mt: "tv" }
+        { path: "/discover/movies/upcoming", query: {}, mt: "movie" }
+        { path: "/discover/tv/upcoming", query: {}, mt: "tv" }
+        { path: "/watchproviders/movies", query: { "watchRegion": m.discRegion }, mt: "" }
+        { path: "/discover/genreslider/movie", query: {}, mt: "movie" }
+        { path: "/discover/genreslider/tv", query: {}, mt: "tv" }
+    ]
+    m.discData = []
+    for i = 0 to m.discPaths.Count() - 1
+        m.discData.Push(invalid)
+    end for
+    m.discPending = m.discPaths.Count()
+    for i = 0 to m.discPaths.Count() - 1
+        p = m.discPaths[i]
+        seerrRequest(p.path, p.query, "onDiscoverData", "GET", invalid, m.discGen * 100 + i)
+    end for
+end sub
+
+sub onDiscoverData(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag \ 100 <> m.discGen then return
+    i = tag mod 100
+    if res.ok and isValid(res.data)
+        m.discData[i] = res.data
+    else if res.code = 401 or res.code = 403
+        m.top.navigate = { action: "seerrSignedOut" }
+    else
+        print "[Matinee] search discover: "; m.discPaths[i].path; " failed, HTTP "; res.code
+    end if
+    m.discPending = m.discPending - 1
+    if m.discPending <= 0 then discoverBuild()
+end sub
+
+' Seerr's titles from one list as Cards, with their media type filled in.
+function discoverCards(i as integer, seen as object, toRequest as boolean) as object
+    t = th()
+    out = []
+    data = m.discData[i]
+    if data = invalid then return out
+    if not isValid(data.results) then return out
+    for each r in data.results
+        mt = safeStr(r.mediaType)
+        if mt = "" then mt = m.discPaths[i].mt
+        if mt = "movie" or mt = "tv"
+            r.mediaType = mt
+            c = seerrToContent(r)
+            st = titleState(c)
+            keep = st <> "unavailable" and c.requestStatus <> 5
+            if toRequest then keep = keep and st <> "available"
+            key = c.itemType + c.tmdbId
+            if keep and not seen.DoesExist(key)
+                seen[key] = true
+                url = tmdbImage(r.backdropPath, "w300")
+                if url = "" then url = tmdbImage(r.posterPath, "w342")
+                c.HDPosterUrl = url
+                c.cardW = t.searchCardW
+                c.cardH = t.searchCardH
+                out.Push(c)
+            end if
+        end if
+    end for
+    return out
+end function
+
+' Two lists taken in turns, Films and Shows mixed.
+function interleave(a as object, b as object) as object
+    out = []
+    n = a.Count()
+    if b.Count() > n then n = b.Count()
+    for i = 0 to n - 1
+        if i < a.Count() then out.Push(a[i])
+        if i < b.Count() then out.Push(b[i])
+    end for
+    return out
+end function
+
+sub discoverBuild()
+    t = th()
+    seen = {}
+    rows = []
+    rows.Push({ title: "Trending to request", items: discoverCards(0, seen, true), pills: false })
+    rows.Push({ title: "Popular to request", items: interleave(discoverCards(1, seen, true), discoverCards(2, seen, true)), pills: false })
+    rows.Push({ title: "Coming soon", items: interleave(discoverCards(3, seen, false), discoverCards(4, seen, false)), pills: false })
+    m.pillCats = []
+    rows.Push({ title: "Streaming services", items: servicePills(), pills: true })
+    rows.Push({ title: "Genres", items: genrePills(), pills: true })
+
+    root = CreateObject("roSGNode", "ContentNode")
+    sizes = []
+    heights = []
+    for each r in rows
+        if r.items.Count() > 0
+            row = root.CreateChild("ContentNode")
+            row.title = r.title
+            for each c in r.items
+                row.appendChild(c)
+            end for
+            if r.pills
+                sizes.Push([t.searchPillW + t.cellPadX * 2, t.searchPillH + t.cellPadY * 2])
+                heights.Push(t.searchPillH + t.cellPadY * 2 + 52)
+            else
+                sizes.Push([t.searchCardW + t.cellPadX * 2, t.searchCardH + t.cellPadY * 2])
+                heights.Push(t.searchCardH + t.cellPadY * 2 + 52)
+            end if
+        end if
+    end for
+    m.discState = "done"
+    if root.getChildCount() > 0
+        m.discover.rowItemSize = sizes
+        m.discover.rowHeights = heights
+        m.discover.content = root
+    end if
+    discoverShow(m.discWanted)
+    if m.zone = "discover" then restoreContentFocus()
+end sub
+
+' The streaming services Seerr's region has (all of them when it can't say).
+function servicePills() as object
+    out = []
+    offered = {}
+    data = m.discData[5]
+    if type(data) = "roArray"
+        for each p in data
+            offered[safeInt(p.id).ToStr()] = true
+        end for
+    end if
+    for each s in serviceList()
+        key = s.id.ToStr()
+        if offered.Count() = 0 or offered.DoesExist(key)
+            out.Push(makePill("discover-service", s.name, { kind: "service", id: key, name: s.name, region: m.discRegion }))
+        end if
+    end for
+    return out
+end function
+
+' Film and Show genres in one list, by name: a genre both have opens a
+' category with both.
+function genrePills() as object
+    byName = {}
+    list = []
+    for each i in [6, 7]
+        data = m.discData[i]
+        field = "movieId"
+        if i = 7 then field = "tvId"
+        if type(data) = "roArray"
+            for each g in data
+                gname = safeStr(g.name)
+                if gname <> ""
+                    k = LCase(gname)
+                    if not byName.DoesExist(k)
+                        e = { name: gname, movieId: "", tvId: "" }
+                        byName[k] = e
+                        list.Push(e)
+                    end if
+                    byName[k][field] = safeInt(g.id).ToStr()
+                end if
+            end for
+        end if
+    end for
+    list.SortBy("name")
+    out = []
+    for each e in list
+        out.Push(makePill("discover-genre", e.name, { kind: "genre", name: e.name, movieId: e.movieId, tvId: e.tvId, region: m.discRegion }))
+    end for
+    return out
+end function
+
+' A pill's content; its category waits in m.pillCats under its itemId.
+function makePill(kind as string, text as string, cat as object) as object
+    c = newContent()
+    c.itemType = kind
+    c.itemId = m.pillCats.Count().ToStr()
+    c.heading = text
+    c.title = text
+    m.pillCats.Push(cat)
+    return c
+end function
+
+function discoverCardAt(idx as dynamic) as object
+    if idx = invalid or m.discover.content = invalid then return invalid
+    row = m.discover.content.getChild(idx[0])
+    if row = invalid then return invalid
+    return row.getChild(idx[1])
+end function
+
+sub onDiscoverSelected(event as object)
+    c = discoverCardAt(event.getData())
+    if c = invalid then return
+    if Left(c.itemType, 9) = "discover-"
+        cat = m.pillCats[safeInt(c.itemId)]
+        if cat <> invalid then m.top.navigate = { action: "discoverCategory", category: cat }
+    else
+        optionsCardPressed(c)
+    end if
+end sub
+
+' Keys on Discover's Rows: Left from a Row's first item and Back from its
+' first Row return to the keys; Up from the first Row goes to the bar.
+function discoverKey(key as string) as boolean
+    if key = "options"
+        c = discoverCardAt(m.discover.rowItemFocused)
+        if c <> invalid then openOptions(c, "row")
+        return true
+    else if key = "left"
+        setZone("keys")
+        return true
+    else if key = "up"
+        setZone("voice")
+        return true
+    else if key = "back"
+        f = m.discover.rowItemFocused
+        if f <> invalid
+            if f[0] > 0 or f[1] > 0
+                m.discover.jumpToRowItem = [0, 0]
+                return true
+            end if
+        end if
+        setZone("keys")
+        return true
+    end if
+    return false
+end function

@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- One Discover category, laid out like Discover itself: a Hero for the
-     Focused title and Rows for a streaming service (movies and series) or
+<!-- One Discover category, opened from a pill on Search: a Hero for the
+     Focused title and Rows for a streaming service (films and shows) or
      a genre. -->
 <component name="DiscoverCategoryScreen" extends="Group">
   <interface>
-    <!-- category: { kind: "genre" | "service", id, name, mediaType (genre), region (service) } -->
+    <!-- category: { kind: "service", id, name, region }
+         or { kind: "genre", name, movieId, tvId, region } -->
     <field id="category" type="assocarray" onChange="onCategory" />
-    <field id="backLabel" type="string" value="Discover" />
+    <field id="backLabel" type="string" value="Search" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="DiscoverCategoryScreen.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
   <children>
     <Group id="heroLayer" />

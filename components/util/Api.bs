@@ -228,6 +228,7 @@ function themeTokens(prefs as object) as object
     t.rule = "0x262C38FF"      ' list separators
     t.white = "0xFFFFFFFF"
     t.black = "0x000000FF"
+    t.clear = "0x00000000"     ' drawn but unseen (Search's voice box)
     t.ok = "0x4ADE80FF"
     t.warn = "0xFBBF24FF"
     t.error = "0xFF8A70FF"
@@ -288,8 +289,37 @@ function themeTokens(prefs as object) as object
     ' at most, so entry-level Rokus aren't flooded with requests.
     t.seerrListBatch = 6
     t.seerrListMax = 24
-    ' Search moves down this far to make room for the Header menu.
-    t.searchShift = 64
+    ' Search (the Find board), lined up with the Header menu at leftPad: the
+    ' query bar across the top, the keys on the left and the results (or
+    ' Discover) on the right, both starting at searchTop.
+    t.searchBarTop = 148
+    t.searchBarH = 96
+    t.searchBarR = 20
+    t.searchMic = 56
+    t.searchTop = 284
+    t.searchKeysW = 496
+    t.searchKeyCols = 7
+    t.searchKeyH = 60
+    t.searchKeyGap = 8
+    t.searchKeyR = 12
+    t.searchGap = 80
+    ' A result: its height, the gap under it, its artwork and rounding.
+    t.searchRowH = 120
+    t.searchRowGap = 12
+    t.searchRowR = 16
+    t.searchThumbW = 192
+    t.searchThumbH = 108
+    t.searchChipH = 40
+    t.chipShade = 0.35
+    ' Discover's Cards and pills on Search.
+    t.searchCardW = 240
+    t.searchCardH = 135
+    t.searchPillW = 232
+    t.searchPillH = 52
+    ' Title State chip colors: Available, Arriving and Requestable.
+    t.stateAvailable = t.ok
+    t.stateArriving = t.accent
+    t.stateRequestable = t.meta
     ' The Profile Menu panel, at the top right.
     t.profileMenuW = 640
     t.profileRowH = 88
@@ -1043,6 +1073,18 @@ function seerrToContent(r as object) as object
     if isValid(r.mediaInfo) then c.jellyfinId = safeStr(r.mediaInfo.jellyfinMediaId)
     c.badge = requestStatusLabel(c.requestStatus)
     return c
+end function
+
+' A Card's Title State: "available", "arriving", "requestable" or
+' "unavailable". Jellyfin items are Available; a Seerr title goes by its
+' media status (2 pending and 3 processing are Arriving, 6 is blocklisted).
+function titleState(c as object) as string
+    if Left(c.itemType, 6) <> "seerr-" then return "available"
+    s = c.requestStatus
+    if s = 4 or s = 5 then return "available"
+    if s = 2 or s = 3 then return "arriving"
+    if s = 6 then return "unavailable"
+    return "requestable"
 end function
 
 ' ================= Server address & saved sign-ins =================

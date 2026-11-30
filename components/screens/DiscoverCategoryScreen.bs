@@ -1,10 +1,11 @@
-' One Discover category: a streaming service or a genre, laid out like
-' Discover (a Hero and Rows, from DiscoverHost.bs). A service is browsed
-' like the service itself: popular, new and top rated, then Rows by genre
-' (Crime series, Anime, Documentaries...), each filtered to that service.
-' A genre gets popular, new, top rated and coming soon, then Rows of that
-' genre on each streaming service and by decade. Rows Seerr has too few
-' titles for are left out, and no title repeats. Back returns to Discover.
+' One Discover category, opened from a pill on Search: a streaming service
+' or a genre, with a Hero and Rows (from DiscoverHost.bs). A service is
+' browsed like the service itself: popular, new and top rated, then Rows by
+' genre (Crime series, Anime, Documentaries...), each filtered to that
+' service. A genre gets popular, new, top rated and coming soon, then Rows
+' of that genre on each streaming service and by decade; a genre that both
+' Films and Shows have mixes the two. Rows Seerr has too few titles for are
+' left out, and no title repeats. Back returns to Search.
 
 sub init()
     m.heroLayer = m.top.findNode("heroLayer")
@@ -15,8 +16,6 @@ sub init()
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("backLabel", "onBackLabel")
     discoverInit()
-    m.minRow = 6
-    m.dedupe = true
 end sub
 
 sub onBackLabel()
@@ -45,53 +44,80 @@ sub onCategory()
         end for
         addRow(defs, "Top rated movies", "movie", q, topQuery())
     else
-        mt = safeStr(cat.mediaType)
-        kind = "movies"
-        if mt = "tv" then kind = "series"
-        m.eyebrowPrefix = name + " " + kind
-        q = { "genre": safeStr(cat.id) }
-        region = safeStr(cat.region)
-        if region = "" then region = "US"
-        ' The genre on each service, mixed in with the general Rows and
-        ' the decades, like a service's own genre page.
-        svcRows = []
-        for each sv in serviceList()
-            sq = { "watchProviders": sv.id.ToStr(), "watchRegion": region }
-            svcRows.Push({ title: "On " + sv.name, extra: sq })
-        end for
-        general = [
-            { title: "Popular", extra: {} }
-            { title: "New", extra: recentQuery(mt) }
-            { title: "Top rated", extra: topQuery() }
-            { title: "From the 2010s", extra: decadeQuery(mt, "2010", "2019") }
-            { title: "Coming soon", extra: upcomingQuery(mt) }
-            { title: "From the 2000s", extra: decadeQuery(mt, "2000", "2009") }
-            { title: "From the " + Chr(8217) + "90s", extra: decadeQuery(mt, "1990", "1999") }
-            { title: "Classics", extra: classicsQuery(mt) }
-        ]
-        for i = 0 to general.Count() - 1
-            g = general[i]
-            addRow(defs, g.title, mt, q, g.extra)
-            ' After the first two general Rows, one service Row after each.
-            if i >= 1 and i - 1 < svcRows.Count() then addRow(defs, svcRows[i - 1].title, mt, q, svcRows[i - 1].extra)
-        end for
-        for j = general.Count() - 1 to svcRows.Count() - 1
-            addRow(defs, svcRows[j].title, mt, q, svcRows[j].extra)
-        end for
+        genreRows(defs, cat)
     end if
     fetchRows(defs)
 end sub
 
-function makeTiles(_d as object, _data as dynamic) as object
-    return []
-end function
-
-sub tileSelected(_c as object)
+' A genre: { name, movieId, tvId, region }. Either id may be "" when only
+' Films or only Shows have that genre.
+sub genreRows(defs as object, cat as object)
+    name = safeStr(cat.name)
+    region = safeStr(cat.region)
+    if region = "" then region = "US"
+    kinds = []
+    if safeStr(cat.movieId) <> "" then kinds.Push({ mt: "movie", id: safeStr(cat.movieId), word: "films", cap: "Films" })
+    if safeStr(cat.tvId) <> "" then kinds.Push({ mt: "tv", id: safeStr(cat.tvId), word: "shows", cap: "Shows" })
+    if kinds.Count() = 0 then return
+    if kinds.Count() = 2
+        ' Both: each general Row for Films then Shows, then the genre on
+        ' the first few services, without decades, to keep the requests down.
+        m.eyebrowPrefix = name
+        general = [
+            { title: "Popular", extra: {} }
+            { title: "New", extra: invalid }
+            { title: "Top rated", extra: topQuery() }
+            { title: "Coming soon", extra: invalid }
+        ]
+        for each g in general
+            for each k in kinds
+                extra = g.extra
+                if g.title = "New" then extra = recentQuery(k.mt)
+                if g.title = "Coming soon" then extra = upcomingQuery(k.mt)
+                addRow(defs, g.title + " " + k.word, k.mt, { "genre": k.id }, extra)
+            end for
+        end for
+        services = serviceList()
+        for i = 0 to 3
+            sv = services[i]
+            sq = { "watchProviders": sv.id.ToStr(), "watchRegion": region }
+            for each k in kinds
+                addRow(defs, k.cap + " on " + sv.name, k.mt, { "genre": k.id }, sq)
+            end for
+        end for
+        return
+    end if
+    k = kinds[0]
+    mt = k.mt
+    m.eyebrowPrefix = name + " " + k.word
+    q = { "genre": k.id }
+    ' The genre on each service, mixed in with the general Rows and the
+    ' decades, like a service's own genre page.
+    svcRows = []
+    for each sv in serviceList()
+        sq = { "watchProviders": sv.id.ToStr(), "watchRegion": region }
+        svcRows.Push({ title: "On " + sv.name, extra: sq })
+    end for
+    general = [
+        { title: "Popular", extra: {} }
+        { title: "New", extra: recentQuery(mt) }
+        { title: "Top rated", extra: topQuery() }
+        { title: "From the 2010s", extra: decadeQuery(mt, "2010", "2019") }
+        { title: "Coming soon", extra: upcomingQuery(mt) }
+        { title: "From the 2000s", extra: decadeQuery(mt, "2000", "2009") }
+        { title: "From the " + Chr(8217) + "90s", extra: decadeQuery(mt, "1990", "1999") }
+        { title: "Classics", extra: classicsQuery(mt) }
+    ]
+    for i = 0 to general.Count() - 1
+        g = general[i]
+        addRow(defs, g.title, mt, q, g.extra)
+        ' After the first two general Rows, one service Row after each.
+        if i >= 1 and i - 1 < svcRows.Count() then addRow(defs, svcRows[i - 1].title, mt, q, svcRows[i - 1].extra)
+    end for
+    for j = general.Count() - 1 to svcRows.Count() - 1
+        addRow(defs, svcRows[j].title, mt, q, svcRows[j].extra)
+    end for
 end sub
-
-function canTakeFocus() as boolean
-    return true
-end function
 
 sub noRows()
     heroText("", safeStr(m.top.category.name), "", "Nothing here right now.")

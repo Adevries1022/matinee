@@ -1,20 +1,18 @@
-' The Hero and Rows shared by Discover and its category screens (one
-' streaming service or genre). A Hero shows the Focused title; each Row is
+' The Hero and Rows of a Discover category (one streaming service or
+' genre, opened from Search). A Hero shows the Focused title; each Row is
 ' one Seerr query. OK on a title opens its Request Details (or its Detail
 ' when it's on the server).
 ' The screen has m.heroLayer and m.rows nodes, calls discoverInit(), then
-' fetchRows(defs) with defs of { title, path, query, mediaType, tiles }.
-' It defines makeTiles(def, data) for Rows of tiles (tiles <> ""),
-' tileSelected(card), canTakeFocus() and noRows().
+' fetchRows(defs) with defs of { title, path, query, mediaType }, and
+' defines noRows().
 
 sub discoverInit()
     m.gen = 0
     m.heroItem = invalid
     m.heroRatings = invalid
     m.eyebrowPrefix = ""
-    ' A category screen hides thin Rows and repeats no title (see buildRows).
-    m.minRow = 1
-    m.dedupe = false
+    ' Rows with fewer titles than this are left out, and no title repeats.
+    m.minRow = 6
     ratingsInit()
     buildHero()
     styleRows()
@@ -152,9 +150,7 @@ sub noteFor(c as object)
     m.heroNote.color = th().muted
     s = c.requestStatus
     text = "Press OK for details"
-    if Left(c.itemType, 9) = "discover-"
-        text = "Press OK to browse"
-    else if s = 5
+    if s = 5
         text = "On your server " + Chr(183) + " press OK for details"
     else if s = 2
         text = "Requested " + Chr(183) + " waiting for approval"
@@ -217,9 +213,7 @@ sub onRowData(event as object)
     d = m.rowDefs[i]
     items = []
     if res.ok and isValid(res.data)
-        if d.tiles <> ""
-            items = makeTiles(d, res.data)
-        else if isValid(res.data.results)
+        if isValid(res.data.results)
             for each r in res.data.results
                 mt = safeStr(r.mediaType)
                 if mt = "" then mt = d.mediaType
@@ -230,7 +224,6 @@ sub onRowData(event as object)
         m.top.navigate = { action: "seerrSignedOut" }
     else
         print "[Matinee] discover: "; d.title; " failed, HTTP "; res.code
-        if d.tiles <> "" then items = makeTiles(d, invalid)
     end if
     m.rowResults[i] = items
     m.pending = m.pending - 1
@@ -246,7 +239,7 @@ sub buildRows()
     for i = 0 to m.rowDefs.Count() - 1
         items = m.rowResults[i]
         d = m.rowDefs[i]
-        if items <> invalid and m.dedupe and d.tiles = ""
+        if items <> invalid
             fresh = []
             for each c in items
                 if not seen.DoesExist(c.itemType + c.tmdbId) then fresh.Push(c)
@@ -259,9 +252,7 @@ sub buildRows()
             items = fresh
         end if
         if items <> invalid
-            need = m.minRow
-            if d.tiles <> "" then need = 1
-            if items.Count() >= need and items.Count() > 0
+            if items.Count() >= m.minRow and items.Count() > 0
                 row = root.CreateChild("ContentNode")
                 row.title = d.title
                 for each c in items
@@ -286,7 +277,7 @@ sub buildRows()
     m.rows.rowHeights = heights
     m.rows.content = root
     m.rows.visible = true
-    if m.top.isInFocusChain() and canTakeFocus() then m.rows.setFocus(true)
+    if m.top.isInFocusChain() then m.rows.setFocus(true)
     heroShow(root.getChild(0).getChild(0), true)
 end sub
 
@@ -300,11 +291,7 @@ end sub
 sub onItemSelected(event as object)
     c = cardAt(event.getData())
     if c = invalid then return
-    if Left(c.itemType, 6) = "seerr-"
-        m.top.navigate = seerrNav(c)
-    else
-        tileSelected(c)
-    end if
+    if Left(c.itemType, 6) = "seerr-" then m.top.navigate = seerrNav(c)
 end sub
 
 function cardAt(idx as dynamic) as object
@@ -326,33 +313,7 @@ function rowsBackToTop() as boolean
     return false
 end function
 
-' Seerr's public settings: the country for streaming services.
-function seerrRegion(settings as dynamic) as string
-    if isValid(settings)
-        for each k in ["streamingRegion", "discoverRegion", "region"]
-            v = safeStr(settings[k])
-            if Len(v) = 2 then return v
-        end for
-    end if
-    return "US"
-end function
-
-' ---------- Row queries (Discover and its categories) ----------
-
-' The streaming services offered as tiles, in this order, when Seerr's
-' region has them. Ids are TMDB watch providers.
-function serviceList() as object
-    return [
-        { id: 8, name: "Netflix" }
-        { id: 9, name: "Prime Video" }
-        { id: 337, name: "Disney+" }
-        { id: 1899, name: "Max" }
-        { id: 15, name: "Hulu" }
-        { id: 350, name: "Apple TV+" }
-        { id: 531, name: "Paramount+" }
-        { id: 386, name: "Peacock" }
-    ]
-end function
+' ---------- Row queries ----------
 
 ' A service's Rows by genre. TMDB genre ids (the movie and TV lists
 ' differ); 210024 is TMDB's anime keyword.
@@ -381,7 +342,7 @@ sub addRow(defs as object, title as string, mediaType as string, base as object,
     q.Append(extra)
     path = "/discover/movies"
     if mediaType = "tv" then path = "/discover/tv"
-    defs.Push({ title: title, path: path, query: q, mediaType: mediaType, tiles: "" })
+    defs.Push({ title: title, path: path, query: q, mediaType: mediaType })
 end sub
 
 ' "2026-11-22", days from today.
