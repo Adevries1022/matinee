@@ -279,12 +279,21 @@ sub renderServices()
         mono.horizAlign = "center"
         mono.vertAlign = "center"
         makeLabel(g, info.name, 24, "semibold", t.text).translation = [100, 22]
-        makeLabel(g, info.role, 17, "regular", t.muted).translation = [100, 56]
         st = m.status[n]
+        sw = invalid
         if st <> invalid
             sw = makeStatus(g, st.text, st.color, 17)
             sw.group.translation = [520 - 24 - sw.w, 38]
         end if
+        ' Where Radarr or Sonarr came from, when it wasn't typed here.
+        role = info.role
+        via = readSetting(n + "Via")
+        if via = "phone" then role = role + " " + Chr(183) + " sent from your phone"
+        if via = "seerr" then role = role + " " + Chr(183) + " copied from Seerr"
+        rl = makeLabel(g, role, 17, "regular", t.muted)
+        rl.translation = [100, 56]
+        rl.width = 520 - 100 - 24
+        if sw <> invalid then rl.width = 520 - 100 - 40 - sw.w
         y = y + 114
     end for
     ' "Add another server": connect to a different Jellyfin server.
@@ -588,6 +597,8 @@ sub saveService(n as string)
         writeSetting("seerrEnabled", enabled)
         m.top.navigate = { action: "seerrChanged" }
     else
+        ' Typed on the TV: it no longer came from the phone or Seerr.
+        if normalizeUrl(d.url) <> readSetting(n + "Url") or d.key <> readSetting(n + "Key") then writeSetting(n + "Via", "")
         writeSetting(n + "Url", normalizeUrl(d.url))
         writeSetting(n + "Key", d.key)
         writeSetting(n + "Enabled", enabled)
@@ -659,6 +670,7 @@ sub onArrAddress(event as object)
         writeSetting(n + "Url", url)
         writeSetting(n + "Key", st.key)
         writeSetting(n + "Enabled", "true")
+        writeSetting(n + "Via", "seerr")
         print "[Matinee] set up "; n; " from Seerr at "; url
         arrSetupDone(n, url)
         return

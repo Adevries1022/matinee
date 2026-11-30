@@ -158,6 +158,31 @@ sub writeViewerPick(userId as string, isOn as boolean, name as string, avatarTag
     writeSetting(viewersKey(), FormatJson(picks))
 end sub
 
+' Keep a Viewer's picture current wherever this TV saved it (their sign-in,
+' the Admin record, the Admin's picks). Who's watching can't ask Jellyfin
+' for hidden Users' pictures, so it relies on these. A sign-in moved over
+' from v1 started without one.
+sub refreshViewerImage(userId as string, avatarTag as string)
+    if userId = "" or avatarTag = "" then return
+    sessions = readSessions()
+    s = sessions[userId]
+    if s <> invalid and safeStr(s.imageTag) <> avatarTag
+        s.imageTag = avatarTag
+        writeSessions(sessions)
+    end if
+    a = readAdmin()
+    if safeStr(a.id) = userId and safeStr(a.imageTag) <> avatarTag
+        a.imageTag = avatarTag
+        writeAdmin(a)
+    end if
+    picks = readViewerPicks()
+    p = picks[userId]
+    if p <> invalid and safeStr(p.imageTag) <> avatarTag
+        p.imageTag = avatarTag
+        writeSetting(viewersKey(), FormatJson(picks))
+    end if
+end sub
+
 ' Who's watching: the Admin always, then every Viewer the Admin shows here.
 ' Without a choice from the Admin, a Viewer with a saved sign-in shows and
 ' anyone else doesn't. publicUsers is Jellyfin's /Users/Public answer (or

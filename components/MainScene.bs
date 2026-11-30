@@ -198,6 +198,7 @@ sub onSessionCheck(event as object)
         admin = false
         if isValid(res.data)
             if isValid(res.data.Policy) then admin = isTrue(res.data.Policy.IsAdministrator)
+            refreshViewerImage(m.global.userId, safeStr(res.data.PrimaryImageTag))
         end if
         startUser(admin)
     else if res.code = 401 or res.code = 403
