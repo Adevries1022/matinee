@@ -480,6 +480,78 @@ function makeWordmark(parent as object) as object
     return g
 end function
 
+' Setup's frame (the Setup board): the Matinee mark and a note at the top,
+' the three steps down the left (Find your Home Server, Sign in, Find
+' Seerr; active is 1 to 3, earlier ones are Done), and the big panel on
+' the right. Content goes inside the panel from setupX() and setupY().
+sub makeSetupFrame(parent as object, active as integer, note as string)
+    t = th()
+    makeWordmark(parent).translation = [96, 71]
+    nw = measureText(note, 24, "regular")
+    nl = makeLabel(parent, note, 24, "regular", t.muted)
+    nl.translation = [1824 - nw, 56]
+    nl.width = nw + 4
+    nl.height = 64
+    nl.vertAlign = "center"
+    labels = [["Find your Home Server", "On this network"], ["Sign in", "With Quick Connect"], ["Find Seerr", "For Requests, then an Admin PIN"]]
+    for i = 0 to 2
+        n = i + 1
+        g = parent.CreateChild("Group")
+        g.translation = [96, 200 + i * 100]
+        if n = active then makeBox(g, 440, 88, 18, t.panel)
+        dotBg = t.raised
+        dotFg = t.muted
+        if n < active
+            dotBg = t.ok
+            dotFg = t.bg
+        else if n = active
+            dotBg = t.accent
+            dotFg = t.bg
+        end if
+        makeShape(g, "pkg:/images/circle_fill.png", 48, 48, dotBg).translation = [24, 20]
+        if n < active
+            makeIcon(g, "check", 28, dotFg).translation = [34, 30]
+        else
+            d = makeLabel(g, n.ToStr(), 22, "semibold", dotFg)
+            d.translation = [24, 20]
+            d.width = 48
+            d.height = 48
+            d.horizAlign = "center"
+            d.vertAlign = "center"
+        end if
+        fg = t.text
+        if n > active then fg = t.muted
+        makeLabel(g, labels[i][0], 24, "semibold", fg).translation = [92, 16]
+        sub1 = labels[i][1]
+        if n < active then sub1 = "Done"
+        makeLabel(g, sub1, 18, "regular", t.muted).translation = [92, 50]
+    end for
+    makeBox(parent, 1184, 760, 28, t.panel).translation = [640, 200]
+    eb = makeLabel(parent, UCase("Step " + active.ToStr() + " of 3"), 20, "semibold", t.accent)
+    eb.translation = [setupX(), setupY()]
+end sub
+
+function setupX() as integer
+    return 712
+end function
+
+function setupY() as integer
+    return 264
+end function
+
+' A Setup panel's heading and the line under it; returns the y below them.
+function setupHeading(parent as object, title as string, body as string) as integer
+    t = th()
+    tl = makeTitle(parent, title, 64)
+    tl.translation = [setupX(), setupY() + 52]
+    bl = makeLabel(parent, body, 26, "regular", t.meta)
+    bl.translation = [setupX(), setupY() + 52 + 64 + 28]
+    bl.width = 920
+    bl.wrap = true
+    bl.lineSpacing = 10
+    return setupY() + 52 + 64 + 28 + Int(bl.boundingRect().height) + 36
+end function
+
 ' The three setup steps, right-aligned to rightX. Done steps show a check.
 function makeSteps(parent as object, active as integer, rightX as integer, y as integer) as object
     t = th()

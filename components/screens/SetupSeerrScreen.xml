@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Setup step 3, Find Seerr (the Setup board): found, or where is it?
+     Continue or Skip, then the Admin PIN underneath. -->
+<component name="SetupSeerrScreen" extends="Group">
+  <interface>
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+    <field id="closed" type="boolean" />
+  </interface>
+  <script type="text/brightscript" uri="SetupSeerrScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Group id="layer" />
+    <Timer id="wait" duration="1" repeat="true" />
+  </children>
+</component>

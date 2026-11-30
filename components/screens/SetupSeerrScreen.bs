@@ -1,0 +1,211 @@
+' Setup step 3, Find Seerr (the Setup board). MainScene looks for Seerr as
+' soon as the Admin signs in (initSeerr); this screen waits up to 8 seconds
+' for it. Found: "Seerr is ready" and where. Not found: "Where is Seerr?"
+' and an Address to type, which is tried straight away. Continue goes on
+' to the Admin PIN; "Skip, no Requests for now" turns Seerr off until the
+' Admin turns it on in the Admin Area.
+
+sub init()
+    m.layer = m.top.findNode("layer")
+    m.wait = m.top.findNode("wait")
+    m.wait.observeField("fire", "onWait")
+    m.waited = 0
+    m.state = "looking"
+    m.address = readSetting("seerrUrl", "http://")
+    m.item = 0
+    m.col = 0
+    m.panel = invalid
+    m.message = ""
+    m.top.observeField("focusedChild", "onFocusChanged")
+    checkFound()
+    if m.state = "looking" then m.wait.control = "start"
+    render()
+end sub
+
+' Seerr counts as found once its address is saved and it answered.
+sub checkFound()
+    st = m.global.seerrState
+    if (st = "ready" or st = "signedOut") and readSetting("seerrUrl") <> ""
+        m.state = "found"
+        m.wait.control = "stop"
+    end if
+end sub
+
+sub onWait()
+    m.waited = m.waited + 1
+    checkFound()
+    if m.state = "looking" and m.waited >= 8
+        m.state = "missing"
+        m.wait.control = "stop"
+    end if
+    if m.state <> "looking" or m.waited = 1 then render()
+end sub
+
+sub render()
+    t = th()
+    L = m.layer
+    L.removeChildrenIndex(L.getChildCount(), 0)
+    makeSetupFrame(L, 3, "Setting up this TV " + Chr(183) + " done once, by the Admin")
+    x = setupX()
+    title = "Looking for Seerr" + Chr(8230)
+    if m.state = "found" then title = "Seerr is ready"
+    if m.state = "missing" then title = "Where is Seerr?"
+    y = setupHeading(L, title, "Seerr is how Viewers ask for Titles you don" + Chr(8217) + "t have yet. They sign in to it with their Home Server accounts, so there" + Chr(8217) + "s no key to enter.")
+    m.items = []
+    if m.state = "found"
+        g = L.CreateChild("Group")
+        g.translation = [x, y]
+        makeBox(g, 1040, 104, 18, t.raised)
+        makeIcon(g, "check", 32, t.ok).translation = [32, 36]
+        where = "Found on your Home Server"
+        url = readSetting("seerrUrl")
+        if urlHost(url) <> urlHost(m.global.serverUrl) then where = "Found on your network"
+        makeLabel(g, where, 28, "semibold", t.text).translation = [88, 18]
+        makeLabel(g, Mid(url, Instr(1, url, "//") + 2), 22, "regular", t.muted).translation = [88, 58]
+        y = y + 104 + 36
+    else if m.state = "missing"
+        q = makeLabel(L, "It isn" + Chr(8217) + "t on your Home Server. Where does it run? You" + Chr(8217) + "ll only be asked once.", 24, "regular", t.soft)
+        q.translation = [x, y]
+        y = y + 52
+        al = makeLabel(L, "Address", 24, "regular", t.meta)
+        al.translation = [x, y]
+        al.height = 72
+        al.vertAlign = "center"
+        f = makeField(L, 900, 72, { r: 14, size: 26, text: m.address, placeholder: "http://192.168.1.30:5055" })
+        f.group.translation = [x + 140, y]
+        m.items.Push({ kind: "field", field: f })
+        y = y + 72 + 36
+    else
+        makeIcon(L, "scan", 28, t.muted).translation = [x, y + 8]
+        sl = makeLabel(L, "Trying your Home Server and the usual names" + Chr(8230), 24, "regular", t.muted)
+        sl.translation = [x + 42, y + 4]
+        y = y + 80
+    end if
+    b1 = makeBtn(L, { kind: "primary", text: "Continue", h: 76, size: 26, padX: 40 })
+    b2 = makeBtn(L, { kind: "secondary", text: "Skip, no Requests for now", h: 76, size: 24, padX: 32 })
+    rowBtns([b1, b2], x, y, 24)
+    m.items.Push({ kind: "buttons", buttons: [b1, b2] })
+    later = makeLabel(L, "Later, from the Admin Area: your away-from-home address, and Radarr and Sonarr, copied from Seerr.", 22, "regular", t.muted)
+    later.translation = [x, y + 76 + 32]
+    later.width = 1040
+    later.wrap = true
+    m.msg = makeLabel(L, m.message, 22, "regular", t.warn)
+    m.msg.translation = [x, 892]
+    m.msg.width = 1040
+    if m.item >= m.items.Count() then m.item = m.items.Count() - 1
+    paint()
+end sub
+
+sub paint()
+    for i = 0 to m.items.Count() - 1
+        it = m.items[i]
+        focused = (i = m.item)
+        if it.kind = "field"
+            paintField(it.field, focused)
+        else
+            fi = -1
+            if focused then fi = m.col
+            paintBtns(it.buttons, fi)
+        end if
+    end for
+end sub
+
+' ---------- Typing an address ----------
+
+sub openEntry()
+    p = CreateObject("roSGNode", "TextEntryPanel")
+    p.title = "Seerr" + Chr(8217) + "s address"
+    p.hint = "Include the port. For example: http://192.168.1.30:5055"
+    p.text = m.address
+    p.buttonText = "Done"
+    p.observeField("submitted", "onEntry")
+    p.observeField("cancelled", "closeEntry")
+    m.top.appendChild(p)
+    m.panel = p
+    p.setFocus(true)
+end sub
+
+sub onEntry()
+    m.address = m.panel.submitted.Trim()
+    closeEntry()
+    url = normalizeUrl(m.address)
+    if url = "" or url = "http:" then return
+    m.message = "Trying " + url + Chr(8230)
+    render()
+    startRequest(url + "/api/v1", "/status", {}, "onTyped", "GET", invalid, url, "", {})
+end sub
+
+sub onTyped(event as object)
+    res = event.getData()
+    url = safeStr(res.tag)
+    ok = false
+    if res.ok and isValid(res.data) then ok = isValid(res.data.version)
+    if not ok
+        m.message = "Seerr didn" + Chr(8217) + "t answer at " + url + ". Check the address and port."
+        render()
+        return
+    end if
+    writeSetting("seerrUrl", url)
+    writeSetting("seerrEnabled", "true")
+    m.message = ""
+    m.state = "found"
+    m.item = 0
+    m.col = 0
+    m.top.navigate = { action: "seerrChanged" }
+    render()
+end sub
+
+sub closeEntry()
+    if m.panel = invalid then return
+    m.top.removeChild(m.panel)
+    m.panel = invalid
+    m.top.setFocus(true)
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() and m.panel <> invalid then m.panel.setFocus(true)
+end sub
+
+' ---------- Keys ----------
+
+sub finish(skip as boolean)
+    m.wait.control = "stop"
+    if skip
+        writeSetting("seerrEnabled", "false")
+        m.top.navigate = { action: "seerrChanged" }
+    else if m.state = "missing"
+        m.message = "Type Seerr" + Chr(8217) + "s address first, or skip for now."
+        render()
+        return
+    end if
+    m.top.navigate = { action: "back" }
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or m.panel <> invalid then return false
+    it = m.items[m.item]
+    if key = "up"
+        if m.item > 0 then m.item = m.item - 1
+    else if key = "down"
+        if m.item < m.items.Count() - 1 then m.item = m.item + 1
+    else if key = "left"
+        if it.kind = "buttons" and m.col > 0 then m.col = m.col - 1
+    else if key = "right"
+        if it.kind = "buttons" and m.col < 1 then m.col = m.col + 1
+    else if key = "OK"
+        if it.kind = "field"
+            openEntry()
+        else
+            finish(m.col = 1)
+        end if
+        return true
+    else if key = "back"
+        ' Setup has to finish: Back means skip for now.
+        finish(true)
+        return true
+    else
+        return false
+    end if
+    paint()
+    return true
+end function

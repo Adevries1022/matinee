@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Connect a server (step 1 of setup): found on the network, an address,
-     or Quick Connect from another device. -->
+<!-- Setup steps 1 and 2 (the Setup board): find your Home Server, then
+     sign in with Quick Connect. Also changes server from inside the app. -->
 <component name="ServerScreen" extends="Group">
   <interface>
     <field id="message" type="string" onChange="onMessage" />

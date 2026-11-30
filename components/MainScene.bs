@@ -246,9 +246,9 @@ sub startUser(admin as boolean)
     ' Step 3 of setup, once per server, for an Administrator who just signed in.
     if admin and m.offerServices and readSetting("servicesOffered_" + sessionsKey(), "") = ""
         writeSetting("servicesOffered_" + sessionsKey(), "true")
-        s = CreateObject("roSGNode", "ServicesScreen")
-        s.setup = true
-        pushScreen(s)
+        ' Find Seerr (the Setup board); Radarr, Sonarr and the away address
+        ' come later, from the Admin Area.
+        pushScreen(CreateObject("roSGNode", "SetupSeerrScreen"))
     end if
     m.offerServices = false
 end sub
