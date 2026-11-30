@@ -17,7 +17,9 @@ socket.on('error', (err) => {
 socket.on('close', () => process.exit(0));
 
 // Forward typed lines so debugger commands (bt, var, cont) work when the app stops on an error.
-process.stdin.pipe(socket);
+// end: false keeps the log open when there's nothing to read (run in the
+// background or from a script), instead of closing the Roku's connection.
+process.stdin.pipe(socket, { end: false });
 process.on('SIGINT', () => {
     socket.destroy();
     process.exit(0);
