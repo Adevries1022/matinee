@@ -155,7 +155,9 @@ sub onPublicUsers(event as object)
             checkServer()
             return
         end if
-        showServerPicker("Couldn't reach your server at " + m.global.serverUrl + ". Pick it again, or choose another one.")
+        ' Back home from the away address, for the next try.
+        if readSetting("server") <> "" then m.global.serverUrl = readSetting("server")
+        showUnreachable()
         return
     end if
 
@@ -776,6 +778,12 @@ sub showServerPicker(msg as string)
     pushScreen(s)
 end sub
 
+' Can't reach your Home Server: it keeps trying, and "serverBack" carries on.
+sub showUnreachable()
+    clearStack()
+    pushScreen(CreateObject("roSGNode", "UnreachableScreen"))
+end sub
+
 ' Connect opened from inside the app: Back returns to the screen under it,
 ' and nothing about the current server changes until another one is chosen.
 sub changeServer()
@@ -983,6 +991,10 @@ sub navigateTo(nav as dynamic)
         changeServer()
     else if a = "serverChosen"
         onServerChosen(nav)
+    else if a = "serverBack"
+        clearStack()
+        m.global.serverUrl = nav.url
+        checkServer()
     else if a = "userChosen"
         onUserChosen(nav.user)
     else if a = "quickConnected"

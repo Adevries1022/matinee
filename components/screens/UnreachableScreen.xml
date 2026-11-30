@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Can't reach your Home Server (the Unreachable board): shown at start-up
+     when neither the home nor the away address answers. It keeps trying. -->
+<component name="UnreachableScreen" extends="Group">
+  <interface>
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="UnreachableScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Group id="layer" />
+    <Timer id="retry" duration="20" repeat="false" />
+  </children>
+</component>
