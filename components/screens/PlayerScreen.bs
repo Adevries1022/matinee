@@ -68,6 +68,7 @@ sub init()
     m.audioStreams = []
     m.subStreams = []
     m.playMethod = ""
+    m.noDirectFor = ""
     m.audioIndex = -1
     m.subIndex = -1
     m.mediaSourceId = ""
@@ -166,6 +167,9 @@ sub start()
     if p = invalid then return
     if not isValid(p.itemId) then return
     m.itemId = p.itemId
+    ' A title whose file the Roku couldn't play from the right spot keeps
+    ' streaming through the server, even after a track change restarts it.
+    if m.noDirectFor <> m.itemId then m.noDirectFor = ""
     m.startSeconds = 0
     if isValid(p.startSeconds) then m.startSeconds = p.startSeconds
     ' A restart (after changing tracks) asks for specific streams.
@@ -248,6 +252,7 @@ sub requestPlayback()
         query["EnableDirectPlay"] = "false"
         query["EnableDirectStream"] = "false"
     end if
+    if m.noDirectFor = m.itemId then query["EnableDirectPlay"] = "false"
     if m.wantAudio <> invalid then query["AudioStreamIndex"] = m.wantAudio.ToStr()
     if m.wantSub <> invalid
         query["SubtitleStreamIndex"] = m.wantSub.ToStr()
@@ -569,7 +574,7 @@ sub onPlaybackInfo(event as object)
     token = m.global.token
 
     content = CreateObject("roSGNode", "ContentNode")
-    if isTrue(ms.SupportsDirectPlay) and prefValue("directPlay", "prefer") <> "off" and not isImageSub(m.subIndex)
+    if isTrue(ms.SupportsDirectPlay) and prefValue("directPlay", "prefer") <> "off" and not isImageSub(m.subIndex) and m.noDirectFor <> m.itemId
         url = server + "/Videos/" + m.itemId + "/stream?static=true&MediaSourceId=" + m.mediaSourceId
         url = url + "&PlaySessionId=" + m.playSessionId + "&api_key=" + token + "&ApiKey=" + token
         fmt = LCase(safeStr(ms.Container))
@@ -1765,6 +1770,15 @@ sub onState()
     else if st = "finished"
         if m.stillOpen
             ' Still watching? is already up.
+        else if directPlayEndedEarly()
+            ' The Roku gave up on the file partway (some large MKVs can't
+            ' be started far in): play on from the same spot through the
+            ' server instead of leaving the Player.
+            at = Int(m.startSeconds)
+            if m.video.position > at then at = Int(m.video.position)
+            print "[Matinee] player: direct play ended at "; Int(m.video.position); " s of "; titleSeconds(); " s; streaming through the server from "; at; " s"
+            m.noDirectFor = m.itemId
+            restartAt(at)
         else if m.nextEp <> invalid and not m.upNextCancelled and autoplayNext()
             autoAdvance()
         else
@@ -1775,6 +1789,20 @@ sub onState()
         showStatus("Playback failed: " + safeStr(m.video.errorMsg) + Chr(10) + "Press Back to return.")
     end if
 end sub
+
+' The title's length from Jellyfin, in seconds (0 when unknown).
+function titleSeconds() as integer
+    if m.item = invalid then return 0
+    return ticksToSeconds(m.item.RunTimeTicks)
+end function
+
+' True when a direct-played file stops more than two minutes before the
+' title's end: the Roku couldn't play it there, it didn't really finish.
+function directPlayEndedEarly() as boolean
+    if m.playMethod <> "DirectPlay" or m.noDirectFor = m.itemId then return false
+    total = titleSeconds()
+    return total > 0 and m.video.position < total - 120
+end function
 
 ' Roku TVs keep * for their own picture and sound menu during video, so
 ' the first time a TV plays something, say how to reach subtitles instead.
