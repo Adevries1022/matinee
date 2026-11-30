@@ -45,7 +45,7 @@ sub build()
     m.chrome.removeChildrenIndex(m.chrome.getChildCount(), 0)
     m.navBtns = []
     m.back = makeBackPill(m.chrome, "Home")
-    makeTitle(m.chrome, "Playback & Home", 56).translation = [80, 150]
+    makeTitle(m.chrome, "Playback & Home", 40).translation = [80, 160]
     for i = 0 to m.sections.Count() - 1
         b = makeBtn(m.chrome, { kind: "nav", text: m.sections[i].label, h: 64, size: 22, style: "regular", padX: 24, w: 360, align: "left" })
         b.group.translation = [80, 260 + i * 72]
