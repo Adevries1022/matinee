@@ -43,7 +43,7 @@ That's it. If several people use Jellyfin, each one picks their name the first t
 ### 5. Requests through Seerr (optional)
 If you have Seerr, Matinee looks for it on its own (on port 5055 of the Jellyfin machine, and at a few common names). When it finds it, **Search** also finds titles you can ask for, and shows Discover (trending titles, streaming services and genres) before you type. Each person signs in to Seerr once with their Jellyfin account.
 
-If Search says requests are unavailable, a Jellyfin administrator can enter Seerr's address in **Playback & Home › Servers & services › Seerr** (in the profile menu).
+Each person signs in to Seerr in **Playback & Home › Requests** (in the profile menu). If Search says requests are unavailable, the Admin (the Jellyfin administrator who set up this TV) can enter Seerr's address in the profile menu's **Admin Area › Services**.
 
 ## Update Matinee
 1. Download the latest **[matinee.zip](https://github.com/Adevries1022/matinee/releases/latest/download/matinee.zip)**.
@@ -57,7 +57,7 @@ Your server, sign-ins and settings stay as they were. To hear about new versions
 - **Watchlist:** titles on your server are your Jellyfin Favorites, so they're the same on every device. While you're signed in to Seerr, titles that aren't on the server yet go in your Seerr watchlist and move into Favorites when they arrive.
 - **Trailers** play behind the title you're on when your server has trailers for it. Jellyfin doesn't download trailers by itself; [Trailarr](https://github.com/nandyalu/trailarr) can.
 - **Subtitles:** while watching, press **\*** on a Roku stick or box. On a Roku TV, press **Down** twice instead and choose Subtitles, because Roku TVs keep \* for their own menu during video.
-- **Settings** has Themes and accent colors, playback quality, subtitle language and more. Each person's choices are their own.
+- **Your choices:** the profile menu has **Theme & accessibility** (Themes, accent colors, text size) and **Playback & Home** (playback quality, Auto-play and trailers, subtitles, Home's rows and your Seerr sign-in). Each person's choices are their own. **On its way**, also in the profile menu, shows what you've requested.
 
 Every feature and remote button is in [docs/features.md](docs/features.md).
 
@@ -66,7 +66,7 @@ Every feature and remote button is in [docs/features.md](docs/features.md).
 **"Couldn't reach your server"**
 - Check that Jellyfin is running: open its address in a browser on your phone.
 - Use the full address with the port, such as `http://192.168.1.10:8096`.
-- If you use Jellyfin outside your home, the address must work from the Roku's network too. In **Settings › Servers & services** an administrator can add an **away address**, which Matinee tries when the home one doesn't answer.
+- If you use Jellyfin outside your home, the address must work from the Roku's network too. In the profile menu's **Admin Area › Services**, the Admin can add an **away address**, which Matinee tries when the home one doesn't answer.
 
 **The Roku's web page doesn't open**
 - Make sure the computer and the Roku are on the same network, and that you typed `http://`, not `https://`.
