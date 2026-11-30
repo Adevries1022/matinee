@@ -36,7 +36,7 @@ end function
 
 ' The Profile Menu's places. My requests and Activity stay here until their
 ' new homes (On its way and the Admin Area) are built. The Watchlist is a
-' Row on Home and a filter on Films and Shows; Discover is on Search.
+' Row on Home and a chip on Films and Shows; Discover is on Search.
 function profileMenuItems() as object
     name = m.global.userName
     items = []

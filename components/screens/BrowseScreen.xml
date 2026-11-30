@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Home, and the Films and Shows screens when "library" is set: the
-     Header menu, Up Next (Home) or a Hero for the Focused title, and Rows of Cards. -->
+<!-- Home: the Header menu, Up Next and Rows of Cards. -->
 <component name="BrowseScreen" extends="Group">
   <interface>
-    <!-- library: { kind: "series" | "movies" } -->
-    <field id="library" type="assocarray" />
     <field id="begin" type="boolean" onChange="load" />
     <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
@@ -15,6 +12,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/TrailerHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/PlaySeries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/HomeRows.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
@@ -32,7 +30,7 @@
       showRowLabel="[true]"
       visible="false" />
     <Group id="chrome" />
-    <!-- Takes focus for the Hero buttons and badges, so the RowList lets go. -->
+    <!-- Takes focus for Up Next's buttons, so the RowList lets go. -->
     <Group id="sink" focusable="true" />
   </children>
 </component>
