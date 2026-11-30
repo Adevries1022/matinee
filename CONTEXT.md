@@ -124,7 +124,7 @@ A Viewer's text size, reduced motion and high contrast. They're kept apart from 
 _Avoid_: Display settings, preferences, Larger text
 
 **Portrait posters**:
-A per-Viewer setting that shows tall Cards in the Rows of Films and Shows. Continue Watching and Next Up stay landscape.
+A per-Viewer setting that shows tall Cards in Home's Watchlist, Collections, Picked for you and Highly rated Rows. Continue Watching and Next Up stay landscape. Films and Shows are always poster grids.
 _Avoid_: Poster mode, layout
 
 ### Getting around
@@ -164,11 +164,11 @@ _Avoid_: launch link, direct link
 ### Browsing
 
 **Shows**:
-The main screen with every Show from all of the Home Server's show libraries.
+The main screen with every Show from all of the Home Server's show libraries, as a grid of poster Cards under a bar of sort and filter chips (Sort, Genre, Unwatched, Arriving, Watchlist), saved per Viewer. Arriving Shows sit in the grid with an Arriving badge. Laid out like Films.
 _Avoid_: Series, TV library
 
 **Films**:
-The main screen with every Film from all of the Home Server's movie libraries.
+The main screen with every Film from all of the Home Server's movie libraries, as a grid of poster Cards, eight to a row, under a bar with the count and the sort and filter chips (Sort, Genre, Unwatched, Arriving, Watchlist), which are remembered per Viewer. Arriving Films sit in the grid where the sort puts them, with an Arriving badge, and open Request Details. No Hero.
 _Avoid_: Movies, film library
 
 **Ratings**:

@@ -1,0 +1,1000 @@
+' Films and Shows (the Library board), under the Header menu. No Hero: a
+' toolbar with the kind's name and how many Titles match, then the chips
+' (Sort, Genre, Unwatched, Arriving while Seerr is signed in, Watchlist)
+' and "Remembered for <Viewer>" at the right. Below it, a grid of posters,
+' libCols a row, loaded from Jellyfin libPage at a time (StartIndex and
+' Limit) as Focus nears the end.
+'
+' Arriving Titles (requested in Seerr and still on their way) join the
+' grid where the sort puts them, with an "Arriving" badge, and open Request
+' Details. With Watchlist on, the grid holds the Viewer's Favorites of this
+' kind and the Titles in their Seerr Watchlist that aren't on the Home
+' Server yet (ADR 0005). Those Seerr Titles are fetched once when the screen
+' loads (at most seerrListMax of each) and merged into each page by sort key.
+'
+' The sort and filters are saved per Viewer and kind in the registry
+' ("libraryView_<userId>_<kind>"), replacing the Watchlist filter's
+' "watchlistFilter_<userId>_<kind>".
+'
+' Focus starts on the first poster. Up from the top row reaches the chips,
+' and Up again the Header menu. OK opens a Title (Request Details for an
+' Arriving one), Play plays it, and holding OK or * opens Title Options.
+
+sub init()
+    t = th()
+    m.bar = m.top.findNode("bar")
+    m.grid = m.top.findNode("grid")
+    m.empty = m.top.findNode("empty")
+    m.status = m.top.findNode("status")
+    m.chrome = m.top.findNode("chrome")
+    m.sink = m.top.findNode("sink")
+    m.applyTimer = m.top.findNode("applyTimer")
+    m.applyTimer.duration = t.libApplySeconds
+    m.applyTimer.observeField("fire", "onApplyTimer")
+
+    m.status.font = makeFont(26)
+    m.status.color = t.muted
+    m.status.translation = [t.leftPad, t.libGridTop]
+    m.status.width = 1920 - t.leftPad * 2
+    m.status.text = "Loading..."
+
+    ' Each cell is the poster with cellPadX around it, so the first poster
+    ' lines up with leftPad and there's room for the Focus zoom and ring.
+    m.cols = t.libCols
+    m.grid.translation = [t.leftPad - t.cellPadX, t.libGridTop - t.cellPadX]
+    m.grid.numColumns = m.cols
+    m.grid.itemSize = [t.libPosterW + t.cellPadX * 2, t.cellPadX + t.libPosterH + t.libMetaGap + t.libMetaH + t.libRowGap]
+    m.grid.itemSpacing = [0, 0]
+    m.grid.observeField("itemFocused", "onItemFocused")
+    m.grid.observeField("itemSelected", "onItemSelected")
+    m.top.observeField("focusedChild", "onFocusChanged")
+
+    m.kind = ""
+    m.zone = "grid"
+    m.zoneBeforeHeader = "grid"
+    m.chipIndex = 0
+    m.chips = []
+    m.chipIds = []
+    m.genres = []
+    m.gen = 0
+    m.extraGen = 0
+    m.extraState = "none"
+    m.extraCards = []
+    m.extraGenres = {}
+    m.extraDates = {}
+    m.extrasLeft = []
+    m.drawn = false
+    m.total = 0
+    m.shownCount = 0
+    m.seenVersion = m.global.watchVersion
+    m.seenPrefs = m.global.prefsVersion
+    m.seenLook = lookKey()
+    m.seerrOn = seerrReady()
+    m.global.observeField("seerrState", "onSeerrState")
+end sub
+
+sub load()
+    m.kind = m.top.kind
+    m.libType = "Movie"
+    m.mediaType = "movie"
+    m.kindName = "Films"
+    if m.kind = "series"
+        m.libType = "Series"
+        m.mediaType = "tv"
+        m.kindName = "Shows"
+    end if
+    readView()
+    setupMenu(m.kind, m.chrome)
+    setupOptions()
+    buildBar()
+    apiRequest("/Genres", { "userId": m.global.userId, "Recursive": "true", "SortBy": "SortName", "IncludeItemTypes": m.libType }, "onGenres")
+    refreshExtras()
+    applyView()
+end sub
+
+function seerrReady() as boolean
+    return m.global.seerrState = "ready"
+end function
+
+' ---------- The saved sort and filters ----------
+
+' sort: 0 Recently added, 1 A-Z, 2 Release date, 3 Random. genre: a genre's
+' name, or "" for all.
+function viewKey() as string
+    return "libraryView_" + m.global.userId + "_" + m.kind
+end function
+
+sub readView()
+    m.view = { sort: 0, genre: "", unwatched: false, arriving: false, watchlist: false }
+    saved = readSetting(viewKey())
+    if saved <> ""
+        v = ParseJson(saved)
+        if type(v) = "roAssociativeArray"
+            s = safeInt(v.sort)
+            if s >= 0 and s <= 3 then m.view.sort = s
+            m.view.genre = safeStr(v.genre)
+            m.view.unwatched = isTrue(v.unwatched)
+            m.view.arriving = isTrue(v.arriving)
+            m.view.watchlist = isTrue(v.watchlist)
+        end if
+    end if
+    ' The Watchlist chip's setting from before the grid.
+    oldKey = "watchlistFilter_" + m.global.userId + "_" + m.kind
+    if readSetting(oldKey) = "true"
+        m.view.watchlist = true
+        saveView()
+    end if
+    if readSetting(oldKey) <> "" then writeSetting(oldKey, "")
+end sub
+
+sub saveView()
+    writeSetting(viewKey(), FormatJson(m.view))
+end sub
+
+' Arriving counts only while Seerr is signed in; the saved choice waits.
+function arrivingOn() as boolean
+    return m.view.arriving and m.seerrOn
+end function
+
+function filtersOn() as boolean
+    return m.view.genre <> "" or m.view.unwatched or arrivingOn() or m.view.watchlist
+end function
+
+function sortLabels() as object
+    return ["Recently added", "A" + Chr(8211) + "Z", "Release date", "Random"]
+end function
+
+' ---------- The toolbar ----------
+
+sub buildBar()
+    t = th()
+    m.bar.removeChildrenIndex(m.bar.getChildCount(), 0)
+    y = t.chipY
+    h = t.chipH
+    m.kindLabel = makeLabel(m.bar, m.kindName, 36, "display", t.text)
+    m.kindLabel.translation = [t.leftPad, y]
+    m.kindLabel.height = h
+    m.kindLabel.vertAlign = "center"
+    m.countLabel = makeLabel(m.bar, "", 22, "regular", t.muted)
+    m.countLabel.height = h
+    m.countLabel.vertAlign = "center"
+
+    m.chips = []
+    m.chipIds = []
+    addChip("sort", "sort")
+    addChip("genre", "")
+    addChip("unwatched", "")
+    if m.seerrOn then addChip("arriving", "")
+    addChip("watchlist", "mylist")
+    if m.chipIndex > m.chips.Count() - 1 then m.chipIndex = m.chips.Count() - 1
+
+    ' "Remembered for Sam" at the right, after a key-shaped mark.
+    m.note = m.bar.CreateChild("Group")
+    noteText = "Remembered for " + m.global.userName
+    textW = measureText(noteText, 20, "regular")
+    keyW = 32
+    m.noteW = keyW + 10 + textW
+    makeOutline(m.note, keyW, keyW, 8, t.dashed).translation = [0, (h - keyW) \ 2]
+    star = makeLabel(m.note, "*", 22, "semibold", t.meta)
+    star.translation = [0, (h - keyW) \ 2 + 4]
+    star.width = keyW
+    star.height = keyW
+    star.horizAlign = "center"
+    star.vertAlign = "center"
+    nl = makeLabel(m.note, noteText, 20, "regular", t.muted)
+    nl.translation = [keyW + 10, 0]
+    nl.height = h
+    nl.vertAlign = "center"
+    m.note.translation = [1920 - t.leftPad - m.noteW, y]
+    paintBar()
+end sub
+
+sub addChip(id as string, icon as string)
+    t = th()
+    m.chips.Push(makeBtn(m.bar, { kind: "pill", icon: icon, text: " ", h: t.chipH, size: 24, padX: 24, iconSize: 22 }))
+    m.chipIds.Push(id)
+end sub
+
+' Chip labels, their on states and Focus, laid out after the count.
+sub paintBar()
+    t = th()
+    if m.chips.Count() = 0 then return
+    m.countLabel.text = countText()
+    x = t.leftPad + measureText(m.kindName, 36, "display") + 20
+    m.countLabel.translation = [x, t.chipY]
+    x = x + measureText(m.countLabel.text, 22, "regular") + 24
+    for i = 0 to m.chips.Count() - 1
+        b = m.chips[i]
+        id = m.chipIds[i]
+        if id = "sort"
+            b.selected = false
+            setBtnText(b, "Sort: " + sortLabels()[m.view.sort])
+        else if id = "genre"
+            b.selected = m.view.genre <> ""
+            label = m.view.genre
+            if label = "" then label = "All genres"
+            setBtnText(b, label)
+        else if id = "unwatched"
+            b.selected = m.view.unwatched
+            setBtnText(b, "Unwatched")
+        else if id = "arriving"
+            b.selected = m.view.arriving
+            setBtnText(b, "Arriving")
+        else if id = "watchlist"
+            b.selected = m.view.watchlist
+            if b.selected
+                setBtnIcon(b, "mylist_on")
+            else
+                setBtnIcon(b, "mylist")
+            end if
+            setBtnText(b, "Watchlist")
+        end if
+    end for
+    chipsEnd = rowBtns(m.chips, x, t.chipY, 12)
+    focusIndex = -1
+    if m.zone = "chips" then focusIndex = m.chipIndex
+    paintBtns(m.chips, focusIndex)
+    ' The note gives way when a long genre name needs the room.
+    m.note.visible = chipsEnd + 32 < 1920 - t.leftPad - m.noteW
+end sub
+
+function countText() as string
+    if not m.drawn then return ""
+    if m.shownCount = 1 then return "1 Title"
+    return m.shownCount.ToStr() + " Titles"
+end function
+
+sub onGenres(event as object)
+    res = event.getData()
+    m.genres = []
+    if res.ok and isValid(res.data)
+        if isValid(res.data.Items)
+            for each g in res.data.Items
+                name = safeStr(g.Name)
+                if name <> "" then m.genres.Push(name)
+            end for
+        end if
+    end if
+end sub
+
+' OK on a chip: the next sort or genre, or a filter on or off. The grid
+' reloads once the presses stop (libApplySeconds).
+sub pressChip()
+    id = m.chipIds[m.chipIndex]
+    if id = "sort"
+        m.view.sort = (m.view.sort + 1) mod 4
+    else if id = "genre"
+        m.view.genre = nextGenre(m.view.genre)
+    else if id = "unwatched"
+        m.view.unwatched = not m.view.unwatched
+    else if id = "arriving"
+        m.view.arriving = not m.view.arriving
+    else if id = "watchlist"
+        m.view.watchlist = not m.view.watchlist
+    end if
+    saveView()
+    paintBar()
+    print "[Matinee] "; m.kindName; " view: "; FormatJson(m.view)
+    m.applyTimer.control = "stop"
+    m.applyTimer.control = "start"
+end sub
+
+' All genres, then each of this kind's genres in turn, then All again.
+function nextGenre(current as string) as string
+    if m.genres.Count() = 0 then return ""
+    if current = "" then return m.genres[0]
+    for i = 0 to m.genres.Count() - 1
+        if LCase(m.genres[i]) = LCase(current)
+            if i + 1 < m.genres.Count() then return m.genres[i + 1]
+            return ""
+        end if
+    end for
+    return ""
+end function
+
+' ---------- Seerr: Arriving Titles and the Seerr Watchlist ----------
+
+' Fetch the Titles of this kind that are on their way (Requests waiting for
+' Approval or downloading; for people who can see everyone's Requests,
+' the whole Household's) and the Viewer's Seerr Watchlist, then each
+' Title's details for its poster, year and genres.
+sub refreshExtras()
+    m.extraGen = m.extraGen + 1
+    m.extraCards = []
+    m.extraGenres = {}
+    m.extraDates = {}
+    m.arrivals = {}
+    m.listEntries = []
+    if not m.seerrOn
+        m.extraState = "ready"
+        return
+    end if
+    m.extraState = "loading"
+    m.extraWait = 1
+    seerrRequest("/request", { "take": "100", "skip": "0", "sort": "added", "filter": "all" }, "onArrivingRequests", "GET", invalid, m.extraGen)
+    if seerrListOn()
+        m.extraWait = 2
+        seerrListFetch(m.extraGen)
+    end if
+end sub
+
+sub onArrivingRequests(event as object)
+    res = event.getData()
+    if res.tag <> m.extraGen then return
+    if res.ok and isValid(res.data)
+        if type(res.data.results) = "roArray"
+            for each rq in res.data.results
+                arrivingFrom(rq)
+            end for
+        end if
+    else
+        print "[Matinee] "; m.kindName; " arriving: HTTP "; res.code
+    end if
+    extraPartDone()
+end sub
+
+' One Request: keep its Title when it's of this kind and hasn't arrived.
+' Requests come newest first, so a Title keeps its latest Request.
+sub arrivingFrom(rq as object)
+    md = rq.media
+    if not isValid(md) then return
+    if safeStr(md.mediaType) <> m.mediaType then return
+    ms = safeInt(md.status)
+    if isTrue(rq.is4k) then ms = safeInt(md.status4k)
+    st = safeInt(rq.status)
+    ' Declined Requests, and Titles already on the Home Server, aren't Arriving.
+    if st = 3 or not (ms = 2 or ms = 3 or st = 1) then return
+    if safeStr(md.jellyfinMediaId) <> "" then return
+    id = safeStr(md.tmdbId)
+    if id = "" or m.arrivals.DoesExist(id) then return
+    if m.arrivals.Count() >= th().seerrListMax then return
+    label = "On its way"
+    if st = 1
+        label = "Waiting for Approval"
+    else if seerrDownloads(md).count > 0
+        label = "Downloading"
+    end if
+    m.arrivals[id] = { label: label, added: Left(safeStr(rq.createdAt), 19) }
+end sub
+
+' The Seerr Watchlist came in (WatchlistFetch.bs).
+sub seerrListArrived(ok as boolean, entries as object, tag as dynamic)
+    if tag <> m.extraGen then return
+    if ok
+        for each e in entries
+            if e.mediaType = m.mediaType and m.listEntries.Count() < th().seerrListMax then m.listEntries.Push(e.tmdbId)
+        end for
+    end if
+    extraPartDone()
+end sub
+
+' Both lists are in: ask Seerr about each Title, a few at a time.
+sub extraPartDone()
+    m.extraWait = m.extraWait - 1
+    if m.extraWait > 0 then return
+    queue = []
+    seen = {}
+    for each id in m.arrivals
+        seen[id] = true
+        queue.Push(id)
+    end for
+    for each id in m.listEntries
+        if not seen.DoesExist(id)
+            seen[id] = true
+            queue.Push(id)
+        end if
+    end for
+    m.extraQueue = queue
+    m.extraNext = 0
+    m.extraLeft = queue.Count()
+    if m.extraLeft = 0
+        extrasDone()
+        return
+    end if
+    for n = 1 to th().seerrListBatch
+        extraFetchNext()
+    end for
+end sub
+
+sub extraFetchNext()
+    j = m.extraNext
+    if j >= m.extraQueue.Count() then return
+    m.extraNext = j + 1
+    seerrRequest("/" + m.mediaType + "/" + m.extraQueue[j], {}, "onExtraTitle", "GET", invalid, { gen: m.extraGen, j: j })
+end sub
+
+sub onExtraTitle(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.extraGen then return
+    id = m.extraQueue[tag.j]
+    if res.ok and isValid(res.data)
+        r = res.data
+        r.mediaType = m.mediaType
+        ' One that has arrived is in the grid from Jellyfin.
+        if seerrArrivedId(r) = "" then m.extraCards.Push(extraCard(r, id))
+    else
+        print "[Matinee] "; m.kindName; ": Seerr title "; id; " failed, HTTP "; res.code
+    end if
+    extraFetchNext()
+    m.extraLeft = m.extraLeft - 1
+    if m.extraLeft <= 0 then extrasDone()
+end sub
+
+sub extrasDone()
+    m.extraState = "ready"
+    print "[Matinee] "; m.kindName; ": "; m.extraCards.Count(); " titles from Seerr"
+    tryDraw()
+end sub
+
+' A Seerr Title as a poster: "Arriving" with where it is ("Waiting for
+' Approval", "Downloading"), or Requestable when it's only on the Watchlist.
+function extraCard(r as object, id as string) as object
+    t = th()
+    c = seerrToContent(r)
+    c.cardW = t.libPosterW
+    c.cardH = t.libPosterH
+    c.HDPosterUrl = tmdbImage(r.posterPath, "w185")
+    note = "Requestable"
+    c.badge = ""
+    if m.arrivals.DoesExist(id)
+        note = m.arrivals[id].label
+        c.badge = "Arriving"
+    end if
+    c.subtitle = joinMeta(c.year, note)
+    ' Not on the Home Server, so no unwatched dot.
+    c.unwatched = false
+    c.favorite = seerrListed(id, m.mediaType)
+    names = "|"
+    if type(r.genres) = "roArray"
+        for each g in r.genres
+            names = names + LCase(safeStr(g.name)) + "|"
+        end for
+    end if
+    m.extraGenres[id] = names
+    when = safeStr(r.releaseDate)
+    if when = "" then when = safeStr(r.firstAirDate)
+    m.extraDates[id] = Left(when, 10)
+    return c
+end function
+
+function joinMeta(a as string, b as string) as string
+    if a = "" then return b
+    if b = "" then return a
+    return a + " " + Chr(183) + " " + b
+end function
+
+' The Seerr Titles that pass the filters, in the grid's sort order.
+function filteredExtras() as object
+    out = []
+    for each c in m.extraCards
+        id = c.tmdbId
+        arriving = c.badge <> ""
+        listed = seerrListed(id, m.mediaType)
+        keep = arriving or (m.view.watchlist and listed)
+        if arrivingOn() and not arriving then keep = false
+        if m.view.watchlist and not listed then keep = false
+        if m.view.genre <> "" and Instr(1, m.extraGenres[id], "|" + LCase(m.view.genre) + "|") = 0 then keep = false
+        if keep
+            c.favorite = listed
+            c.sortKey = extraSortKey(c, id)
+            out.Push(c)
+        end if
+    end for
+    ' Insertion sort (a few dozen at most).
+    for i = 1 to out.Count() - 1
+        cur = out[i]
+        j = i - 1
+        while j >= 0 and goesBefore(cur.sortKey, out[j].sortKey)
+            out[j + 1] = out[j]
+            j = j - 1
+        end while
+        out[j + 1] = cur
+    end for
+    return out
+end function
+
+' The same kind of key Jellyfin sorts by: the date added (here, the date
+' it was requested), the name without "The" or "A", the release date, or
+' for Random a place among the first page or two.
+function extraSortKey(c as object, id as string) as string
+    s = m.view.sort
+    if s = 0
+        if m.arrivals.DoesExist(id) then return m.arrivals[id].added
+        return ""
+    else if s = 1
+        return nameKey(c.heading)
+    else if s = 2
+        return m.extraDates[id]
+    end if
+    return placeKey(Rnd(th().libPage * 2) - 1)
+end function
+
+function nameKey(name as string) as string
+    k = LCase(name)
+    for each lead in ["the ", "a ", "an "]
+        if Left(k, Len(lead)) = lead then return Mid(k, Len(lead) + 1)
+    end for
+    return k
+end function
+
+function placeKey(n as integer) as string
+    return Right("000000" + n.ToStr(), 6)
+end function
+
+' Whether a Title with key a comes before one with key b in this sort:
+' newest first for Recently added and Release date, else ascending.
+function goesBefore(a as string, b as string) as boolean
+    s = m.view.sort
+    if s = 1 or s = 3 then return a < b
+    return a > b
+end function
+
+' ---------- The grid ----------
+
+' Start the grid again with the current sort and filters. stayPut keeps
+' Focus on the same poster (after returning from a Title).
+sub onApplyTimer()
+    applyView()
+end sub
+
+sub applyView(stayPut = false as boolean)
+    m.applyTimer.control = "stop"
+    m.gen = m.gen + 1
+    m.keepIndex = 0
+    if stayPut and m.drawn and m.grid.itemFocused > 0 then m.keepIndex = m.grid.itemFocused
+    m.drawn = false
+    m.jfFirst = false
+    m.jfDone = false
+    m.jfLoading = false
+    m.jfError = 0
+    m.jfNext = 0
+    m.jfBuffer = []
+    m.total = 0
+    if not (stayPut and m.view.sort = 3) then m.randomIds = invalid
+    if arrivingOn()
+        ' Only Seerr's Titles: nothing to ask Jellyfin.
+        m.jfFirst = true
+        m.jfDone = true
+        tryDraw()
+        return
+    end if
+    fetchPage()
+end sub
+
+' Jellyfin's query for this kind with the filters on.
+function pageQuery() as object
+    q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": m.libType, "Fields": "ChildCount,DateCreated,SortName,ProviderIds", "EnableImageTypes": "Primary", "ImageTypeLimit": "1" }
+    filters = []
+    if m.view.unwatched then filters.Push("IsUnplayed")
+    if m.view.watchlist then filters.Push("IsFavorite")
+    if filters.Count() > 0 then q["Filters"] = filters.Join(",")
+    if m.view.genre <> "" then q["Genres"] = m.view.genre
+    return q
+end function
+
+sub fetchPage()
+    if m.jfLoading or m.jfDone then return
+    t = th()
+    limit = t.libPage
+    ' After returning from a Title, load down to where Focus was.
+    if not m.drawn and m.keepIndex > 0
+        limit = (m.keepIndex \ m.cols + t.libPrefetchRows) * m.cols
+        if limit < t.libPage then limit = t.libPage
+    end if
+    s = m.view.sort
+    q = pageQuery()
+    if s = 3 and m.randomIds = invalid
+        ' Random: Jellyfin shuffles again on every request, so take the
+        ' shuffled ids once and page through them.
+        q["SortBy"] = "Random"
+        q["Limit"] = t.libRandomMax.ToStr()
+        q["Fields"] = ""
+        q["EnableImages"] = "false"
+        q["EnableUserData"] = "false"
+        q["EnableTotalRecordCount"] = "true"
+        m.jfLoading = true
+        apiRequest("/Items", q, "onPage", "GET", invalid, { gen: m.gen, ids: true })
+        return
+    end if
+    tag = { gen: m.gen, ids: false, start: m.jfNext, chunk: invalid }
+    if s = 3
+        chunk = []
+        last = m.jfNext + limit - 1
+        if last > m.randomIds.Count() - 1 then last = m.randomIds.Count() - 1
+        for i = m.jfNext to last
+            chunk.Push(m.randomIds[i])
+        end for
+        q = { "userId": m.global.userId, "Ids": chunk.Join(","), "Fields": q["Fields"], "EnableImageTypes": "Primary", "ImageTypeLimit": "1" }
+        tag.chunk = chunk
+    else
+        q["StartIndex"] = m.jfNext.ToStr()
+        q["Limit"] = limit.ToStr()
+        q["EnableTotalRecordCount"] = "false"
+        if m.jfNext = 0 then q["EnableTotalRecordCount"] = "true"
+        if s = 0
+            q["SortBy"] = "DateCreated,SortName"
+            q["SortOrder"] = "Descending"
+        else if s = 1
+            q["SortBy"] = "SortName"
+            q["SortOrder"] = "Ascending"
+        else
+            q["SortBy"] = "PremiereDate,ProductionYear,SortName"
+            q["SortOrder"] = "Descending"
+        end if
+    end if
+    tag.limit = limit
+    m.jfLoading = true
+    apiRequest("/Items", q, "onPage", "GET", invalid, tag)
+end sub
+
+sub onPage(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.gen then return
+    m.jfLoading = false
+    if not res.ok or not isValid(res.data)
+        print "[Matinee] "; m.kindName; " grid: HTTP "; res.code
+        m.jfDone = true
+        if not m.jfFirst
+            m.jfFirst = true
+            m.jfError = res.code
+            if m.jfError = 0 then m.jfError = -1
+        end if
+        appendPage([])
+        return
+    end if
+    items = []
+    if isValid(res.data.Items) then items = res.data.Items
+    if tag.ids
+        m.randomIds = []
+        for each it in items
+            m.randomIds.Push(safeStr(it.Id))
+        end for
+        m.total = m.randomIds.Count()
+        if m.randomIds.Count() = 0
+            m.jfFirst = true
+            m.jfDone = true
+            appendPage([])
+            return
+        end if
+        fetchPage()
+        return
+    end if
+    if tag.chunk <> invalid
+        ' Jellyfin answers Ids in its own order: put them back in the shuffle's.
+        items = inOrder(items, tag.chunk)
+        m.total = m.randomIds.Count()
+    else if tag.start = 0 and isValid(res.data.TotalRecordCount)
+        m.total = safeInt(res.data.TotalRecordCount)
+    end if
+    cards = []
+    n = tag.start
+    for each it in items
+        cards.Push(posterCard(it, n))
+        n = n + 1
+    end for
+    if tag.chunk <> invalid
+        m.jfNext = m.jfNext + tag.chunk.Count()
+        m.jfDone = m.jfNext >= m.randomIds.Count()
+    else
+        m.jfNext = m.jfNext + items.Count()
+        m.jfDone = items.Count() < tag.limit or m.jfNext >= m.total
+    end if
+    m.jfFirst = true
+    appendPage(cards)
+end sub
+
+function inOrder(items as object, ids as object) as object
+    byId = {}
+    for each it in items
+        byId[safeStr(it.Id)] = it
+    end for
+    out = []
+    for each id in ids
+        if byId.DoesExist(id) then out.Push(byId[id])
+    end for
+    return out
+end function
+
+' A Jellyfin Film or Show as a poster, with its key for the current sort.
+function posterCard(it as object, n as integer) as object
+    t = th()
+    c = newContent()
+    id = safeStr(it.Id)
+    c.itemId = id
+    c.itemType = safeStr(it.Type)
+    c.heading = safeStr(it.Name)
+    c.title = c.heading
+    if isValid(it.ProductionYear) then c.year = it.ProductionYear.ToStr()
+    c.length = lengthText(it)
+    c.subtitle = joinMeta(c.year, c.length)
+    if isValid(it.ProviderIds) then c.tmdbId = safeStr(it.ProviderIds.Tmdb)
+    c.cardW = t.libPosterW
+    c.cardH = t.libPosterH
+    tag = imageTag(it, "Primary")
+    if tag <> "" then c.HDPosterUrl = m.global.serverUrl + "/Items/" + id + "/Images/Primary?fillWidth=" + t.libPosterW.ToStr() + "&fillHeight=" + t.libPosterH.ToStr() + "&quality=85&tag=" + tag
+    ud = it.UserData
+    if isValid(ud)
+        c.played = isTrue(ud.Played)
+        c.favorite = isTrue(ud.IsFavorite)
+        c.resumeSeconds = ticksToSeconds(ud.PlaybackPositionTicks)
+        if isValid(ud.PlayedPercentage) then c.progress = ud.PlayedPercentage / 100.0
+    end if
+    c.unwatched = not c.played
+    s = m.view.sort
+    if s = 0
+        c.sortKey = Left(safeStr(it.DateCreated), 19)
+    else if s = 1
+        c.sortKey = LCase(safeStr(it.SortName))
+        if c.sortKey = "" then c.sortKey = nameKey(c.heading)
+    else if s = 2
+        c.sortKey = Left(safeStr(it.PremiereDate), 10)
+        if c.sortKey = "" then c.sortKey = c.year
+    else
+        c.sortKey = placeKey(n)
+    end if
+    return c
+end function
+
+' A page from Jellyfin: the Seerr Titles that sort before each poster go in
+' first; after the last page, the rest of them.
+sub appendPage(cards as object)
+    if not m.drawn
+        m.jfBuffer.Append(cards)
+        tryDraw()
+        return
+    end if
+    root = m.grid.content
+    if root = invalid then return
+    for each c in mergeExtras(cards)
+        root.appendChild(c)
+    end for
+    print "[Matinee] "; m.kindName; " grid: "; root.getChildCount(); " of "; m.shownCount
+    if m.keepIndex > 0 then keepPlace()
+end sub
+
+function mergeExtras(cards as object) as object
+    out = []
+    for each c in cards
+        while m.extrasLeft.Count() > 0 and goesBefore(m.extrasLeft[0].sortKey, c.sortKey)
+            out.Push(m.extrasLeft.Shift())
+        end while
+        out.Push(c)
+    end for
+    if m.jfDone
+        out.Append(m.extrasLeft)
+        m.extrasLeft = []
+    end if
+    return out
+end function
+
+' Draw once Jellyfin's first page and Seerr's Titles are both in.
+sub tryDraw()
+    if m.drawn or not m.jfFirst or m.extraState <> "ready" then return
+    m.drawn = true
+    launchComplete()
+    m.extrasLeft = filteredExtras()
+    m.shownCount = m.total + m.extrasLeft.Count()
+    root = CreateObject("roSGNode", "ContentNode")
+    for each c in mergeExtras(m.jfBuffer)
+        root.appendChild(c)
+    end for
+    m.jfBuffer = []
+    n = root.getChildCount()
+    print "[Matinee] "; m.kindName; " grid: "; n; " of "; m.shownCount
+    paintBar()
+    m.grid.content = root
+    m.grid.visible = n > 0
+    showEmpty(n = 0)
+    if n = 0 and m.zone = "grid" then m.zone = "chips"
+    if m.keepIndex > 0 then keepPlace()
+    if screenOwnsFocus() and not menuIsOpen() and m.zone <> "header" then setZone(m.zone)
+end sub
+
+' Back on the poster Focus was on, once enough pages are in.
+sub keepPlace()
+    root = m.grid.content
+    n = root.getChildCount()
+    if m.keepIndex < n or m.jfDone
+        i = m.keepIndex
+        if i > n - 1 then i = n - 1
+        m.keepIndex = 0
+        if i > 0 then m.grid.jumpToItem = i
+    else
+        fetchPage()
+    end if
+end sub
+
+' Nothing to show: the filters left nothing, the library is empty, or
+' Jellyfin didn't answer.
+sub showEmpty(isEmpty as boolean)
+    t = th()
+    m.empty.removeChildrenIndex(m.empty.getChildCount(), 0)
+    m.empty.visible = false
+    m.status.visible = false
+    if not isEmpty then return
+    if m.jfError <> 0
+        m.status.text = "Couldn" + Chr(8217) + "t reach your Jellyfin server (error " + m.jfError.ToStr() + ")."
+        m.status.visible = true
+        return
+    end if
+    if not filtersOn()
+        m.status.text = "Nothing here yet. Once Jellyfin has some " + LCase(m.kindName) + ", they" + Chr(8217) + "ll show up here."
+        m.status.visible = true
+        return
+    end if
+    w = t.libEmptyW
+    h = 40 + 36 + 10 + 32 + 40
+    m.empty.translation = [t.leftPad, t.libGridTop]
+    makePanel(m.empty, w, h, 18)
+    head = makeLabel(m.empty, "Nothing matches those filters", 28, "semibold", t.text)
+    head.translation = [40, 40]
+    head.height = 36
+    head.vertAlign = "center"
+    hint = makeLabel(m.empty, "Turn one off to see more.", 24, "regular", t.muted)
+    hint.translation = [40, 40 + 36 + 10]
+    hint.height = 32
+    hint.vertAlign = "center"
+    m.empty.visible = true
+end sub
+
+function focusedCard() as dynamic
+    root = m.grid.content
+    if root = invalid then return invalid
+    i = m.grid.itemFocused
+    if i < 0 then return invalid
+    return root.getChild(i)
+end function
+
+' Load the next page as Focus nears the end of what's loaded.
+sub onItemFocused()
+    root = m.grid.content
+    if root = invalid or m.jfDone or not m.drawn then return
+    if m.grid.itemFocused >= root.getChildCount() - m.cols * th().libPrefetchRows then fetchPage()
+end sub
+
+sub onItemSelected()
+    c = focusedCard()
+    if c <> invalid then optionsCardPressed(c)
+end sub
+
+function isSeerrCard(c as object) as boolean
+    return Left(c.itemType, 6) = "seerr-"
+end function
+
+' OK: Details, or Request Details for an Arriving or Requestable Title.
+sub cardTapped(c as object)
+    if isSeerrCard(c)
+        m.top.navigate = seerrNav(c)
+    else
+        m.top.navigate = { action: "details", itemId: c.itemId }
+    end if
+end sub
+
+' Play: a Film from where the Viewer stopped, a Show's next episode.
+sub playCard(c as object)
+    if isSeerrCard(c)
+        cardTapped(c)
+    else if c.itemType = "Series"
+        playSeries(c.itemId)
+    else
+        m.top.navigate = { action: "play", itemId: c.itemId, startSeconds: c.resumeSeconds }
+    end if
+end sub
+
+' Title Options saved a change. The poster stays where it is (even when a
+' filter no longer fits it) so the Viewer keeps their place; the grid
+' catches up the next time it loads.
+sub titleChanged(change as object)
+    m.seenVersion = m.global.watchVersion
+    c = focusedCard()
+    if c = invalid then return
+    if c.itemId <> change.itemId then return
+    if change.what = "played" then c.unwatched = not c.played
+end sub
+
+' ---------- Focus and keys ----------
+
+sub setZone(zone as string)
+    m.zone = zone
+    ' Before the first draw, Focus waits for the grid.
+    if zone = "grid" and m.drawn and not m.grid.visible then m.zone = "chips"
+    focusIndex = -1
+    if m.zone = "chips" then focusIndex = m.chipIndex
+    paintBtns(m.chips, focusIndex)
+    if m.zone = "grid" and m.grid.visible
+        m.grid.setFocus(true)
+    else
+        m.sink.setFocus(true)
+    end if
+end sub
+
+sub openHeader()
+    if m.zone <> "header" then m.zoneBeforeHeader = m.zone
+    m.zone = "header"
+    paintBtns(m.chips, -1)
+    openMenu()
+end sub
+
+sub restoreContentFocus()
+    if m.zone = "header"
+        setZone(m.zoneBeforeHeader)
+        return
+    end if
+    setZone(m.zone)
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() and not menuIsOpen() then restoreContentFocus()
+end sub
+
+' Back from a Title: a change there (watched, saved, requested) reloads the
+' grid in the same place. A new look rebuilds every screen.
+sub onRefresh()
+    if m.global.prefsVersion <> m.seenPrefs
+        m.seenPrefs = m.global.prefsVersion
+        look = lookKey()
+        if look <> m.seenLook
+            m.seenLook = look
+            m.top.navigate = { action: "rebuildHome" }
+            return
+        end if
+    end if
+    if m.global.watchVersion <> m.seenVersion
+        m.seenVersion = m.global.watchVersion
+        refreshExtras()
+        applyView(true)
+    end if
+end sub
+
+' Seerr signed in or out: the Arriving chip comes or goes.
+sub onSeerrState()
+    nowOn = seerrReady()
+    if nowOn = m.seerrOn or m.kind = "" then return
+    m.seerrOn = nowOn
+    buildBar()
+    refreshExtras()
+    applyView()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if optionsKey(key, press) then return true
+    if not press or menuIsOpen() then return false
+    if m.zone = "grid"
+        c = focusedCard()
+        ' The grid keeps Up for itself except on its top row.
+        if key = "up"
+            setZone("chips")
+        else if key = "play"
+            if c <> invalid then playCard(c)
+        else if key = "options"
+            if optionsFit(c) then openOptions(c, "row")
+        else if key = "back"
+            ' Back away from the first poster jumps to it; on it, goes Home.
+            if m.grid.itemFocused <= 0 then return false
+            m.grid.jumpToItem = 0
+        else
+            return false
+        end if
+        return true
+    end if
+    if key = "left"
+        if m.chipIndex > 0 then m.chipIndex = m.chipIndex - 1
+        setZone("chips")
+    else if key = "right"
+        if m.chipIndex < m.chips.Count() - 1 then m.chipIndex = m.chipIndex + 1
+        setZone("chips")
+    else if key = "OK"
+        pressChip()
+    else if key = "up"
+        openHeader()
+    else if key = "down"
+        if m.drawn and m.grid.visible then setZone("grid")
+    else if key = "back"
+        return false
+    end if
+    return true
+end function

@@ -31,6 +31,10 @@
     <!-- On a Continue watching Row, so Title Options can take it off. -->
     <field id="inResume" type="boolean" />
     <field id="favorite" type="boolean" />
+    <!-- Films and Shows grid: the Accent dot for a Title not watched yet,
+         and where the Title falls in the grid's sort (see LibraryScreen). -->
+    <field id="unwatched" type="boolean" />
+    <field id="sortKey" type="string" />
     <!-- Episode Cards: title and description under the artwork, not over it. -->
     <field id="textBelow" type="boolean" />
     <field id="badge" type="string" />
