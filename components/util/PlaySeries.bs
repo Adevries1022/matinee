@@ -1,0 +1,25 @@
+' Play on a Show: its next episode (picking up where the Viewer stopped),
+' or its Details when Jellyfin has no next episode. The screen has a
+' "navigate" field. Needs Api.bs in the same component.
+
+sub playSeries(seriesId as string)
+    m.playSeriesId = seriesId
+    apiRequest("/Shows/NextUp", { "userId": m.global.userId, "seriesId": seriesId, "Limit": "1", "EnableResumable": "true" }, "onSeriesNext")
+end sub
+
+sub onSeriesNext(event as object)
+    res = event.getData()
+    ep = invalid
+    if res.ok and isValid(res.data)
+        if isValid(res.data.Items)
+            if res.data.Items.Count() > 0 then ep = res.data.Items[0]
+        end if
+    end if
+    if ep <> invalid
+        startSecs = 0
+        if isValid(ep.UserData) then startSecs = ticksToSeconds(ep.UserData.PlaybackPositionTicks)
+        m.top.navigate = { action: "play", itemId: safeStr(ep.Id), startSeconds: startSecs }
+    else
+        m.top.navigate = { action: "details", itemId: m.playSeriesId }
+    end if
+end sub

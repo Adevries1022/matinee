@@ -925,10 +925,10 @@ sub navigateTo(nav as dynamic)
         pushScreen(CreateObject("roSGNode", "ActivityScreen"))
     else if a = "series" or a = "movies"
         popTo(1)
-        b = CreateObject("roSGNode", "BrowseScreen")
-        b.library = { kind: a }
-        pushScreen(b)
-        b.begin = true
+        lib = CreateObject("roSGNode", "LibraryScreen")
+        lib.kind = a
+        pushScreen(lib)
+        lib.begin = true
     else if a = "settings"
         popTo(1)
         pushScreen(CreateObject("roSGNode", "SettingsScreen"))
@@ -974,13 +974,10 @@ end sub
 function screenLabel(s as object) as string
     if s = invalid then return "Back"
     kind = s.subtype()
-    if kind = "BrowseScreen"
-        lib = s.library
-        if lib <> invalid
-            if lib.kind = "series" then return "Shows"
-            if lib.kind = "movies" then return "Films"
-        end if
-        return "Home"
+    if kind = "BrowseScreen" then return "Home"
+    if kind = "LibraryScreen"
+        if s.kind = "series" then return "Shows"
+        return "Films"
     end if
     if kind = "SearchScreen" then return "Search"
     if kind = "MyRequestsScreen" then return "My requests"

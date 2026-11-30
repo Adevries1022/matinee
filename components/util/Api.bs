@@ -282,9 +282,31 @@ function themeTokens(prefs as object) as object
     t.headerPillH = 56
     t.headerPillPadX = 22
     t.headerAvatar = 60
-    ' Films and Shows: the filter chips under the Header menu.
-    t.chipY = 132
-    t.chipH = 52
+    ' Films and Shows (the Library board): the toolbar under the Header
+    ' menu (the kind's name, the count and the chips), then the poster grid
+    ' from libGridTop: libCols posters a row, each drawn libPosterW by
+    ' libPosterH (2:3) with cellPadX around it for the Focus zoom and ring,
+    ' its "year · runtime" line under it, and libRowGap to the next row.
+    ' The first poster lines up with leftPad, like the Header menu.
+    t.chipY = 150
+    t.chipH = 60
+    t.libGridTop = 256
+    t.libCols = 8
+    t.libPosterW = 178
+    t.libPosterH = 267
+    t.libMetaGap = 10
+    t.libMetaH = 24
+    t.libRowGap = 20
+    t.libDot = 14
+    t.libEmptyW = 900
+    ' The grid loads this many Titles at a time, and the next lot when
+    ' Focus is within libPrefetchRows rows of the end. Random asks Jellyfin
+    ' for at most libRandomMax Titles' ids at once and pages through them.
+    t.libPage = 48
+    t.libPrefetchRows = 3
+    t.libRandomMax = 500
+    ' Seconds a chip waits for more presses before the grid reloads.
+    t.libApplySeconds = 0.35
     ' How many Seerr Watchlist Titles a Row asks Seerr about at once, and
     ' at most, so entry-level Rokus aren't flooded with requests.
     t.seerrListBatch = 6
@@ -324,9 +346,6 @@ function themeTokens(prefs as object) as object
     t.profileMenuW = 640
     t.profileRowH = 88
     t.rowsTop = 640
-    ' While the Hero buttons have focus, the Rows sit this low: only the first
-    ' Row's name and the tops of its Cards show, leaving room for the Hero.
-    t.rowsPeek = 940
     t.landW = 352
     t.landH = 198
     t.posterW = 220
@@ -337,7 +356,7 @@ function themeTokens(prefs as object) as object
     ' Title Logos: the box each one is fitted into, bottom left.
     t.heroLogoW = 640
     t.heroLogoH = 124
-    ' Where the Trailer Preview plays on Home, Films and Shows: large and
+    ' Where the Trailer Preview plays on Home: large and
     ' behind the Hero text like a backdrop, against the top and right edges and
     ' shifted right so more of it shows. Its left edge fades over trailerFeatherX.
     t.trailerW = 1600
@@ -403,6 +422,13 @@ sub savePrefs(prefs as object)
     reg.Write("prefs_" + m.global.userId, FormatJson(prefs))
     reg.Flush()
 end sub
+
+' The look prefs: a change to any of them rebuilds every screen.
+function lookKey() as string
+    p = m.global.prefs
+    if p = invalid then return ""
+    return FormatJson([safeStr(p.theme), safeStr(p.accent), isTrue(p.largerText), isTrue(p.portraitPosters)])
+end function
 
 ' Change one preference for the signed-in User, save it and apply it.
 sub setPref(key as string, value as dynamic)

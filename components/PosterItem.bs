@@ -1,0 +1,166 @@
+' A poster Card in the Films and Shows grid. Sizes come from the Theme
+' (libPosterW, libPosterH, cellPadX); the artwork is loaded at the drawn
+' size, so entry-level Rokus don't decode more than they show.
+
+sub init()
+    m.card = m.top.findNode("card")
+    m.placeholder = m.top.findNode("placeholder")
+    m.poster = m.top.findNode("poster")
+    m.shade = m.top.findNode("shade")
+    m.caption = m.top.findNode("caption")
+    m.corners = m.top.findNode("corners")
+    m.badge = m.top.findNode("badge")
+    m.badgeBg = m.top.findNode("badgeBg")
+    m.badgeText = m.top.findNode("badgeText")
+    m.dotEdge = m.top.findNode("dotEdge")
+    m.dot = m.top.findNode("dot")
+    m.meta = m.top.findNode("meta")
+    m.ring = m.top.findNode("ring")
+    m.fadeIn = m.top.findNode("fadeIn")
+    m.poster.observeField("loadStatus", "onPosterStatus")
+    m.shown = invalid
+
+    t = th()
+    ' Read once: these are used on every focus step.
+    m.focusScale = t.focusScale
+    m.pad = t.cellPadX
+    m.w = t.libPosterW
+    m.h = t.libPosterH
+    w = m.w
+    h = m.h
+    m.card.translation = [m.pad, m.pad]
+    m.card.scaleRotateCenter = [w / 2, h / 2]
+
+    m.placeholder.uri = "pkg:/images/fill_r" + t.cardRadius.ToStr() + ".9.png"
+    m.placeholder.blendColor = t.raised
+    m.placeholder.width = w
+    m.placeholder.height = h
+    m.poster.width = w
+    m.poster.height = h
+    m.poster.loadWidth = w
+    m.poster.loadHeight = h
+
+    shadeH = Int(h * 0.45)
+    m.shade.blendColor = t.black
+    m.shade.opacity = 0.78
+    m.shade.translation = [0, h - shadeH]
+    m.shade.width = w
+    m.shade.height = shadeH
+
+    ' The title at the bottom left of the art, up to two lines.
+    m.caption.font = makeFont(22, "display")
+    m.caption.color = t.text
+    m.caption.translation = [14, h - 16 - 56]
+    m.caption.width = w - 28
+    m.caption.height = 56
+    m.caption.lineSpacing = 0
+
+    ' Covers the artwork's square corners in the background color.
+    m.corners.uri = "pkg:/images/corners_r" + t.cardRadius.ToStr() + ".9.png"
+    m.corners.blendColor = t.bg
+    m.corners.width = w
+    m.corners.height = h
+
+    m.badge.translation = [10, 10]
+    m.badgeBg.uri = "pkg:/images/fill_r8.9.png"
+    m.badgeBg.blendColor = t.black
+    m.badgeBg.opacity = 0.7
+    m.badgeBg.height = 28
+    m.badgeText.font = makeFont(16, "semibold")
+    m.badgeText.color = t.accent
+    m.badgeText.height = 28
+
+    ' The unwatched dot, top right, with a dark edge so it reads on light art.
+    d = t.libDot
+    edge = d + 6
+    m.dotEdge.uri = "pkg:/images/circle_fill.png"
+    m.dotEdge.blendColor = t.black
+    m.dotEdge.opacity = 0.5
+    m.dotEdge.width = edge
+    m.dotEdge.height = edge
+    m.dotEdge.translation = [w - 12 - d - 3, 12 - 3]
+    m.dot.uri = "pkg:/images/circle_fill.png"
+    m.dot.blendColor = t.accent
+    m.dot.width = d
+    m.dot.height = d
+    m.dot.translation = [w - 12 - d, 12]
+
+    m.meta.font = makeFont(18)
+    m.meta.color = t.muted
+    m.meta.translation = [m.pad, m.pad + h + t.libMetaGap]
+    m.meta.width = w
+    m.meta.height = t.libMetaH
+
+    m.ring.uri = "pkg:/images/ring_r" + (t.cardRadius + 4).ToStr() + "_w4.9.png"
+    m.ring.blendColor = t.accent
+end sub
+
+sub showContent()
+    c = m.top.itemContent
+    ' Title Options can mark it watched while it's on screen.
+    if m.shown <> invalid then m.shown.unobserveFieldScoped("unwatched")
+    m.shown = invalid
+    if c = invalid then return
+    ' Only MediaContent has a Card size. Some firmware hands a grid's section
+    ' node to its item component; draw nothing rather than crash on it.
+    if c.cardW = invalid
+        m.card.visible = false
+        m.meta.visible = false
+        m.ring.visible = false
+        return
+    end if
+    m.card.visible = true
+    m.meta.visible = true
+    m.ring.visible = true
+    m.shown = c
+    c.observeFieldScoped("unwatched", "paintDot")
+    if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
+        m.poster.opacity = 1
+    else
+        m.fadeIn.control = "stop"
+        m.poster.opacity = 0
+        m.poster.uri = c.HDPosterUrl
+    end if
+    m.caption.text = c.heading
+    m.meta.text = c.subtitle
+    hasBadge = c.badge <> ""
+    m.badge.visible = hasBadge
+    if hasBadge
+        bw = measureText(c.badge, 16, "semibold") + 20
+        m.badgeBg.width = bw
+        m.badgeText.width = bw
+        m.badgeText.text = c.badge
+    end if
+    paintDot()
+    updateFocus()
+end sub
+
+' The dot marks unwatched Titles; an Arriving one has its badge instead.
+sub paintDot()
+    c = m.shown
+    if c = invalid then return
+    lit = c.unwatched and c.badge = ""
+    m.dot.visible = lit
+    m.dotEdge.visible = lit
+end sub
+
+sub onPosterStatus()
+    if m.poster.loadStatus = "ready" then m.fadeIn.control = "start"
+end sub
+
+sub updateFocus()
+    pct = 0
+    if m.top.gridHasFocus then pct = m.top.focusPercent
+    m.ring.opacity = pct
+    ' Grow by whole pixels on each side, so the Card's rounded corners and the
+    ' ring line up exactly instead of landing on fractional pixels.
+    gx = Int((m.focusScale - 1) * m.w / 2 * pct + 0.5)
+    gy = Int((m.focusScale - 1) * m.h / 2 * pct + 0.5)
+    m.card.scale = [(m.w + gx * 2) / m.w, (m.h + gy * 2) / m.h]
+    ' The 4 px ring hugs the grown Card.
+    ox = gx + 4
+    oy = gy + 4
+    m.ring.translation = [m.pad - ox, m.pad - oy]
+    m.ring.width = m.w + ox * 2
+    m.ring.height = m.h + oy * 2
+end sub
