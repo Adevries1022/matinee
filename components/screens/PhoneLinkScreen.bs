@@ -1,0 +1,106 @@
+' SPIKE (Phone Link, ADR 0008). Opened from the Profile Menu while
+' phoneLinkSpikeOn() is true. Starts PhoneLinkTask, which serves the phone
+' page from this TV, then shows the address to open and each form the phone
+' sends (the API key masked). Back closes the screen and the listener.
+
+sub init()
+    t = th()
+    m.top.findNode("bg").color = t.bg
+    L = m.top.findNode("layer")
+    m.back = makeBackPill(L, "Back")
+    paintBtn(m.back, true)
+    makeTitle(L, "Phone Link (spike)", 56).translation = [160, 150]
+    intro = makeLabel(L, "On a phone on the same Wi-Fi as this TV, open this address:", 26, "regular", t.muted)
+    intro.translation = [160, 236]
+
+    m.url = makeLabel(L, "Starting" + Chr(8230), 64, "display", t.accent)
+    m.url.translation = [160, 290]
+    m.url.height = 84
+    m.note = makeLabel(L, "", 22, "regular", t.muted)
+    m.note.translation = [160, 384]
+    m.note.width = 1600
+
+    card = L.CreateChild("Group")
+    card.translation = [160, 460]
+    makePanel(card, 1600, 360, 24)
+    makeLabel(card, "What the phone sent", 30, "semibold", t.text).translation = [48, 40]
+    m.got = makeLabel(card, "Nothing yet.", 26, "regular", t.muted)
+    m.got.translation = [48, 100]
+    m.got.width = 1504
+    m.got.wrap = true
+    m.got.lineSpacing = 10
+
+    foot = makeLabel(L, "Spike: the TV listens only while this screen is open. Press Back to close it.", 20, "regular", t.faint)
+    foot.translation = [160, 880]
+
+    m.count = 0
+    m.task = CreateObject("roSGNode", "PhoneLinkTask")
+    m.task.palette = pagePalette(t)
+    m.task.observeField("status", "onStatus")
+    m.task.observeField("received", "onReceived")
+    m.task.control = "RUN"
+end sub
+
+' The phone page uses the Viewer's Theme, as CSS colours.
+function pagePalette(t as object) as object
+    return {
+        bg: cssColor(t.bg), panel: cssColor(t.panel), text: cssColor(t.text),
+        muted: cssColor(t.muted), accent: cssColor(t.accent),
+        onAccent: cssColor(t.onAccent), line: cssColor(t.line)
+    }
+end function
+
+' "0xRRGGBBAA" -> "#RRGGBB"
+function cssColor(c as string) as string
+    return "#" + Mid(c, 3, 6)
+end function
+
+sub onStatus()
+    t = th()
+    s = m.task.status
+    if s = invalid then return
+    if s.state = "listening"
+        m.url.text = s.url
+        m.url.color = t.accent
+        m.note.text = "Listening on port " + safeInt(s.port).ToStr() + ". This TV's addresses: " + FormatJson(s.ips)
+    else if s.state = "error"
+        m.url.text = "Couldn" + Chr(8217) + "t start"
+        m.url.color = t.error
+        m.note.text = safeStr(s.error)
+    end if
+end sub
+
+sub onReceived()
+    r = m.task.received
+    if r = invalid then return
+    m.count = m.count + 1
+    t = th()
+    m.got.color = t.text
+    m.got.text = "Form " + m.count.ToStr() + " from " + safeStr(r.from) + Chr(10) + "Address: " + safeStr(r.address) + Chr(10) + "API key: " + showKey(safeStr(r.apiKey))
+    print "[Matinee] Phone Link: the TV shows form "; m.count.ToStr()
+end sub
+
+' Enough of the key to compare with Radarr, never all of it.
+function showKey(k as string) as string
+    n = Len(k)
+    if n = 0 then return "(empty)"
+    if n <= 8 then return String(n, "*") + " (" + n.ToStr() + " characters)"
+    return Left(k, 4) + String(n - 8, Chr(8226)) + Right(k, 4) + " (" + n.ToStr() + " characters)"
+end function
+
+sub onClosed()
+    if m.task = invalid then return
+    m.task.unobserveField("status")
+    m.task.unobserveField("received")
+    m.task.shutdown = true
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "back" then return false
+    if key = "OK"
+        m.top.navigate = { action: "back" }
+        return true
+    end if
+    return true
+end function

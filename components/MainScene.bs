@@ -929,6 +929,8 @@ sub navigateTo(nav as dynamic)
         pushScreen(CreateObject("roSGNode", "SettingsScreen"))
     else if a = "themes"
         pushScreen(CreateObject("roSGNode", "ThemesScreen"))
+    else if a = "phoneLinkSpike"
+        pushScreen(CreateObject("roSGNode", "PhoneLinkScreen"))
     else if a = "seerrSignIn"
         si = CreateObject("roSGNode", "SignInScreen")
         si.mode = "seerr"

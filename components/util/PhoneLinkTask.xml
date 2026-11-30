@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- SPIKE (Phone Link, ADR 0008): a tiny HTTP listener on roStreamSocket.
+     Serves the phone page on GET / and hands a POSTed form back through
+     "received". Set "shutdown" to true to close it. -->
+<component name="PhoneLinkTask" extends="Task">
+  <interface>
+    <!-- In: page colours as CSS hex ({ bg, panel, text, muted, accent, onAccent, line }). -->
+    <field id="palette" type="assocarray" />
+    <field id="shutdown" type="boolean" />
+    <!-- Out: { state: "listening" | "error" | "closed", ip, port, url, ips, error } -->
+    <field id="status" type="assocarray" />
+    <!-- Out: { address, apiKey, from } each time the phone sends the form. -->
+    <field id="received" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="PhoneLinkTask.bs" />
+</component>

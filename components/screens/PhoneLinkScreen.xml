@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- SPIKE (Phone Link, ADR 0008): starts PhoneLinkTask, shows the address
+     to open on a phone and what the phone sent. Back closes it. -->
+<component name="PhoneLinkScreen" extends="Group">
+  <interface>
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+    <field id="closed" type="boolean" onChange="onClosed" />
+  </interface>
+  <script type="text/brightscript" uri="PhoneLinkScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Rectangle id="bg" width="1920" height="1080" />
+    <Group id="layer" />
+  </children>
+</component>

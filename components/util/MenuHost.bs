@@ -34,6 +34,12 @@ function menuItems() as object
     return items
 end function
 
+' SPIKE flag (Phone Link, ADR 0008): shows "Phone Link (spike)" in the
+' Profile Menu. Turn it off, or remove it, before merging to main.
+function phoneLinkSpikeOn() as boolean
+    return true
+end function
+
 ' The Profile Menu's places. Discover, Watchlist, My requests and Activity
 ' stay here until their new homes (Search, the Films and Shows filter, On
 ' its way and the Admin Area) are built.
@@ -53,6 +59,7 @@ function profileMenuItems() as object
     end if
     if arrConfigured() then items.Push({ key: "activity", label: "Activity", note: "Downloads, coming up and free space", icon: "activity" })
     items.Push({ key: "switchUser", label: "Switch Viewer", note: "Who" + Chr(8217) + "s watching?", icon: "user" })
+    if phoneLinkSpikeOn() then items.Push({ key: "phoneLinkSpike", label: "Phone Link (spike)", note: "Serve a page to a phone from this TV", icon: "settings" })
     return items
 end function
 
