@@ -1,0 +1,684 @@
+' Phone Link (ADR 0008; the AdminArea board's Phone Link view). Opened from
+' the Admin Area's Services to add or change Radarr, Sonarr or the away
+' address. PhoneLinkTask serves the phone page from this TV, at an address
+' carrying a one-time code that's new each time Phone Link opens. When the
+' phone sends, the TV tests what arrived (Radarr's or Sonarr's
+' /api/v3/system/status with the key, or Jellyfin's /System/Info/Public for
+' the away address) and saves it only if it answers.
+'
+' Adding Radarr or Sonarr first asks Seerr for them, as Settings' "Set up
+' from Seerr" does. If Seerr's address and key answer, they're saved
+' straight away; if only the address does (or Radarr answers on its usual
+' port on the Home Server), the phone page is pre-filled with it.
+'
+' Stages: "waiting" for the phone, "testing" what it sent, "failed" (the
+' phone can send again), "done" (saved, listener closed) and "stopped"
+' (time ran out, too many wrong codes or no port; Start again gets a new
+' code). The listener runs only while this screen is open: closing it, or
+' reaching "done" or "stopped", shuts every socket.
+
+sub init()
+    m.top.findNode("bg").color = th().bg
+    m.layer = m.top.findNode("layer")
+    m.tick = m.top.findNode("tick")
+    m.tick.observeField("fire", "onTick")
+    m.task = invalid
+    m.opened = false
+    m.stage = ""
+    m.btns = []
+    m.col = 0
+    m.waitLabel = invalid
+    m.linkUrl = ""
+    m.code = ""
+    m.deadline = 0
+    m.sent = false
+    m.test = invalid
+    m.testSeq = 0
+    m.ms = -1
+    m.failText = ""
+    m.canForce = false
+    m.stopText = ""
+    m.homeId = ""
+    m.look = invalid
+    m.lookState = ""
+    m.prefill = ""
+    m.prefillKind = ""
+    m.savedUrl = ""
+    m.via = ""
+end sub
+
+sub onBegin()
+    if m.opened or not m.top.begin then return
+    m.opened = true
+    n = m.top.service
+    m.isAway = (n = "away")
+    m.name = linkName(n)
+    if m.isAway
+        cur = readAway(readSetting("server"))
+        if cur <> "" and m.top.mode = "change" then setPrefill(linkShort(cur), "current")
+        ' Jellyfin's id for this Home Server, so an away address that reaches
+        ' another server isn't saved.
+        startRequest(m.global.serverUrl, "/System/Info/Public", {}, "onHomeInfo", "GET", invalid, "home", clientHeader(), {})
+    else
+        s = arrService(n)
+        if m.top.mode = "change" and s.url <> ""
+            setPrefill(linkShort(s.url), "current")
+        else
+            lookFor(n)
+        end if
+    end if
+    startLink()
+end sub
+
+function linkName(n as string) as string
+    if n = "radarr" then return "Radarr"
+    if n = "sonarr" then return "Sonarr"
+    return "Away-from-home address"
+end function
+
+' An address as people type it: without "http://" (but keeping "https://").
+function linkShort(url as string) as string
+    if LCase(Left(url, 7)) = "http://" then return Mid(url, 8)
+    return url
+end function
+
+function linkNow() as integer
+    return CreateObject("roDateTime").AsSeconds()
+end function
+
+sub setPrefill(addr as string, kind as string)
+    m.prefill = addr
+    m.prefillKind = kind
+    if m.task <> invalid
+        m.task.prefill = addr
+        m.task.prefillKind = kind
+    end if
+end sub
+
+' ---------- The listener ----------
+
+' Open the listener with a new one-time code.
+sub startLink()
+    stopTask()
+    t = th()
+    m.code = newCode(t.linkCodeDigits)
+    m.linkUrl = ""
+    m.sent = false
+    m.test = invalid
+    m.failText = ""
+    m.canForce = false
+    m.deadline = linkNow() + t.linkSeconds
+    m.task = CreateObject("roSGNode", "PhoneLinkTask")
+    m.task.palette = pagePalette(t)
+    m.task.service = m.top.service
+    m.task.mode = m.top.mode
+    m.task.code = m.code
+    m.task.prefill = m.prefill
+    m.task.prefillKind = m.prefillKind
+    m.task.observeField("status", "onStatus")
+    m.task.observeField("received", "onReceived")
+    m.task.control = "RUN"
+    m.tick.control = "start"
+    showStage("waiting")
+end sub
+
+sub stopTask()
+    if m.task = invalid then return
+    m.task.unobserveField("status")
+    m.task.unobserveField("received")
+    m.task.shutdown = true
+    m.task = invalid
+end sub
+
+' Close the listener and say why; Start again opens a new one.
+sub stopLink(text as string)
+    stopTask()
+    m.tick.control = "stop"
+    m.stopText = text
+    showStage("stopped")
+end sub
+
+' digits random digits, from a random UUID's 0-9 characters (a-f are
+' skipped, so every digit is equally likely).
+function newCode(digits as integer) as string
+    di = CreateObject("roDeviceInfo")
+    out = ""
+    while Len(out) < digits
+        uuid = di.GetRandomUUID()
+        for i = 1 to Len(uuid)
+            ch = Mid(uuid, i, 1)
+            if ch >= "0" and ch <= "9" and Len(out) < digits then out = out + ch
+        end for
+    end while
+    return out
+end function
+
+' The phone page uses the Viewer's Theme, as CSS colours.
+function pagePalette(t as object) as object
+    return {
+        "bg": cssColor(t.bg), "panel": cssColor(t.panel), "text": cssColor(t.text),
+        "meta": cssColor(t.meta), "muted": cssColor(t.muted), "accent": cssColor(t.accent),
+        "onAccent": cssColor(t.onAccent), "line": cssColor(t.line),
+        "error": cssColor(t.error), "ok": cssColor(t.ok)
+    }
+end function
+
+' "0xRRGGBBAA" -> "#RRGGBB"
+function cssColor(c as string) as string
+    return "#" + Mid(c, 3, 6)
+end function
+
+sub onStatus()
+    if m.task = invalid then return
+    s = m.task.status
+    if s = invalid then return
+    if s.state = "listening"
+        m.linkUrl = safeStr(s.url)
+        if m.stage = "waiting" or m.stage = "testing" or m.stage = "failed" then draw()
+    else if s.state = "error"
+        stopLink(safeStr(s.error) + " Start again, or restart the TV if it keeps happening.")
+    else if s.state = "locked"
+        stopLink("Something on your network tried too many wrong codes, so Phone Link stopped. Start again for a new address.")
+    end if
+end sub
+
+sub onTick()
+    if m.stage <> "waiting" and m.stage <> "testing" and m.stage <> "failed" then return
+    remain = m.deadline - linkNow()
+    if remain <= 0
+        mins = th().linkSeconds \ 60
+        stopLink("Phone Link closed after " + mins.ToStr() + " minutes, so that address no longer works. Start again for a new one.")
+        return
+    end if
+    if m.waitLabel <> invalid and m.stage <> "testing" then m.waitLabel.text = waitText(remain)
+end sub
+
+function waitText(remain as integer) as string
+    if remain < 0 then remain = 0
+    secs = remain mod 60
+    pad = ""
+    if secs < 10 then pad = "0"
+    return "Waiting for your phone " + Chr(183) + " works for " + (remain \ 60).ToStr() + ":" + pad + secs.ToStr() + " more"
+end function
+
+' ---------- What the phone sent ----------
+
+sub onReceived()
+    if m.task = invalid or m.stage = "done" or m.stage = "stopped" then return
+    r = m.task.received
+    if r = invalid then return
+    addr = safeStr(r.address)
+    if addr = "" then return
+    m.sent = true
+    m.testSeq = m.testSeq + 1
+    tries = []
+    if m.isAway and Instr(1, addr, "://") = 0
+        ' An away address usually sits behind https; try it first.
+        tries.Push(normalizeUrl("https://" + addr))
+        tries.Push(normalizeUrl("http://" + addr))
+    else
+        tries.Push(normalizeUrl(addr))
+    end if
+    m.test = { seq: m.testSeq, tries: tries, index: 0, key: safeStr(r.apiKey), typed: addr }
+    print "[Matinee] Phone Link: testing "; m.top.service; " at "; tries[0]
+    showStage("testing")
+    tryTest()
+end sub
+
+sub tryTest()
+    tt = m.test
+    url = tt.tries[tt.index]
+    m.clock = CreateObject("roTimespan")
+    if m.isAway
+        startRequest(url, "/System/Info/Public", {}, "onTested", "GET", invalid, tt.seq, clientHeader(), {})
+    else
+        startRequest(url + "/api/v3", "/system/status", {}, "onTested", "GET", invalid, tt.seq, "", { "X-Api-Key": tt.key })
+    end if
+end sub
+
+sub onTested(event as object)
+    res = event.getData()
+    if m.top.closed or m.test = invalid or m.stage <> "testing" then return
+    if safeInt(res.tag) <> m.test.seq then return
+    tt = m.test
+    url = tt.tries[tt.index]
+    m.ms = m.clock.TotalMilliseconds()
+    ap = Chr(8217)
+    print "[Matinee] Phone Link: test of "; m.top.service; " at "; url; " -> HTTP "; res.code
+    if res.ok
+        problem = wrongServer(res.data)
+        if problem = ""
+            linkSave(url, tt.key, "phone")
+        else
+            linkFailed(problem, false)
+        end if
+        return
+    end if
+    if not m.isAway and (res.code = 401 or res.code = 403)
+        linkFailed(m.name + " refused that API key. Check it on your phone and send it again.", false)
+        return
+    end if
+    if tt.index < tt.tries.Count() - 1
+        tt.index = tt.index + 1
+        m.test = tt
+        tryTest()
+        return
+    end if
+    if m.isAway
+        linkFailed("This TV couldn" + ap + "t reach " + tt.typed + ". Some home routers don" + ap + "t let a TV at home use the away address, so it may still work away from home.", true)
+    else
+        linkFailed("This TV couldn" + ap + "t reach " + m.name + " at " + tt.typed + ". Check the address on your phone and send it again.", false)
+    end if
+end sub
+
+' "" when data is what the service should answer, otherwise why not.
+function wrongServer(data as dynamic) as string
+    ap = Chr(8217)
+    if type(data) <> "roAssociativeArray"
+        if m.isAway then return "Something answered at that address, but it isn" + ap + "t Jellyfin."
+        return "Something answered at that address, but it isn" + ap + "t " + m.name + "."
+    end if
+    if m.isAway
+        id = safeStr(data.Id)
+        if id = "" then return "Something answered at that address, but it isn" + ap + "t Jellyfin."
+        if m.homeId <> "" and LCase(id) <> LCase(m.homeId) then return "That address reaches a different Jellyfin server, not this TV" + ap + "s Home Server."
+        return ""
+    end if
+    app = safeStr(data.appName)
+    if app <> "" and LCase(app) <> m.top.service then return "That address is " + app + ", not " + m.name + "."
+    return ""
+end function
+
+sub linkFailed(text as string, canForce as boolean)
+    m.failText = text
+    m.canForce = canForce
+    showStage("failed")
+end sub
+
+' Save it with the same registry keys as the Services screen.
+sub linkSave(url as string, key as string, via as string)
+    n = m.top.service
+    if m.isAway
+        writeAway(readSetting("server"), url)
+    else
+        writeSetting(n + "Url", url)
+        writeSetting(n + "Key", key)
+        writeSetting(n + "Enabled", "true")
+    end if
+    m.global.servicesVersion = m.global.servicesVersion + 1
+    print "[Matinee] Phone Link: saved "; n; " at "; url; " (from "; via; ")"
+    m.savedUrl = url
+    m.via = via
+    stopTask()
+    m.tick.control = "stop"
+    showStage("done")
+end sub
+
+sub onHomeInfo(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    if res.ok and type(res.data) = "roAssociativeArray" then m.homeId = safeStr(res.data.Id)
+end sub
+
+' ---------- Finding Radarr or Sonarr ----------
+
+' Ask Seerr first, then try each address it suggests, and Radarr's or
+' Sonarr's usual port on the Home Server, all at once.
+sub lookFor(n as string)
+    m.lookState = "looking"
+    m.look = { key: "", tries: [], answers: [], times: [], pending: 0, askedSeerr: false }
+    if m.global.seerrState = "ready"
+        m.look.askedSeerr = true
+        seerrRequest("/settings/" + n, {}, "onLinkSeerr", "GET", invalid, n)
+    else
+        probeArr()
+    end if
+end sub
+
+sub onLinkSeerr(event as object)
+    res = event.getData()
+    if m.top.closed or m.look = invalid then return
+    if res.ok and type(res.data) = "roArray"
+        pick = invalid
+        for each sv in res.data
+            if pick = invalid and not isTrue(sv.is4k) and isTrue(sv.isDefault) then pick = sv
+        end for
+        for each sv in res.data
+            if pick = invalid and not isTrue(sv.is4k) then pick = sv
+        end for
+        if pick = invalid and res.data.Count() > 0 then pick = res.data[0]
+        if pick <> invalid
+            m.look.key = safeStr(pick.apiKey)
+            m.look.tries = arrAddresses(m.top.service, pick)
+        end if
+    end if
+    print "[Matinee] Phone Link: Seerr shared "; m.look.tries.Count().ToStr(); " address(es) for "; m.top.service; " (HTTP "; res.code; ")"
+    probeArr()
+end sub
+
+sub probeArr()
+    lk = m.look
+    home = urlHost(readSetting("server"))
+    if home <> "" then lk.tries.Push("http://" + home + ":" + arrDefaultPort(m.top.service))
+    lk.tries = uniqueStrings(lk.tries)
+    lk.answers = []
+    lk.times = []
+    for i = 0 to lk.tries.Count() - 1
+        lk.answers.Push("")
+        lk.times.Push(0)
+    end for
+    lk.pending = lk.tries.Count()
+    if lk.pending = 0
+        lookDone()
+        return
+    end if
+    headers = {}
+    if lk.key <> "" then headers["X-Api-Key"] = lk.key
+    m.lookClock = CreateObject("roTimespan")
+    for i = 0 to lk.tries.Count() - 1
+        startRequest(lk.tries[i] + "/api/v3", "/system/status", {}, "onProbe", "GET", invalid, i, "", headers)
+    end for
+end sub
+
+' "ok": it answered (with Seerr's key, when there is one); "there": it
+' wants a key; "no": nothing, or something else.
+sub onProbe(event as object)
+    res = event.getData()
+    if m.top.closed or m.look = invalid or m.lookState <> "looking" then return
+    lk = m.look
+    i = safeInt(res.tag)
+    if i < 0 or i > lk.answers.Count() - 1 then return
+    answer = "no"
+    if res.ok and type(res.data) = "roAssociativeArray"
+        app = LCase(safeStr(res.data.appName))
+        if app = "" or app = m.top.service then answer = "ok"
+    else if res.code = 401
+        answer = "there"
+    end if
+    lk.answers[i] = answer
+    lk.times[i] = m.lookClock.TotalMilliseconds()
+    lk.pending = lk.pending - 1
+    if lk.pending <= 0 then lookDone()
+end sub
+
+sub lookDone()
+    lk = m.look
+    ' Seerr's address and key both work: save them, unless the phone has
+    ' already sent something.
+    if lk.key <> "" and not m.sent and m.stage = "waiting"
+        for i = 0 to lk.answers.Count() - 1
+            if lk.answers[i] = "ok"
+                m.lookState = "found"
+                m.ms = lk.times[i]
+                linkSave(lk.tries[i], lk.key, "seerr")
+                return
+            end if
+        end for
+    end if
+    m.lookState = "none"
+    for i = 0 to lk.answers.Count() - 1
+        if m.lookState = "none" and (lk.answers[i] = "ok" or lk.answers[i] = "there")
+            m.lookState = "found"
+            setPrefill(linkShort(lk.tries[i]), "found")
+        end if
+    end for
+    print "[Matinee] Phone Link: looked for "; m.top.service; ": "; m.lookState
+    if m.stage = "waiting" or m.stage = "testing" or m.stage = "failed" then draw()
+end sub
+
+' ---------- Drawing ----------
+
+sub showStage(stage as string)
+    m.stage = stage
+    draw()
+end sub
+
+sub draw()
+    L = m.layer
+    L.removeChildrenIndex(L.getChildCount(), 0)
+    m.btns = []
+    m.waitLabel = invalid
+    back = makeBackPill(L, "Admin Area")
+    paintBtn(back, false)
+    if m.stage = "done"
+        drawDone(L)
+    else if m.stage = "stopped"
+        drawStopped(L)
+    else
+        drawWaiting(L)
+    end if
+    if m.col > m.btns.Count() - 1 then m.col = 0
+    paintFocus()
+end sub
+
+sub addBtn(parent as object, id as string, opts as object)
+    m.btns.Push({ id: id, b: makeBtn(parent, opts) })
+end sub
+
+sub placeRow(x as integer, y as integer)
+    for each it in m.btns
+        it.b.group.translation = [x, y]
+        x = x + it.b.w + 20
+    end for
+end sub
+
+sub paintFocus()
+    for i = 0 to m.btns.Count() - 1
+        paintBtn(m.btns[i].b, i = m.col)
+    end for
+end sub
+
+function headingText() as string
+    if m.isAway
+        if m.top.mode = "change" then return "Change the away-from-home address"
+        return "Add the away-from-home address"
+    end if
+    if m.top.mode = "change" then return "Change " + m.name
+    return "Add " + m.name
+end function
+
+function leadText() as string
+    ap = Chr(8217)
+    n = m.name
+    if m.isAway
+        s = "The address you use to reach your Home Server from outside the house. Type it on your phone instead of with the remote."
+        if m.prefillKind = "current" then s = s + " This TV uses " + m.prefill + " now."
+        return s
+    end if
+    if m.prefillKind = "current" then return "This TV reaches " + n + " at " + m.prefill + ". Send a new address or API key from your phone."
+    if m.lookState = "looking" then return "Looking for " + n + " on your Home Server" + Chr(8230) + " You can start on your phone already."
+    asked = false
+    if m.look <> invalid then asked = m.look.askedSeerr
+    if m.lookState = "found"
+        if asked then return "Seerr couldn" + ap + "t share " + n + ap + "s API key, but " + n + " is on your Home Server at " + m.prefill + ". Send just the key from your phone."
+        return n + " is on your Home Server at " + m.prefill + ". Send its API key from your phone."
+    end if
+    if asked then return "Seerr couldn" + ap + "t share " + n + ", and it isn" + ap + "t on your Home Server. Send its address and API key from your phone instead."
+    return "This TV couldn" + ap + "t find " + n + " on your Home Server. Send its address and API key from your phone."
+end function
+
+function stepTexts() as object
+    ap = Chr(8217)
+    n = m.name
+    where = n + " " + Chr(8250) + " Settings " + Chr(8250) + " General"
+    list = ["On your phone, on your home Wi-Fi, open the address below."]
+    if m.isAway
+        list.Push("Type the away-from-home address, or paste it.")
+        list.Push("Tap Send. This TV tests it and this screen updates by itself.")
+    else
+        if m.prefill <> ""
+            list.Push("Paste the API key from " + where + ".")
+        else
+            list.Push("Type " + n + ap + "s address, then paste the API key from " + where + ".")
+        end if
+        list.Push("Tap Send. This screen updates by itself.")
+    end if
+    return list
+end function
+
+sub drawWaiting(L as object)
+    t = th()
+    ap = Chr(8217)
+    x = t.leftPad
+    makeTitle(L, headingText(), 60).translation = [x, 150]
+    lead = makeLabel(L, leadText(), 26, "regular", t.meta)
+    lead.translation = [x, 236]
+    lead.width = t.linkTextW
+    lead.wrap = true
+    lead.maxLines = 2
+    lead.lineSpacing = 8
+
+    y = 346
+    texts = stepTexts()
+    for i = 0 to texts.Count() - 1
+        g = L.CreateChild("Group")
+        g.translation = [x, y]
+        makeShape(g, "pkg:/images/circle_fill.png", t.linkDot, t.linkDot, t.raised)
+        num = makeLabel(g, (i + 1).ToStr(), 24, "semibold", t.text)
+        num.width = t.linkDot
+        num.height = t.linkDot
+        num.horizAlign = "center"
+        num.vertAlign = "center"
+        tl = makeLabel(g, texts[i], 26, "regular", t.text)
+        tl.translation = [t.linkDot + 20, 0]
+        tl.height = t.linkDot
+        tl.vertAlign = "center"
+        tl.width = t.linkTextW - t.linkDot - 20
+        y = y + t.linkDot + 18
+    end for
+
+    panel = L.CreateChild("Group")
+    panel.translation = [x, y + 22]
+    makePanel(panel, t.linkTextW, 200, 18)
+    makeLabel(panel, "On your phone, on your home Wi-Fi, go to", 22, "regular", t.muted).translation = [32, 26]
+    urlText = m.linkUrl
+    urlColor = t.text
+    if urlText = ""
+        urlText = "Starting" + Chr(8230)
+        urlColor = t.muted
+    end if
+    ul = makeLabel(panel, urlText, 44, "display", urlColor)
+    ul.translation = [32, 64]
+    ul.width = t.linkTextW - 64
+    ul.height = 64
+    ul.vertAlign = "center"
+    makeLabel(panel, "That" + ap + "s this TV" + ap + "s own address. Nothing goes through the internet.", 20, "regular", t.hint).translation = [32, 146]
+
+    y = y + 22 + 200 + 28
+    if m.stage = "failed"
+        fl = makeLabel(L, m.failText, 24, "semibold", t.error)
+        fl.translation = [x, y]
+        fl.width = t.linkTextW
+        fl.wrap = true
+        fl.maxLines = 2
+        y = y + Int(fl.boundingRect().height) + 16
+    end if
+    if m.stage = "testing"
+        m.waitLabel = makeLabel(L, "Testing what your phone sent" + Chr(8230), 24, "regular", t.muted)
+    else
+        m.waitLabel = makeLabel(L, waitText(m.deadline - linkNow()), 24, "regular", t.accent)
+    end if
+    m.waitLabel.translation = [x, y]
+    y = y + 52
+    if m.stage = "failed" and m.canForce then addBtn(L, "force", { kind: "primary", text: "Save it anyway", h: 68, size: 24, padX: 32 })
+    addBtn(L, "cancel", { kind: "secondary", text: "Cancel", h: 68, size: 24, padX: 32 })
+    placeRow(x, y)
+end sub
+
+sub drawDone(L as object)
+    t = th()
+    x = t.leftPad
+    mark = L.CreateChild("Group")
+    mark.translation = [x, 150]
+    makeShape(mark, "pkg:/images/circle_fill.png", 96, 96, t.ok, 0.16)
+    makeIcon(mark, "check", 52, t.ok).translation = [22, 22]
+    title = m.name + " is connected"
+    body = ""
+    if m.isAway
+        title = "Away-from-home address added"
+        if m.top.mode = "change" then title = "Away-from-home address changed"
+        body = "This TV now reaches your Home Server away from home too, and switches between the two addresses by itself."
+    else
+        kind = "Film"
+        if m.top.service = "sonarr" then kind = "Show"
+        body = "Its " + kind + " downloads now show in Downloads, where you can try another copy or remove them."
+    end if
+    makeTitle(L, title, 60).translation = [x, 280]
+    bl = makeLabel(L, body, 26, "regular", t.meta)
+    bl.translation = [x, 366]
+    bl.width = t.linkTextW
+    bl.wrap = true
+
+    row = L.CreateChild("Group")
+    row.translation = [x, 456]
+    h = t.linkRowH
+    makeBox(row, t.linkTextW, h, 20, t.panel)
+    makeShape(row, "pkg:/images/circle_fill.png", 14, 14, t.ok).translation = [28, (h - 14) \ 2]
+    via = " " + Chr(183) + " sent from your phone"
+    if m.via = "seerr" then via = " " + Chr(183) + " copied from Seerr"
+    stText = "Reached just now " + Chr(183) + " " + m.ms.ToStr() + " ms"
+    if m.ms < 0 then stText = "Saved without a test"
+    sw = measureText(stText, 22, "regular")
+    sl = makeLabel(row, stText, 22, "regular", t.ok)
+    sl.translation = [t.linkTextW - 28 - sw, 0]
+    sl.width = sw + 4
+    sl.height = h
+    sl.vertAlign = "center"
+    nl = makeLabel(row, m.name, 28, "semibold", t.text)
+    nl.translation = [66, 16]
+    al = makeLabel(row, linkShort(m.savedUrl) + via, 22, "regular", t.muted)
+    al.translation = [66, 56]
+    al.width = t.linkTextW - 66 - sw - 56
+
+    addBtn(L, "done", { kind: "primary", text: "Done", h: 76, size: 26, padX: 40 })
+    placeRow(x, 456 + h + 48)
+end sub
+
+sub drawStopped(L as object)
+    t = th()
+    x = t.leftPad
+    makeTitle(L, "Phone Link stopped", 60).translation = [x, 150]
+    ml = makeLabel(L, m.stopText, 26, "regular", t.meta)
+    ml.translation = [x, 236]
+    ml.width = t.linkTextW
+    ml.wrap = true
+    addBtn(L, "again", { kind: "primary", text: "Start again", h: 68, size: 24, padX: 32 })
+    addBtn(L, "cancel", { kind: "secondary", text: "Cancel", h: 68, size: 24, padX: 32 })
+    placeRow(x, 360)
+end sub
+
+' ---------- Keys ----------
+
+sub pressBtn(id as string)
+    if id = "cancel" or id = "done"
+        m.top.navigate = { action: "back" }
+    else if id = "again"
+        startLink()
+    else if id = "force" and m.test <> invalid
+        m.ms = -1
+        linkSave(m.test.tries[0], "", "phone")
+    end if
+end sub
+
+sub onClosed()
+    if not m.top.closed then return
+    stopTask()
+    m.tick.control = "stop"
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    ' Back closes the screen, and with it the listener.
+    if key = "back" then return false
+    if m.btns.Count() = 0 then return true
+    if key = "left" and m.col > 0
+        m.col = m.col - 1
+        paintFocus()
+    else if key = "right" and m.col < m.btns.Count() - 1
+        m.col = m.col + 1
+        paintFocus()
+    else if key = "OK"
+        pressBtn(m.btns[m.col].id)
+    end if
+    return true
+end function

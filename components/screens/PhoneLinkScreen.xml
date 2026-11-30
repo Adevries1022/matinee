@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Phone Link (ADR 0008; the AdminArea board's Phone Link view), opened
+     from the Admin Area's Services. Set service ("radarr", "sonarr" or
+     "away") and mode ("add" or "change"), then begin. While it's open,
+     PhoneLinkTask serves the phone page on the home network; closing it
+     closes every socket. -->
+<component name="PhoneLinkScreen" extends="Group">
+  <interface>
+    <field id="service" type="string" />
+    <field id="mode" type="string" value="add" />
+    <field id="begin" type="boolean" onChange="onBegin" />
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+    <field id="closed" type="boolean" onChange="onClosed" />
+  </interface>
+  <script type="text/brightscript" uri="PhoneLinkScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <children>
+    <Rectangle id="bg" width="1920" height="1080" />
+    <Group id="layer" />
+    <Timer id="tick" repeat="true" duration="1" />
+  </children>
+</component>

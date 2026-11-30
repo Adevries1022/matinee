@@ -1,0 +1,538 @@
+' Phone Link (ADR 0008): the TV serves the phone page itself. This Task
+' listens on a TCP port with roStreamSocket, answers a minimal HTTP/1.1 (one
+' request per connection, then Connection: close), and hands what the phone
+' sends back to the render thread through "received".
+'
+' Every request but /favicon.ico must carry the one-time code ("?c=1234"
+' in the address, or a "c" field in the form); anything else gets 403. After
+' too many wrong codes the Task stops answering and reports "locked", so a
+' new code is needed.
+'
+' Everything is non-blocking and driven by one roMessagePort: the listening
+' socket, every accepted connection and the "shutdown" field all report to
+' it. Each connection keeps its own buffer, so a request that arrives in
+' several pieces (partial reads) is put back together before it's parsed.
+
+sub init()
+    m.top.functionName = "serve"
+end sub
+
+' Ports to try, in order. 8060 (ECP), 8080 and 8085 (debug console) are taken.
+function phoneLinkPorts() as object
+    return [8888, 8889, 8890]
+end function
+
+' Wrong codes allowed before the Task stops answering.
+function wrongCodeLimit() as integer
+    return 20
+end function
+
+sub serve()
+    m.port = CreateObject("roMessagePort")
+    m.top.observeField("shutdown", m.port)
+    m.conns = {}
+    m.served = 0
+    m.wrong = 0
+    m.locked = false
+    ' What the phone last sent, so "Change what I sent" shows it again.
+    m.last = invalid
+
+    ip = deviceIp()
+    listener = invalid
+    chosen = 0
+    for each p in phoneLinkPorts()
+        listener = openListener(p)
+        if listener <> invalid
+            chosen = p
+            exit for
+        end if
+    end for
+    if listener = invalid
+        print "[Matinee] Phone Link: couldn't listen on any of "; FormatJson(phoneLinkPorts())
+        m.top.status = { state: "error", ip: ip, port: 0, url: "", error: "This TV wouldn" + Chr(8217) + "t open a port for your phone." }
+        return
+    end if
+    m.listener = listener
+    m.listenerId = listener.getID().ToStr()
+    url = "http://" + ip + ":" + chosen.ToStr() + "/?c=" + m.top.code
+    print "[Matinee] Phone Link: listening on http://"; ip; ":"; chosen.ToStr(); "/ for "; m.top.service; " (socket "; m.listenerId; ")"
+    m.top.status = { state: "listening", ip: ip, port: chosen, url: url, error: "" }
+
+    while true
+        msg = wait(1000, m.port)
+        kind = type(msg)
+        if kind = "roSGNodeEvent"
+            if msg.getField() = "shutdown" and msg.getData() = true then exit while
+        else if kind = "roSocketEvent"
+            onSocketEvent(msg.getSocketID().ToStr())
+        end if
+        sweepIdle()
+    end while
+
+    for each id in m.conns
+        m.conns[id].sock.close()
+    end for
+    m.conns = {}
+    listener.close()
+    print "[Matinee] Phone Link: closed after "; m.served.ToStr(); " request(s)"
+    m.top.status = { state: "closed", ip: ip, port: chosen, url: url, error: "" }
+end sub
+
+function openListener(portNum as integer) as dynamic
+    addr = CreateObject("roSocketAddress")
+    addr.setPort(portNum)
+    sock = CreateObject("roStreamSocket")
+    sock.setMessagePort(m.port)
+    if not sock.setAddress(addr)
+        print "[Matinee] Phone Link: setAddress failed on port "; portNum.ToStr(); " (status "; sock.status().ToStr(); ")"
+        sock.close()
+        return invalid
+    end if
+    sock.notifyReadable(true)
+    if not sock.listen(4)
+        print "[Matinee] Phone Link: listen failed on port "; portNum.ToStr(); " (status "; sock.status().ToStr(); ")"
+        sock.close()
+        return invalid
+    end if
+    return sock
+end function
+
+' The TV's address on the home network: Wi-Fi (eth1) when it has one,
+' otherwise the first one roDeviceInfo reports.
+function deviceIp() as string
+    ips = CreateObject("roDeviceInfo").GetIPAddrs()
+    if ips = invalid then return "0.0.0.0"
+    if ips.DoesExist("eth1") then return ips.eth1
+    for each k in ips
+        return ips[k]
+    end for
+    return "0.0.0.0"
+end function
+
+sub onSocketEvent(id as string)
+    if id = m.listenerId
+        acceptAll()
+        return
+    end if
+    c = m.conns[id]
+    ' Events for a connection that's already closed (or Roku OS 13's stray
+    ' events) are ignored.
+    if c = invalid then return
+    if c.out <> invalid
+        if c.sock.isWritable() then pump(id)
+        return
+    end if
+    if c.sock.isReadable() then readFrom(id)
+end sub
+
+sub acceptAll()
+    while m.listener.isReadable()
+        sock = m.listener.accept()
+        if sock = invalid
+            print "[Matinee] Phone Link: accept failed (status "; m.listener.status().ToStr(); ")"
+            return
+        end if
+        sock.setMessagePort(m.port)
+        sock.notifyReadable(true)
+        id = sock.getID().ToStr()
+        clock = CreateObject("roTimespan")
+        clock.Mark()
+        m.conns[id] = { sock: sock, buf: "", out: invalid, sent: 0, clock: clock, from: peerOf(sock) }
+        print "[Matinee] Phone Link: connection "; id; " from "; m.conns[id].from
+    end while
+end sub
+
+' Roku documents GetSendToAddress() as the remote address of a newly
+' accepted socket.
+function peerOf(sock as object) as string
+    a = sock.getSendToAddress()
+    if a = invalid then return "?"
+    ' getAddress() prints ports above 32767 as negative numbers, so build
+    ' "host:port" from the parts instead.
+    p = a.getPort()
+    if p < 0 then p = p + 65536
+    return safeText(a.getHostName()) + ":" + p.ToStr()
+end function
+
+' Reads what's waiting. receive() returning 0 on a readable socket means the
+' phone closed its end; a negative count with eOK() false is an error.
+sub readFrom(id as string)
+    c = m.conns[id]
+    ba = CreateObject("roByteArray")
+    ba[4095] = 0
+    got = c.sock.receive(ba, 0, 4096)
+    if got = 0
+        print "[Matinee] Phone Link: connection "; id; " closed by the phone"
+        dropConn(id)
+        return
+    end if
+    if got < 0
+        if not c.sock.eOK() and not c.sock.eWouldBlock()
+            print "[Matinee] Phone Link: read error on "; id; " (status "; c.sock.status().ToStr(); ")"
+            dropConn(id)
+        end if
+        return
+    end if
+    c.clock.Mark()
+    c.buf = c.buf + bytesToText(ba, got)
+    if Len(c.buf) > 16384
+        respond(id, 413, "text/plain", "Too much", "request")
+        return
+    end if
+    req = parseRequest(c.buf)
+    if req = invalid then return ' wait for the rest
+    route(id, req)
+end sub
+
+' roByteArray has no portable way to take its first n bytes as text, so go
+' through hex. Requests are a few hundred bytes, so this is cheap.
+function bytesToText(ba as object, n as integer) as string
+    if n >= ba.Count() then return ba.ToAsciiString()
+    part = CreateObject("roByteArray")
+    part.FromHexString(Left(ba.ToHexString(), n * 2))
+    return part.ToAsciiString()
+end function
+
+' Returns { method, path, query, headers, body } once the head and the
+' whole body (by Content-Length) have arrived, otherwise invalid.
+function parseRequest(raw as string) as dynamic
+    sep = Chr(13) + Chr(10)
+    headEnd = Instr(1, raw, sep + sep)
+    if headEnd = 0 then return invalid
+    head = Left(raw, headEnd - 1)
+    body = Mid(raw, headEnd + 4)
+    lines = head.Split(sep)
+    first = lines[0].Split(" ")
+    if first.Count() < 2 then return { method: "BAD", path: "", query: {}, headers: {}, body: "" }
+    headers = {}
+    for i = 1 to lines.Count() - 1
+        colon = Instr(1, lines[i], ":")
+        if colon > 1
+            headers[LCase(Left(lines[i], colon - 1).Trim())] = Mid(lines[i], colon + 1).Trim()
+        end if
+    end for
+    want = 0
+    if headers.DoesExist("content-length") then want = Val(headers["content-length"], 10)
+    if Len(body) < want then return invalid
+    if want >= 0 then body = Left(body, want)
+    target = first[1]
+    query = {}
+    q = Instr(1, target, "?")
+    if q > 0
+        query = parseForm(Mid(target, q + 1))
+        target = Left(target, q - 1)
+    end if
+    return { method: UCase(first[0]), path: target, query: query, headers: headers, body: body }
+end function
+
+sub route(id as string, req as object)
+    m.served = m.served + 1
+    what = req.method + " " + req.path
+    if req.path = "/favicon.ico"
+        respond(id, 204, "", "", what)
+        return
+    end if
+    form = {}
+    if req.method = "POST" then form = parseForm(req.body)
+    given = safeText(req.query["c"])
+    if given = "" then given = safeText(form["c"])
+    if m.locked or given = "" or given <> m.top.code
+        wrongCode(id, what, given <> "")
+        return
+    end if
+    if req.path <> "/"
+        respond(id, 404, "text/plain", "Not found", what)
+    else if req.method = "GET"
+        values = m.last
+        if values = invalid then values = { address: safeText(m.top.prefill), apiKey: "" }
+        respond(id, 200, "text/html; charset=utf-8", formPage(values, {}), what)
+    else if req.method = "POST"
+        values = { address: safeText(form["address"]), apiKey: safeText(form["apikey"]) }
+        errs = checkForm(values)
+        if errs.Count() > 0
+            respond(id, 200, "text/html; charset=utf-8", formPage(values, errs), what + " (not sent)")
+            return
+        end if
+        m.last = values
+        print "[Matinee] Phone Link: received address="; values.address; " apiKey="; maskKey(values.apiKey)
+        m.top.received = { address: values.address, apiKey: values.apiKey, from: m.conns[id].from }
+        respond(id, 200, "text/html; charset=utf-8", sentPage(), what)
+    else
+        respond(id, 405, "text/plain", "Not allowed", what)
+    end if
+end sub
+
+' A request without the right code. Only ones that tried a code count, so
+' a phone opening the bare address isn't held against anyone.
+sub wrongCode(id as string, what as string, tried as boolean)
+    if tried and not m.locked
+        m.wrong = m.wrong + 1
+        if m.wrong >= wrongCodeLimit()
+            m.locked = true
+            print "[Matinee] Phone Link: too many wrong codes, no longer answering"
+            st = m.top.status
+            st.state = "locked"
+            m.top.status = st
+        end if
+    end if
+    respond(id, 403, "text/html; charset=utf-8", expiredPage(), what + " (wrong code)")
+end sub
+
+' The board's checks: an address, and for Radarr and Sonarr a key.
+function checkForm(values as object) as object
+    errs = {}
+    if values.address = ""
+        errs.address = "Type the address first."
+    else if Instr(1, values.address, " ") > 0
+        errs.address = "Type the address without spaces."
+    end if
+    if needsKey() and values.apiKey = "" then errs.apiKey = "Paste the API key first."
+    return errs
+end function
+
+function needsKey() as boolean
+    return m.top.service <> "away"
+end function
+
+' application/x-www-form-urlencoded: a=1&b=2, with + for spaces.
+function parseForm(body as string) as object
+    out = {}
+    for each pair in body.Split("&")
+        eq = Instr(1, pair, "=")
+        if eq > 0
+            k = decodePart(Left(pair, eq - 1))
+            out[LCase(k)] = decodePart(Mid(pair, eq + 1))
+        else if pair <> ""
+            out[LCase(decodePart(pair))] = ""
+        end if
+    end for
+    return out
+end function
+
+function decodePart(s as string) as string
+    return s.Replace("+", " ").DecodeUriComponent()
+end function
+
+function safeText(v as dynamic) as string
+    if v = invalid then return ""
+    return v.Trim()
+end function
+
+' Never log a key in full: its length and last four only.
+function maskKey(k as string) as string
+    if k = "" then return "(empty)"
+    if Len(k) <= 8 then return "**** (" + Len(k).ToStr() + " chars)"
+    return "****" + Right(k, 4) + " (" + Len(k).ToStr() + " chars)"
+end function
+
+sub respond(id as string, status as integer, contentType as string, body as string, what as string)
+    c = m.conns[id]
+    reasons = { "200": "OK", "204": "No Content", "403": "Forbidden", "404": "Not Found", "405": "Method Not Allowed", "413": "Payload Too Large" }
+    sep = Chr(13) + Chr(10)
+    bodyBytes = CreateObject("roByteArray")
+    bodyBytes.FromAsciiString(body)
+    head = "HTTP/1.1 " + status.ToStr() + " " + reasons[status.ToStr()] + sep
+    if contentType <> "" then head = head + "Content-Type: " + contentType + sep
+    head = head + "Content-Length: " + bodyBytes.Count().ToStr() + sep
+    head = head + "Cache-Control: no-store" + sep
+    head = head + "Referrer-Policy: no-referrer" + sep
+    head = head + "Connection: close" + sep + sep
+    out = CreateObject("roByteArray")
+    out.FromAsciiString(head + body)
+    c.out = out
+    c.sent = 0
+    c.buf = ""
+    print "[Matinee] Phone Link: "; what; " -> "; status.ToStr(); " ("; out.Count().ToStr(); " bytes) on "; id
+    c.sock.notifyReadable(false)
+    c.sock.notifyWritable(true)
+    pump(id)
+end sub
+
+' Sends as much as the socket takes; the rest goes on the next writable event.
+sub pump(id as string)
+    c = m.conns[id]
+    while c.sent < c.out.Count()
+        n = c.sock.send(c.out, c.sent, c.out.Count() - c.sent)
+        if n > 0
+            c.sent = c.sent + n
+            c.clock.Mark()
+        else
+            if not c.sock.eOK() and not c.sock.eWouldBlock()
+                print "[Matinee] Phone Link: send error on "; id; " (status "; c.sock.status().ToStr(); ")"
+                dropConn(id)
+            end if
+            return
+        end if
+    end while
+    dropConn(id)
+end sub
+
+sub dropConn(id as string)
+    c = m.conns[id]
+    if c = invalid then return
+    c.sock.notifyReadable(false)
+    c.sock.notifyWritable(false)
+    c.sock.close()
+    m.conns.Delete(id)
+end sub
+
+' Browsers open spare connections they may never use; close any that have
+' been quiet for 15 seconds.
+sub sweepIdle()
+    stale = []
+    for each id in m.conns
+        if m.conns[id].clock.TotalMilliseconds() > 15000 then stale.Push(id)
+    end for
+    for each id in stale
+        print "[Matinee] Phone Link: connection "; id; " idle, closing"
+        dropConn(id)
+    end for
+end sub
+
+' ---------- The phone page (the PhoneLink board) ----------
+' ASCII only, so Content-Length in bytes matches: anything else goes in as
+' an HTML entity. No scripts and nothing from outside the TV.
+
+' Words for the service the page is about.
+function pageWords() as object
+    n = m.top.service
+    if n = "away"
+        w = { name: "Away-from-home address", heading: "Add the away-from-home address", addrLabel: "Away-from-home address", example: "The address you use outside the house" }
+        if m.top.mode = "change" then w.heading = "Change the away-from-home address"
+        w.addrHint = "The same one you&rsquo;d use to reach your Home Server from your phone when you&rsquo;re out."
+        w.sentNote = "Look at your TV. It tests the address and shows whether your Home Server answered. You can close this page."
+        return w
+    end if
+    name = "Radarr"
+    portNum = "7878"
+    if n = "sonarr"
+        name = "Sonarr"
+        portNum = "8989"
+    end if
+    w = { name: name, heading: "Connect " + name + " to Matinee", addrLabel: name + " address", example: "For example 192.168.1.20:" + portNum }
+    w.where = name + " &rsaquo; Settings &rsaquo; General"
+    kind = m.top.prefillKind
+    if kind = "found" and m.top.prefill <> ""
+        w.addrHint = "Found on your Home Server. Change it only if it&rsquo;s wrong."
+    else if kind = "current" and m.top.prefill <> ""
+        w.addrHint = "The address this TV uses now. Change it only if it&rsquo;s wrong."
+    else
+        w.addrHint = "The TV couldn&rsquo;t find " + name + ", so type the address you use to open it."
+    end if
+    w.sentNote = "Look at your TV. It shows whether " + name + " answered. You can close this page."
+    return w
+end function
+
+function pageStyle() as string
+    p = m.top.palette
+    if p = invalid then p = {}
+    bg = paletteColor(p, "bg", "#0B0D12")
+    panel = paletteColor(p, "panel", "#151922")
+    text = paletteColor(p, "text", "#F2F3F5")
+    meta = paletteColor(p, "meta", "#C4CAD4")
+    muted = paletteColor(p, "muted", "#A8B0BD")
+    accent = paletteColor(p, "accent", "#FFB547")
+    onAccent = paletteColor(p, "onAccent", "#0B0D12")
+    line = paletteColor(p, "line", "#2C3444")
+    bad = paletteColor(p, "error", "#FF8A7A")
+    good = paletteColor(p, "ok", "#4ADE80")
+    css = "body{margin:0;background:" + bg + ";color:" + text + ";font:17px/1.5 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif}"
+    css = css + "main{max-width:440px;margin:0 auto;padding:32px 24px;display:flex;flex-direction:column;gap:28px}"
+    css = css + ".brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:.08em}"
+    css = css + "h1{font-size:30px;line-height:1.1;margin:0 0 10px}"
+    css = css + "p{color:" + meta + ";margin:0}"
+    css = css + "form{display:flex;flex-direction:column;gap:24px}"
+    css = css + ".f{display:flex;flex-direction:column;gap:8px}"
+    css = css + "label{font-size:16px;font-weight:600}"
+    css = css + "input{box-sizing:border-box;height:52px;padding:0 14px;border-radius:12px;border:2px solid " + line + ";background:" + panel + ";color:" + text + ";font:inherit}"
+    css = css + "input.k{font-family:ui-monospace,Menlo,monospace}"
+    css = css + "input.bad{border-color:" + bad + "}"
+    css = css + "input::placeholder{color:" + muted + "}"
+    css = css + ".h{font-size:15px;line-height:1.4;color:" + muted + "}"
+    css = css + ".e{font-size:15px;font-weight:600;color:" + bad + "}"
+    css = css + "button{height:56px;border:0;border-radius:14px;background:" + accent + ";color:" + onAccent + ";font:inherit;font-weight:700}"
+    css = css + ".ok{width:72px;height:72px;border-radius:36px;background:rgba(74,222,128,.16);color:" + good + ";display:flex;align-items:center;justify-content:center}"
+    css = css + ".again{align-self:flex-start;display:inline-block;padding:12px 18px;border-radius:12px;background:rgba(255,255,255,.12);color:" + text + ";font-weight:600;text-decoration:none}"
+    css = css + ".logo{color:" + accent + "}"
+    return css
+end function
+
+function paletteColor(p as object, key as string, fallback as string) as string
+    v = p[key]
+    if v = invalid or v = "" then return fallback
+    return v
+end function
+
+function pageShell(inner as string) as string
+    h = "<!doctype html><html lang=""en""><head><meta charset=""utf-8"">"
+    h = h + "<meta name=""viewport"" content=""width=device-width,initial-scale=1"">"
+    h = h + "<meta name=""referrer"" content=""no-referrer"">"
+    h = h + "<title>Matinee &middot; Phone Link</title><style>" + pageStyle() + "</style></head><body><main>"
+    h = h + "<span class=""brand""><svg class=""logo"" width=""24"" height=""24"" viewBox=""0 0 24 24"" fill=""none"" stroke=""currentColor"" stroke-width=""2"" aria-hidden=""true""><circle cx=""12"" cy=""12"" r=""9""/><path d=""M10 8.5v7l5.5-3.5z"" fill=""currentColor""/></svg>MATINEE</span>"
+    h = h + inner + "</main></body></html>"
+    return h
+end function
+
+' values: { address, apiKey }; errs: { address, apiKey } messages.
+function formPage(values as object, errs as object) as string
+    w = pageWords()
+    h = "<div><h1>" + w.heading + "</h1>"
+    h = h + "<p>Your TV is showing this page itself, over your home Wi-Fi. What you send here goes straight to that TV and nowhere else.</p></div>"
+    h = h + "<form method=""post"" action=""/?c=" + m.top.code + """ autocomplete=""off"">"
+    h = h + "<input type=""hidden"" name=""c"" value=""" + m.top.code + """>"
+    h = h + "<div class=""f""><label for=""a"">" + w.addrLabel + "</label>"
+    h = h + "<input id=""a"" name=""address"" type=""text"" inputmode=""url"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.address) + """ placeholder=""" + w.example + """>"
+    h = h + "<span class=""h"">" + w.addrHint + "</span></div>"
+    if needsKey()
+        cls = "k"
+        if errs.apiKey <> invalid then cls = "k bad"
+        h = h + "<div class=""f""><label for=""k"">API key</label>"
+        h = h + "<input id=""k"" class=""" + cls + """ name=""apikey"" type=""text"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.apiKey) + """ placeholder=""Paste the 32-character key"">"
+        h = h + "<span class=""h"">In " + w.where + ", copy the API key.</span>"
+        if errs.apiKey <> invalid then h = h + "<span class=""e"" role=""alert"">" + errs.apiKey + "</span>"
+        h = h + "</div>"
+    end if
+    if errs.address <> invalid then h = h + "<span class=""e"" role=""alert"">" + errs.address + "</span>"
+    h = h + "<button type=""submit"">Send to the TV</button></form>"
+    return pageShell(h)
+end function
+
+function sentPage() as string
+    w = pageWords()
+    h = "<div style=""display:flex;flex-direction:column;gap:18px;padding-top:40px"">"
+    h = h + "<span class=""ok""><svg width=""38"" height=""38"" viewBox=""0 0 24 24"" fill=""none"" stroke=""currentColor"" stroke-width=""2.4"" stroke-linecap=""round"" stroke-linejoin=""round"" aria-hidden=""true""><path d=""M5 12.5l4.5 4.5L19 7.5""/></svg></span>"
+    h = h + "<h1>Sent to the TV</h1><p>" + w.sentNote + "</p>"
+    h = h + "<a class=""again"" href=""/?c=" + m.top.code + """>Change what I sent</a></div>"
+    return pageShell(h)
+end function
+
+function expiredPage() as string
+    h = "<div><h1>This link has run out</h1>"
+    h = h + "<p>Open the address your TV shows now. It changes each time Phone Link opens.</p></div>"
+    return pageShell(h)
+end function
+
+' Text safe inside an HTML attribute, and ASCII only.
+function htmlText(s as string) as string
+    out = ""
+    for i = 1 to Len(s)
+        ch = Mid(s, i, 1)
+        n = Asc(ch)
+        if ch = "&"
+            out = out + "&amp;"
+        else if ch = "<"
+            out = out + "&lt;"
+        else if ch = ">"
+            out = out + "&gt;"
+        else if ch = Chr(34)
+            out = out + "&quot;"
+        else if ch = "'"
+            out = out + "&#39;"
+        else if n < 32 or n > 126
+            out = out + "&#" + n.ToStr() + ";"
+        else
+            out = out + ch
+        end if
+    end for
+    return out
+end function

@@ -366,6 +366,14 @@ function themeTokens(prefs as object) as object
     t.adminTop = 280
     ' The count on Approvals in the Admin Area's section list.
     t.alert = "0xFF6B5AFF"
+    ' Phone Link (the AdminArea board's Phone Link view): how long it waits
+    ' for the phone, how many digits its one-time code has, the width of its
+    ' text, the numbered steps' dots and the service row when it's done.
+    t.linkSeconds = 600
+    t.linkCodeDigits = 6
+    t.linkTextW = 1300
+    t.linkDot = 48
+    t.linkRowH = 104
     ' The Profile Menu panel, at the top right.
     t.profileMenuW = 640
     t.profileRowH = 88
@@ -890,6 +898,55 @@ end function
 
 function arrConfigured() as boolean
     return arrReady("radarr") or arrReady("sonarr")
+end function
+
+' Where Radarr or Sonarr might answer, best first, from Seerr's settings
+' for it (sv: one entry of Seerr's /settings/radarr or /settings/sonarr).
+' Seerr's own address for it is often one only Seerr can reach (a Docker
+' name), so its external address, a name like Seerr's own (seerr.home ->
+' radarr.home) and its port on Seerr's machine are tried too.
+function arrAddresses(n as string, sv as object) as object
+    tries = []
+    scheme = "http://"
+    if isTrue(sv.useSsl) then scheme = "https://"
+    base = safeStr(sv.baseUrl)
+    if base <> "" and Left(base, 1) <> "/" then base = "/" + base
+    port = safeInt(sv.port).ToStr()
+    ext = normalizeUrl(safeStr(sv.externalUrl))
+    if ext <> "" then tries.Push(ext)
+    host = safeStr(sv.hostname)
+    if host <> "" then tries.Push(normalizeUrl(scheme + host + ":" + port + base))
+    seerrBase = hostBase(m.global.seerrUrl)
+    sep = Instr(1, seerrBase, "://")
+    seerrHost = Mid(seerrBase, sep + 3)
+    dotAt = Instr(1, seerrHost, ".")
+    if dotAt > 0
+        label = LCase(Left(seerrHost, dotAt - 1))
+        if label = "seerr" or label = "overseerr" or label = "jellyseerr"
+            tries.Push(normalizeUrl(Left(seerrBase, sep + 2) + n + Mid(seerrHost, dotAt) + base))
+        end if
+    end if
+    tries.Push(normalizeUrl(seerrBase + ":" + port + base))
+    return uniqueStrings(tries)
+end function
+
+' Radarr's or Sonarr's usual port: 7878 or 8989.
+function arrDefaultPort(n as string) as string
+    if n = "sonarr" then return "8989"
+    return "7878"
+end function
+
+' list without repeats, in order.
+function uniqueStrings(list as object) as object
+    seen = {}
+    out = []
+    for each u in list
+        if not seen.DoesExist(u)
+            seen[u] = true
+            out.Push(u)
+        end if
+    end for
+    return out
 end function
 
 sub arrRequest(name as string, path as string, query as object, callback as string, method = "GET" as string, body = invalid as dynamic, tag = invalid as dynamic)

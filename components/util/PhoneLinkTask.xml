@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Phone Link (ADR 0008): a small HTTP listener on roStreamSocket that
+     serves the phone page (the PhoneLink board) while the Phone Link screen
+     is open, and hands what the phone sends back through "received". Only
+     requests carrying the one-time code are answered. Set "shutdown" to
+     true to close every socket. -->
+<component name="PhoneLinkTask" extends="Task">
+  <interface>
+    <!-- In: page colours as CSS hex ({ bg, panel, text, meta, muted, accent, onAccent, line, error, ok }). -->
+    <field id="palette" type="assocarray" />
+    <!-- In: "radarr", "sonarr" or "away". -->
+    <field id="service" type="string" />
+    <!-- In: "add" or "change". -->
+    <field id="mode" type="string" />
+    <!-- In: the one-time code every request must carry (?c=). -->
+    <field id="code" type="string" />
+    <!-- In: the address to pre-fill, and why: "found", "current" or "". May change while it runs. -->
+    <field id="prefill" type="string" />
+    <field id="prefillKind" type="string" />
+    <field id="shutdown" type="boolean" />
+    <!-- Out: { state: "listening" | "error" | "locked" | "closed", ip, port, url, error } -->
+    <field id="status" type="assocarray" />
+    <!-- Out: { address, apiKey, from } each time the phone sends the form. -->
+    <field id="received" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="PhoneLinkTask.bs" />
+</component>
