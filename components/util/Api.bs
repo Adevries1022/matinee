@@ -319,6 +319,11 @@ function themeTokens(prefs as object) as object
     t.countPillW = 248
     t.countPillH = 60
     t.countBarH = 4
+    ' The Player hands a title to the server when the Roku can't play it:
+    ' when the length the Roku reads is this far from Jellyfin's, or when a
+    ' direct-played file hasn't started after this many seconds.
+    t.durationSlackSeconds = 30
+    t.directPlayStartSeconds = 20
     ' The Player's loading spinner (its images are 96 px).
     t.spinnerSize = 96
     ' Seconds a title is Focused before its Trailer Preview starts.
