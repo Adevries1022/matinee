@@ -33,10 +33,10 @@ sub init()
     body.lineSpacing = 8
 
     m.pills = m.layer.CreateChild("Group")
-    m.btn = makeBtn(m.layer, { kind: "primary", text: "Try again", h: 80, size: 26, padX: 48, style: "bold" })
+    m.btn = makeBtn(m.layer, { kind: "primary", text: "Try again", h: 80, size: 26, padX: 48, style: "semibold" })
     m.hint = m.layer.CreateChild("Group")
     makeOutline(m.hint, 32, 32, 8, t.dashed)
-    star = makeLabel(m.hint, "*", 24, "bold", t.meta)
+    star = makeLabel(m.hint, "*", 24, "semibold", t.meta)
     star.width = 32
     star.height = 32
     star.horizAlign = "center"

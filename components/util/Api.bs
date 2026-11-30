@@ -267,10 +267,36 @@ function themeTokens(prefs as object) as object
     t.toastSeconds = 2.4
     t.tipSeconds = 6
 
-    t.largerText = isTrue(prefs.largerText)
+    ' Accessibility, each Viewer's own: Text size (0 Default, 1 Large,
+    ' 2 Largest; v2.6 and earlier saved Larger text as largerText), Reduce
+    ' motion (no Focus zoom) and High contrast (black, white and yellow
+    ' over any Theme).
+    t.textSize = textSizeOf(prefs)
+    t.largerText = t.textSize > 0
     t.portraitPosters = isTrue(prefs.portraitPosters)
-    t.textScale = 1.0
-    if t.largerText then t.textScale = 1.15
+    t.textScale = [1.0, 1.15, 1.3][t.textSize]
+    t.reduceMotion = isTrue(prefs.reduceMotion)
+    if t.reduceMotion then t.focusScale = 1.0
+    t.highContrast = isTrue(prefs.highContrast)
+    if t.highContrast
+        t.bg = "0x000000FF"
+        t.panel = "0x1A1A1AFF"
+        t.raised = "0x262626FF"
+        t.card = "0x1A1A1AFF"
+        t.text = "0xFFFFFFFF"
+        t.muted = "0xE6E6E6FF"
+        t.meta = "0xF2F2F2FF"
+        t.soft = "0xF2F2F2FF"
+        t.heading = "0xFFFFFFFF"
+        t.idle = "0xE6E6E6FF"
+        t.hint = "0xE6E6E6FF"
+        t.faint = "0xBFBFBFFF"
+        t.accent = "0xFFE14DFF"
+        t.onAccent = t.bg
+        t.solid = t.text
+        t.onSolid = t.bg
+        t.nextCard = t.panel
+    end if
 
     ' Layout
     t.leftPad = 160
@@ -459,7 +485,19 @@ end sub
 function lookKey() as string
     p = m.global.prefs
     if p = invalid then return ""
-    return FormatJson([safeStr(p.theme), safeStr(p.accent), isTrue(p.largerText), isTrue(p.portraitPosters)])
+    return FormatJson([safeStr(p.theme), safeStr(p.accent), textSizeOf(p), isTrue(p.portraitPosters), isTrue(p.reduceMotion), isTrue(p.highContrast)])
+end function
+
+' Text size 0, 1 or 2. Before 2.7 there was only "Larger text".
+function textSizeOf(prefs as object) as integer
+    if prefs.textSize <> invalid
+        n = safeInt(prefs.textSize)
+        if n < 0 then n = 0
+        if n > 2 then n = 2
+        return n
+    end if
+    if isTrue(prefs.largerText) then return 1
+    return 0
 end function
 
 ' Change one preference for the signed-in User, save it and apply it.

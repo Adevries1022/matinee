@@ -123,7 +123,8 @@ function sectionRows(key as string) as object
         return [
             { label: "Trailer previews on Home", value: "", kind: "toggle", key: "trailers", on: p.trailers <> false, hint: "Up Next" + Chr(8217) + "s trailer plays behind it after 5 seconds, when the server has one" },
             { label: "Trailer sound", value: "", kind: "toggle", key: "trailerSound", on: p.trailerSound <> false, hint: "Play turns a trailer" + Chr(8217) + "s sound on or off while it plays" },
-            { label: "Start a title you stay on", value: "", kind: "toggle", key: "autoPlayTitle", on: isTrue(p.autoPlayTitle), hint: "Up Next or the Hero plays when its trailer ends, or after 12 seconds" }
+            { label: "Start a title you stay on", value: "", kind: "toggle", key: "autoPlayTitle", on: isTrue(p.autoPlayTitle), hint: "Up Next or the Hero plays when its trailer ends, or after 12 seconds" },
+            { label: "Portrait posters", value: "", kind: "toggle", key: "portraitPosters", on: isTrue(p.portraitPosters), hint: "Tall posters in Home" + Chr(8217) + "s Rows instead of wide artwork" }
         ]
     else if key = "subtitles"
         mode = "Server default"
