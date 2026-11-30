@@ -39,7 +39,12 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 - **Admin Area**, from the Profile Menu after the PIN. Leaving locks it again. Four sections:
   - **Approvals:** Requests waiting for Approval, oldest first, with the poster, what it is, and who asked when. Approve (Focused) or Decline (asks first; the title goes back to Requestable).
   - **Downloads** (needs Radarr or Sonarr): what's downloading, with progress and why one is stuck. A stuck download offers **Try another copy** (drops it, blocks that release and searches for another); every download offers **Remove** (asks first; also removes it from the download client). Free space at the top right and what's coming up this week below. It refreshes on the interval set on the Services screen (Radarr or Sonarr's Refresh every).
-  - **Services:** the home and away addresses, Seerr, Radarr and Sonarr with a status dot and how fast each answered. Test checks again; Change or Add opens the Services screen: Jellyfin (with the away address), Seerr, Radarr and Sonarr, each with Test connection and Save.
+  - **Services:** the home and away addresses, Seerr, Radarr and Sonarr with a status dot and how fast each answered. Test checks again. Change or Add on the home address or Seerr opens the Services screen; on the away address, Radarr or Sonarr it opens **Phone Link**.
+- **Phone Link** hands a long value from the Admin's phone to the TV, so nobody types it with the remote. The TV shows an address such as `http://192.168.1.50:8888/?c=483127` to open on a phone on the same home Wi-Fi (there's no QR code). The TV serves that page itself, only while Phone Link is open, and only to requests carrying that one-time code, which is new each time Phone Link opens and works for 10 minutes. After 20 wrong codes it stops and offers Start again.
+  - **Radarr or Sonarr:** the phone page asks for the address and the API key ("In Radarr › Settings › General, copy the API key."). Adding one first asks Seerr, as Set up from Seerr does: if Seerr's address and key answer from the TV, they're saved straight away and the phone isn't needed. Otherwise an address that answers (one Seerr knows, or port 7878 or 8989 on the Home Server) is filled in on the phone page, and Change fills in the address in use.
+  - **Away-from-home address:** the phone page asks only for the address.
+  - The phone page says "Type the address first." or "Paste the API key first." when something's missing, then "Sent to the TV", with Change what I sent. The TV tests what arrived (Radarr's or Sonarr's status with the key, or Jellyfin for the away address, which must be the same server; https is tried first when no http:// or https:// was typed) and saves it only if it answers. Otherwise it says why, and the phone can send again. An away address the TV can't reach from home can be saved anyway, since some routers don't allow that.
+  - Back, Cancel or Done closes the page on the network straight away.
   - **Viewers on this TV:** everyone in the Household. Shown here decides who appears on Who's watching (the Admin always does; by default, whoever has signed in on this TV). Forget sign-in signs a Viewer out of this TV. Below: Add Viewer, Change Admin PIN (current PIN, new PIN, new PIN again) and Always ask who's watching.
 
 ### Playback & Home
@@ -128,6 +133,8 @@ The Matinee version and Roku model are at the bottom left.
 | Admin Area, on the sections | Right or OK / Back | Goes into the section / leaves the Admin Area |
 | Admin Area, in a section | Up / Down, Left / Right, then OK | Moves between rows and their buttons, then presses one. Left from the first button returns to the sections |
 | Admin Area, in a section | Back | Returns to the sections |
+| Phone Link | Left / Right, then OK | Picks Cancel, Done, Start again or Save it anyway |
+| Phone Link | Back | Closes Phone Link and the page on the network |
 | Admin PIN | Arrows, then OK, or the remote's number buttons | Types a digit; Delete (or Instant Replay) removes one |
 | Admin PIN | Left from the pad | Moves to Forgot the PIN? (and Switch Viewer) |
 | Admin PIN, Forgot the PIN? | Back, or OK on Back to the PIN | Returns to the PIN |
@@ -174,7 +181,7 @@ The Matinee version and Roku model are at the bottom left.
 - **Downloads can't be paused**, because Radarr and Sonarr can't pause them. Removing one also removes it from the download client.
 - **The Admin PIN doesn't lock everything:** anyone can still change the server from Who's watching.
 - **Remote number buttons** on the Admin PIN only work where Roku passes them to apps; the on-screen pad always works.
-- **Phone Link** isn't built yet, so adding or changing a service from the Admin Area opens the Services screen, where addresses and API keys are typed with the remote.
+- **Phone Link** needs the phone on the same network as the TV, and a browser that opens plain `http://` addresses ("HTTPS-only" modes block it). Wi-Fi with client isolation (guest networks) keeps the phone from reaching the TV.
 - **View only:** which libraries are shown, Radarr and Sonarr's quality profile and root folder, and Seerr's auto-approve.
 - The seek bar doesn't show what's buffered. Thumbnails show while seeking only when Jellyfin has made trickplay images for the library (Jellyfin 10.9 and newer).
 - Subtitle size and style come from the Roku's own captions settings.

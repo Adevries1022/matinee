@@ -59,12 +59,12 @@ _Avoid_: Confirmation, review
 The Admin Area section that replaces the Activity screen: what Radarr and Sonarr are downloading, what's coming up this week, and free space. Each download offers Try another copy (drop it, block that release and search for another) and Remove (also removes it from the download client). There's no Pause, because Radarr and Sonarr can't pause downloads.
 _Avoid_: Activity, queue screen
 
-**Services** (Redesign):
-The Admin Area section for the Home Server's home and away addresses, Seerr, Radarr and Sonarr on this TV, with connection tests. It replaces Settings › Servers & services. Adding Radarr or Sonarr first copies the address and API key from Seerr's settings, and falls back to Phone Link when Seerr can't supply them.
+**Services**:
+The Admin Area section for the Home Server's home and away addresses, Seerr, Radarr and Sonarr on this TV, with connection tests. It takes over from Settings › Servers & services, which it still opens to change the home address or Seerr. Adding Radarr or Sonarr first copies the address and API key from Seerr's settings, and falls back to Phone Link when Seerr can't supply them.
 _Avoid_: Connections, Servers & services, admin page
 
-**Phone Link** (Redesign):
-Handing a long value, such as a Radarr or Sonarr API key or the away address, from the Admin's phone to the TV. The TV shows a QR code (and a short address with a code) for a page that the TV itself serves on the home network, and the phone sends the value back. See ADR 0008.
+**Phone Link**:
+Handing a long value, such as a Radarr or Sonarr API key or the away address, from the Admin's phone to the TV. The TV shows an address with a one-time code for a page that the TV itself serves on the home network, and the phone sends the value back; the TV tests it before saving. (The boards also show a QR code; Matinee shows the address only.) See ADR 0008.
 _Avoid_: Pairing, QR login, remote setup
 
 **Profile Menu**:
