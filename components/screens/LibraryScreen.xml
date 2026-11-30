@@ -15,6 +15,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/PlaySeries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />

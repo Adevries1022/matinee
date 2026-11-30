@@ -1,0 +1,261 @@
+' On its way: the Viewer's own Requests that haven't arrived yet (waiting
+' for Approval, looking for a download or downloading), newest first, with
+' a progress bar for each download. Every word comes from Seerr: its status
+' for each Request and the download status it keeps from Radarr and Sonarr,
+' so a stuck download says why ("Stalled", "Download failed") without this
+' screen asking Radarr or Sonarr (ADR 0006). The labels are wayStatus()'s,
+' the same as Home's On its way Row. Refreshes every 30 seconds while
+' shown. Arrived Titles leave the list for Home's Just arrived Row;
+' Approve and Decline are in the Admin Area's Approvals.
+' Focus: a row. OK opens its Request Details.
+
+sub init()
+    t = th()
+    m.layer = m.top.findNode("layer")
+    m.list = m.top.findNode("list")
+    m.sink = m.top.findNode("sink")
+    m.poll = m.top.findNode("poll")
+
+    makeTitle(m.layer, "On its way", 64).translation = [160, 80]
+    m.summary = makeLabel(m.layer, "Loading...", 20, "regular", t.muted)
+    m.summary.translation = [160, 166]
+    m.summary.width = 1600
+
+    ' The raw Seerr Requests: the Viewer's own.
+    m.mine = []
+    m.items = []
+    ' Title and artwork per title, kept across refreshes.
+    m.details = {}
+    m.index = 0
+    m.first = 0
+    m.rows = []
+    m.gen = 0
+    m.downloadingCount = 0
+
+    m.poll.observeField("fire", "load")
+    m.top.observeField("focusedChild", "onFocusChanged")
+    m.top.observeField("visible", "onVisible")
+    m.global.observeField("seerrState", "onSeerrState")
+    onVisible()
+end sub
+
+sub onVisible()
+    if m.top.visible and m.global.seerrState = "ready"
+        load()
+        m.poll.control = "start"
+    else
+        m.poll.control = "stop"
+        if m.global.seerrState <> "ready" then render()
+    end if
+end sub
+
+sub onSeerrState()
+    onVisible()
+end sub
+
+' ---------- Loading ----------
+
+sub load()
+    if m.global.seerrUserId = ""
+        seerrRequest("/auth/me", {}, "onMe")
+        return
+    end if
+    m.gen = m.gen + 1
+    seerrRequest("/request", { "take": "40", "skip": "0", "sort": "added", "filter": "all", "requestedBy": m.global.seerrUserId }, "onRequests", "GET", invalid, { gen: m.gen })
+end sub
+
+sub onMe(event as object)
+    res = event.getData()
+    if res.ok and isValid(res.data)
+        m.global.seerrUserId = safeStr(res.data.id)
+        m.global.seerrPerms = safeInt(res.data.permissions)
+        load()
+    else if res.code = 401 or res.code = 403
+        m.top.navigate = { action: "seerrSignedOut" }
+    end if
+end sub
+
+sub onRequests(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.gen then return
+    if not res.ok or not isValid(res.data)
+        if res.code = 401 or res.code = 403 then m.top.navigate = { action: "seerrSignedOut" }
+        m.summary.text = "Couldn" + Chr(8217) + "t reach Seerr."
+        return
+    end if
+    list = []
+    if type(res.data.results) = "roArray" then list = res.data.results
+    m.mine = list
+    rebuild()
+end sub
+
+' ---------- Rows ----------
+
+' The Viewer's Requests that are on their way, as rows for makeQueueRow.
+sub rebuild()
+    list = []
+    downloading = 0
+    for each rq in m.mine
+        ws = wayStatus(rq)
+        if ws <> invalid
+            it = requestRow(rq, ws)
+            if ws.downloading then downloading = downloading + 1
+            list.Push(it)
+        end if
+    end for
+    m.downloadingCount = downloading
+    m.items = list
+    m.global.requestsDownloading = downloading
+    render()
+end sub
+
+' Title and artwork for "movie/123" or "tv/456", fetched once.
+function titleDetail(key as string) as object
+    d = m.details[key]
+    if d = invalid
+        d = { title: "", image: "" }
+        m.details[key] = d
+        seerrRequest("/" + key, {}, "onDetail", "GET", invalid, { key: key })
+    end if
+    return d
+end function
+
+' One Request as a row, labelled as wayStatus() says.
+function requestRow(rq as object, ws as object) as object
+    t = th()
+    md = rq.media
+    mt = safeStr(md.mediaType)
+    key = mt + "/" + safeStr(md.tmdbId)
+    d = titleDetail(key)
+    kind = "Film"
+    if mt = "tv" then kind = "Show"
+    quality = ""
+    if isTrue(rq.is4k) then quality = "4K"
+    it = { key: key, tmdbId: safeInt(md.tmdbId), mediaType: mt, title: d.title, image: d.image, source: kind, quality: quality, pct: 0.0, barColor: t.dashed, stateLabel: ws.label, stateColor: t.muted, detail: "" }
+    if ws.waiting
+        it.stateColor = t.warn
+    else if ws.stuck <> ""
+        it.stateColor = stuckColor(ws.stuck)
+        if it.stateColor = t.error then it.barColor = t.error
+        it.pct = ws.pct
+    else if ws.downloading
+        it.stateLabel = ws.label + " " + Int(ws.pct * 100).ToStr() + "%"
+        it.stateColor = t.info
+        it.barColor = t.accent
+        it.pct = ws.pct
+        it.detail = ws.detail
+    end if
+    if it.title = "" then it.title = "Loading..."
+    return it
+end function
+
+sub onDetail(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid or not res.ok or not isValid(res.data) then return
+    r = res.data
+    name = safeStr(r.title)
+    if name = "" then name = safeStr(r.name)
+    img = tmdbImage(r.backdropPath, "w300")
+    if img = "" then img = tmdbImage(r.posterPath, "w185")
+    m.details[tag.key] = { title: name, image: img }
+    for each it in m.items
+        if it.key = tag.key
+            it.title = name
+            it.image = img
+        end if
+    end for
+    render()
+end sub
+
+' ---------- Drawing ----------
+
+sub render()
+    h = m.list
+    h.removeChildrenIndex(h.getChildCount(), 0)
+    m.rows = []
+    st = m.global.seerrState
+    if st <> "ready"
+        m.items = []
+        m.summary.text = ""
+        msg = "Seerr isn" + Chr(8217) + "t set up. The Admin adds it in the Admin Area" + Chr(8217) + "s Services."
+        if st = "signedOut" then msg = "Sign in to Seerr in Playback & Home " + Chr(8250) + " Requests to see what you" + Chr(8217) + "ve asked for."
+        emptyPanel(msg)
+        return
+    end if
+    n = m.items.Count()
+    what = n.ToStr() + " Requests on their way"
+    if n = 1 then what = "1 Request on its way"
+    m.summary.text = what + " " + Chr(183) + " " + safeInt(m.downloadingCount).ToStr() + " downloading " + Chr(183) + " from Seerr"
+    if n = 0
+        emptyPanel("Nothing on its way. Titles you request from Search show up here until they" + Chr(8217) + "re ready to watch.")
+        return
+    end if
+    if m.index > n - 1 then m.index = n - 1
+    if m.index < 0 then m.index = 0
+    if m.index < m.first then m.first = m.index
+    if m.index > m.first + 4 then m.first = m.index - 4
+    y = 260
+    for i = m.first to n - 1
+        if i <= m.first + 4
+            m.rows.Push(makeQueueRow(h, m.items[i], y, false, 1600))
+            y = y + 144
+        end if
+    end for
+    paint()
+end sub
+
+sub emptyPanel(msg as string)
+    t = th()
+    g = m.list.CreateChild("Group")
+    g.translation = [160, 260]
+    makePanel(g, 1040, 140, 16)
+    l = makeLabel(g, msg, 22, "regular", t.text)
+    l.translation = [32, 0]
+    l.width = 976
+    l.height = 140
+    l.wrap = true
+    l.vertAlign = "center"
+end sub
+
+sub paint()
+    for i = 0 to m.rows.Count() - 1
+        m.rows[i].ring.visible = (m.first + i = m.index)
+    end for
+end sub
+
+' ---------- Focus & keys ----------
+
+sub restoreContentFocus()
+    m.sink.setFocus(true)
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() then restoreContentFocus()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "up"
+        if m.index > 0
+            m.index = m.index - 1
+            render()
+        end if
+        return true
+    else if key = "down"
+        if m.index < m.items.Count() - 1
+            m.index = m.index + 1
+            render()
+        end if
+        return true
+    else if key = "OK"
+        if m.items.Count() > 0
+            it = m.items[m.index]
+            m.top.navigate = { action: "requestDetails", tmdbId: it.tmdbId.ToStr(), mediaType: it.mediaType }
+        end if
+        return true
+    end if
+    return false
+end function

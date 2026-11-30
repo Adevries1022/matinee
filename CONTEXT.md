@@ -68,7 +68,7 @@ Handing a long value, such as a Radarr or Sonarr API key or the away address, fr
 _Avoid_: Pairing, QR login, remote setup
 
 **Profile Menu**:
-What the profile button opens: Switch Viewer, Theme & accessibility, Playback & Home and, for the Admin only, Admin Area.
+What the profile button opens: Theme & accessibility, Playback & Home, On its way (while Seerr is set up), for the Admin only Admin Area, and Switch Viewer.
 _Avoid_: Account menu, settings
 
 ### Library
@@ -130,7 +130,7 @@ _Avoid_: Poster mode, layout
 ### Getting around
 
 **Header menu**:
-The row at the top of the main screens: the Matinee mark, then Home, Search, Films and Shows, with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so Discover, My List, My requests, Activity and Settings are no longer main screens.
+The row at the top of the main screens: the Matinee mark, then Home, Search, Films and Shows, with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so Discover, My List, My requests (now On its way), Activity and Settings (now Playback & Home) are no longer main screens.
 _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 
 **Focused**:
@@ -284,7 +284,7 @@ The Row on Home with every Title, or new episode, that became Available since th
 _Avoid_: Ready to watch, Recently added, new, available requests
 
 **On its way**:
-The Row on Home, beside Just Arrived, with a Viewer's own Requests that haven't arrived yet, each with Seerr's progress or "Waiting for Approval". Choosing one opens its Arriving Title page, with the Request Status and why it's stuck when it is. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals.
+A Viewer's own Requests that haven't arrived yet, as a Row on Home beside Just Arrived and as a screen from the Profile Menu with a progress bar for each. Each says where it stands, in the same words in both places: "Waiting for Approval", "Looking for a download", "Downloading", or why its download is stuck ("Stalled", "Download failed"). All of it comes from Seerr, never from Radarr or Sonarr (ADR 0006). Choosing one opens its Request Details. It replaces the My requests screen; Approve and Decline are in the Admin Area's Approvals, and arrived Titles move to Just Arrived.
 _Avoid_: My requests, Downloads, request queue
 
 **Request Status**:
@@ -301,8 +301,8 @@ _Avoid_: TV Seerr, downloader
 
 ### Viewer choices and connecting
 
-**Playback & Home** (Redesign):
-The Profile Menu item for a Viewer's own choices that aren't Theme or Accessibility settings: Playback & quality, Auto-play, Trailer sound, which Rows show on Home, and Portrait posters. It replaces the Settings screen; settings that belong to the whole TV go in the Admin Area, and Servers & services becomes its Services.
+**Playback & Home**:
+The Profile Menu item, and its screen, for a Viewer's own choices that aren't Theme or Accessibility settings: Playback & quality (bitrate, Direct play, the next episode, Skip intros, Still watching?), Auto-play & trailers (Trailer Previews, Trailer sound, Auto-play), Subtitles, which Rows show on Home and in what order, and Requests (the Viewer's own Seerr sign-in). Portrait posters stay in Theme & accessibility. It replaces the Settings screen; settings that belong to the whole TV are in the Admin Area, and Servers & services becomes its Services.
 _Avoid_: Settings, preferences, options
 
 **Connect**:

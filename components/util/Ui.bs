@@ -341,7 +341,7 @@ end sub
 ' A download as a row w px wide: artwork, title, tags, a progress bar with
 ' its state and details, and, when removable, a round remove button. it has
 ' title, image, source, quality (tags; "" for none), pct, barColor,
-' stateLabel, stateColor and detail. Used by Activity and My requests.
+' stateLabel, stateColor and detail. Used by On its way.
 function makeQueueRow(parent as object, it as object, y as integer, removable as boolean, w = 1040 as integer) as object
     t = th()
     g = parent.CreateChild("Group")

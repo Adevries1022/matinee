@@ -339,22 +339,15 @@ sub arrivingFrom(rq as object)
     md = rq.media
     if not isValid(md) then return
     if safeStr(md.mediaType) <> m.mediaType then return
-    ms = safeInt(md.status)
-    if isTrue(rq.is4k) then ms = safeInt(md.status4k)
-    st = safeInt(rq.status)
-    ' Declined Requests, and Titles already on the Home Server, aren't Arriving.
-    if st = 3 or not (ms = 2 or ms = 3 or st = 1) then return
+    ' Declined Requests, and Titles already on the Home Server, aren't
+    ' Arriving. The note says what On its way says (wayStatus).
+    ws = wayStatus(rq)
+    if ws = invalid then return
     if safeStr(md.jellyfinMediaId) <> "" then return
     id = safeStr(md.tmdbId)
     if id = "" or m.arrivals.DoesExist(id) then return
     if m.arrivals.Count() >= th().seerrListMax then return
-    label = "On its way"
-    if st = 1
-        label = "Waiting for Approval"
-    else if seerrDownloads(md).count > 0
-        label = "Downloading"
-    end if
-    m.arrivals[id] = { label: label, added: Left(safeStr(rq.createdAt), 19) }
+    m.arrivals[id] = { label: ws.label, added: Left(safeStr(rq.createdAt), 19) }
 end sub
 
 ' The Seerr Watchlist came in (WatchlistFetch.bs).

@@ -25,7 +25,7 @@ sub build()
     m.bgRect.color = t.bg
     m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
     L = m.layer
-    m.back = makeBtn(L, { kind: "ghost", icon: "back", text: "Settings", h: 56, size: 20, style: "medium", padX: 20, iconSize: 26, r: 14 })
+    m.back = makeBtn(L, { kind: "ghost", icon: "back", text: "Back", h: 56, size: 20, style: "medium", padX: 20, iconSize: 26, r: 14 })
     m.back.bg.blendColor = t.panel
     m.back.group.translation = [80, 64]
     makeTitle(L, "Themes", 56).translation = [80, 150]

@@ -754,7 +754,7 @@ sub onSheetDone()
     restoreFocus()
     if r = invalid then return
     if r.action <> "requested" then return
-    m.noteText = "Requested. It" + Chr(8217) + "s in My requests until it" + Chr(8217) + "s ready to watch."
+    m.noteText = "Requested. It" + Chr(8217) + "s in On its way until it" + Chr(8217) + "s ready to watch."
     c = m.top.card
     if c <> invalid
         if c.requestStatus < 2

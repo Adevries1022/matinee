@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Settings: a section list on the left (Servers & services, Themes, Home, Users,
-     Playback & quality, Subtitles, About this device) and the section on
-     the right. With "setup" set it is step 3 of setup: Add services. -->
-<component name="SettingsScreen" extends="Group">
+<!-- Services: the whole TV's Jellyfin, Seerr, Radarr and Sonarr,
+     each with a detail panel. Opened from the Admin Area's Services
+     (unlocked), or with "setup" set as step 3 of Setup: Add services. -->
+<component name="ServicesScreen" extends="Group">
   <interface>
     <field id="setup" type="boolean" />
     <!-- Opened from the Admin Area, so the whole TV's services can change. -->
@@ -10,11 +10,10 @@
     <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
-  <script type="text/brightscript" uri="SettingsScreen.bs" />
+  <script type="text/brightscript" uri="ServicesScreen.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
-  <script type="text/brightscript" uri="pkg:/components/util/HomeRows.bs" />
   <children>
     <Group id="chrome" />
     <Group id="content" />
