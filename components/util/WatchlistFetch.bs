@@ -1,0 +1,65 @@
+' Reads the Viewer's whole Seerr Watchlist (GET /user/{id}/watchlist, 20
+' Titles a page) and stores it in m.global.seerrWatchlist. The component
+' defines seerrListArrived(ok, entries, tag), called once with the
+' entries ({ tmdbId, mediaType, title }) and the tag given to
+' seerrListFetch. Needs Api.bs and Watchlist.bs in the same component.
+
+sub seerrListFetch(tag as dynamic)
+    m.seerrListGen = safeInt(m.seerrListGen) + 1
+    m.seerrListTag = tag
+    m.seerrListAcc = []
+    seerrListPage(1)
+end sub
+
+sub seerrListPage(page as integer)
+    seerrRequest("/user/" + m.global.seerrUserId + "/watchlist", { "page": page.ToStr() }, "onSeerrListPage", "GET", invalid, { gen: m.seerrListGen, page: page })
+end sub
+
+sub onSeerrListPage(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.seerrListGen then return
+    if not res.ok or not isValid(res.data)
+        print "[Matinee] Seerr watchlist: HTTP "; res.code
+        seerrListArrived(false, [], m.seerrListTag)
+        return
+    end if
+    results = res.data.results
+    if type(results) = "roArray"
+        for each e in results
+            ' Seerr's own Watchlist entries say mediaType; its Plex ones say type.
+            mt = safeStr(e.mediaType)
+            if mt = "" then mt = safeStr(e.type)
+            id = safeStr(e.tmdbId)
+            if id <> "" and (mt = "movie" or mt = "tv")
+                m.seerrListAcc.Push({ tmdbId: id, mediaType: mt, title: safeStr(e.title) })
+            end if
+        end for
+    end if
+    ' At most 10 pages (200 Titles).
+    pages = safeInt(res.data.totalPages)
+    if tag.page < pages and tag.page < 10
+        seerrListPage(tag.page + 1)
+        return
+    end if
+    entries = m.seerrListAcc
+    seerrListStore(entries)
+    seerrListArrived(true, entries, m.seerrListTag)
+end sub
+
+' Replace the shared copy when Seerr's answer differs from it.
+sub seerrListStore(entries as object)
+    keys = []
+    for each e in entries
+        keys.Push(seerrListKey(e.tmdbId, e.mediaType))
+    end for
+    old = []
+    list = m.global.seerrWatchlist
+    if list <> invalid
+        for each e in list
+            old.Push(seerrListKey(e.tmdbId, e.mediaType))
+        end for
+    end if
+    if keys.Join(",") <> old.Join(",") then m.global.seerrWatchlist = entries
+end sub

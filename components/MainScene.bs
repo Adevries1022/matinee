@@ -49,6 +49,9 @@ sub init()
     ' newest first, as { tmdbId, mediaType, label, pct }. Replaced only when
     ' a Request is added, arrives or changes state, not as a download moves.
     g.addField("onItsWay", "array", false)
+    ' The signed-in Viewer's Seerr Watchlist: the Titles on their Watchlist
+    ' that aren't on the Home Server yet (see Watchlist.bs).
+    g.addField("seerrWatchlist", "array", false)
     ' Just Arrived shows what became Available after this time (an ISO date,
     ' UTC): when the Viewer last opened Matinee, and never less than a day.
     g.addField("arrivedSince", "string", false)
@@ -70,6 +73,7 @@ sub init()
     g.seerrPerms = 0
     g.readyItems = []
     g.onItsWay = []
+    g.seerrWatchlist = []
     g.arrivedSince = ""
     m.onItsWayKey = "-"
     m.readyState = invalid
@@ -415,12 +419,19 @@ sub onSeerrStateForWatch()
     if m.global.seerrState = "ready"
         checkDownloads()
         m.downloadWatch.control = "start"
+        if seerrListOn() then seerrListFetch(m.global.userId)
     else
         m.downloadWatch.control = "stop"
         m.global.requestsDownloading = 0
         m.global.requestsPending = 0
         m.global.onItsWay = []
+        m.global.seerrWatchlist = []
     end if
+end sub
+
+' The Seerr Watchlist is stored by seerrListFetch; nothing more to do here.
+sub seerrListArrived(ok as boolean, _entries as object, tag as dynamic)
+    if ok and safeStr(tag) = m.global.userId then print "[Matinee] Seerr watchlist: "; m.global.seerrWatchlist.Count(); " titles"
 end sub
 
 sub checkDownloads()
@@ -915,9 +926,6 @@ sub navigateTo(nav as dynamic)
     else if a = "activity"
         popTo(1)
         pushScreen(CreateObject("roSGNode", "ActivityScreen"))
-    else if a = "mylist"
-        popTo(1)
-        pushScreen(CreateObject("roSGNode", "MyListScreen"))
     else if a = "series" or a = "movies"
         popTo(1)
         b = CreateObject("roSGNode", "BrowseScreen")
@@ -978,7 +986,6 @@ function screenLabel(s as object) as string
         return "Home"
     end if
     if kind = "SearchScreen" then return "Search"
-    if kind = "MyListScreen" then return "Watchlist"
     if kind = "DiscoverScreen" then return "Discover"
     if kind = "MyRequestsScreen" then return "My requests"
     if kind = "DiscoverCategoryScreen" then return safeStr(s.category.name)

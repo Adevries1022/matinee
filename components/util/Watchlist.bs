@@ -1,0 +1,104 @@
+' The Watchlist (ADR 0005): a Title on the Home Server is one of the
+' Viewer's Jellyfin Favorites; one that isn't is in their Seerr Watchlist.
+' m.global.seerrWatchlist holds the Seerr half as
+'   [{ tmdbId: string, mediaType: "movie" | "tv", title: string }]
+' MainScene reads it when Seerr signs in, and Home and the Films and Shows
+' Watchlist filter read it again when they load (see WatchlistFetch.bs).
+' Replace the whole array to change it.
+' Needs Api.bs in the same component.
+
+function seerrListOn() as boolean
+    return m.global.seerrState = "ready" and m.global.seerrUserId <> ""
+end function
+
+function seerrListKey(tmdbId as string, mediaType as string) as string
+    return mediaType + "/" + tmdbId
+end function
+
+' True when this Title is in the Viewer's Seerr Watchlist.
+function seerrListed(tmdbId as string, mediaType as string) as boolean
+    if tmdbId = "" then return false
+    list = m.global.seerrWatchlist
+    if list = invalid then return false
+    for each e in list
+        if e.tmdbId = tmdbId and e.mediaType = mediaType then return true
+    end for
+    return false
+end function
+
+' Change the copy of the Seerr Watchlist everyone reads, without asking Seerr.
+sub seerrListLocal(tmdbId as string, mediaType as string, title as string, isOn as boolean)
+    out = []
+    list = m.global.seerrWatchlist
+    if list <> invalid
+        for each e in list
+            if not (e.tmdbId = tmdbId and e.mediaType = mediaType) then out.Push(e)
+        end for
+    end if
+    if isOn then out.Push({ tmdbId: tmdbId, mediaType: mediaType, title: title })
+    m.global.seerrWatchlist = out
+end sub
+
+' Add a Title that isn't on the Home Server to the Viewer's Seerr Watchlist,
+' or take one off. The shared copy changes at once; the callback gets the
+' usual response, with ok also true when Seerr already had it that way.
+sub setSeerrListed(tmdbId as string, mediaType as string, title as string, isOn as boolean, callback = "onIgnore" as string)
+    seerrListLocal(tmdbId, mediaType, title, isOn)
+    tag = { tmdbId: tmdbId, mediaType: mediaType, title: title, isOn: isOn }
+    if isOn
+        ' Quoted keys: BrightScript lowercases bare ones, and Seerr wants camelCase.
+        body = { "tmdbId": tmdbId.ToInt(), "mediaType": mediaType, "title": title }
+        seerrRequest("/watchlist", {}, callback, "POST", body, tag)
+    else
+        seerrRequest("/watchlist/" + tmdbId, { "mediaType": mediaType }, callback, "DELETE", invalid, tag)
+    end if
+end sub
+
+' Seerr answers 409 for a Title already in the Watchlist and 404 for one
+' that's already gone: either way it ended up as asked.
+function seerrListSaved(res as object) as boolean
+    if res.ok then return true
+    tag = res.tag
+    if tag = invalid then return false
+    if tag.isOn then return res.code = 409
+    return res.code = 404
+end function
+
+' Put a failed change back in the shared copy.
+sub seerrListUndo(res as object)
+    tag = res.tag
+    if tag = invalid then return
+    seerrListLocal(tag.tmdbId, tag.mediaType, tag.title, not tag.isOn)
+end sub
+
+' "movie" or "tv" for a Jellyfin Film or Show, "" for anything else.
+function seerrMediaType(itemType as string) as string
+    if itemType = "Movie" then return "movie"
+    if itemType = "Series" then return "tv"
+    if Left(itemType, 6) = "seerr-" then return Mid(itemType, 7)
+    return ""
+end function
+
+' The Jellyfin item for a Seerr title once it is on the Home Server (all of
+' it, or some of a Show's seasons), else "".
+function seerrArrivedId(r as object) as string
+    mi = r.mediaInfo
+    if not isValid(mi) then return ""
+    ' Seerr's media status: 4 partly available, 5 available.
+    st = safeInt(mi.status)
+    id = safeStr(mi.jellyfinMediaId)
+    if id = "" or (st <> 4 and st <> 5)
+        st = safeInt(mi.status4k)
+        id = safeStr(mi.jellyfinMediaId4k)
+    end if
+    if id = "" or (st <> 4 and st <> 5) then return ""
+    return id
+end function
+
+' A Title on the Home Server left the Watchlist (its Favorite was removed):
+' take it off the Seerr Watchlist too if it's still there, so Home doesn't
+' move it back into Favorites.
+sub seerrListDrop(tmdbId as string, mediaType as string)
+    if tmdbId = "" or not seerrListOn() then return
+    if seerrListed(tmdbId, mediaType) then setSeerrListed(tmdbId, mediaType, "", false)
+end sub

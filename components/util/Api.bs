@@ -281,6 +281,13 @@ function themeTokens(prefs as object) as object
     t.headerPillH = 56
     t.headerPillPadX = 22
     t.headerAvatar = 60
+    ' Films and Shows: the filter chips under the Header menu.
+    t.chipY = 132
+    t.chipH = 52
+    ' How many Seerr Watchlist Titles a Row asks Seerr about at once, and
+    ' at most, so entry-level Rokus aren't flooded with requests.
+    t.seerrListBatch = 6
+    t.seerrListMax = 24
     ' Search moves down this far to make room for the Header menu.
     t.searchShift = 64
     ' The Profile Menu panel, at the top right.

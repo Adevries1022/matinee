@@ -5,12 +5,15 @@
 ' optional ones. Up Next stays put while the Viewer moves through the
 ' Rows; its Trailer Preview and Auto-play run only while its buttons are
 ' Focused.
-' Films and Shows: a Hero for the Focused title with Play / Details /
-' Watchlist, and Rows of Cards. Focus starts on the Hero buttons, with the
-' Rows low so only the tops of the first Row show (t.rowsPeek). Down
-' slides the Rows up to y = 640; Up from the first Row slides them back.
-' OK on a Card opens Details; Play on the remote plays it. Up from the
-' buttons goes to the Header menu.
+' Films and Shows: a Watchlist filter chip under the Header menu, a Hero
+' for the Focused title with Play / Details / Watchlist, and Rows of
+' Cards. Focus starts on the Hero buttons, with the Rows low so only the
+' tops of the first Row show (t.rowsPeek). Down slides the Rows up to
+' y = 640; Up from the first Row slides them back. OK on a Card opens
+' Details; Play on the remote plays it. Up from the buttons goes to the
+' chip, and Up again to the Header menu. With the filter on, one Row holds
+' the Viewer's Watchlist of that kind: their Favorites, then the Titles in
+' their Seerr Watchlist (ADR 0005).
 
 sub init()
     t = th()
@@ -47,6 +50,10 @@ sub init()
     m.upNext = invalid
     m.heroActions = ["play", "details", "list"]
     m.heroRatings = invalid
+    m.chip = invalid
+    m.listFilter = false
+    m.seenSeerrOn = false
+    m.moving = {}
     ratingsInit()
     ' Home follows Just Arrived, On its way and Seerr signing in (see homeChanged()).
     m.global.observeField("readyItems", "onReadyChanged")
@@ -165,6 +172,7 @@ end sub
 sub applyHero()
     c = m.heroItem
     if c = invalid then return
+    m.heroText.visible = true
     eyebrow = c.rowTitle
     if m.kind = "" then eyebrow = "Up next for " + m.global.userName
     m.heroEyebrow.text = UCase(eyebrow)
@@ -191,6 +199,7 @@ sub applyHero()
 
     heroButtonsFor(c)
     m.heroFavorite = c.favorite
+    if isSeerrCard(c) then m.heroFavorite = seerrListed(c.tmdbId, seerrMediaType(c.itemType))
     if c.itemType = "Episode" and c.seriesId <> ""
         ' The Watchlist holds the show, so ask whether the show is saved.
         m.heroFavorite = false
@@ -203,6 +212,17 @@ sub applyHero()
         m.heroArt.opacity = 0
         m.heroArt.uri = c.backdropUrl
     end if
+end sub
+
+' Nothing to show in the Hero: the Watchlist filter found nothing.
+sub heroClear()
+    trailerStop()
+    autoPlayDisarm()
+    m.heroTimer.control = "stop"
+    m.heroItem = invalid
+    m.heroText.visible = false
+    m.heroArt.opacity = 0
+    m.heroArt.uri = ""
 end sub
 
 ' Count down to the Hero's Trailer Preview and Auto-play. A title the
@@ -279,10 +299,10 @@ function heroPlayable(c as object) as boolean
 end function
 
 ' The Hero's buttons for this title: Play, Details and Watchlist; Request
-' (until it's requested) and Details for a Seerr title; Details and
-' Watchlist for a collection. Up Next on Home has no Watchlist button
-' (Title Options has it), says "Play episode 10" for a new episode and
-' Episodes for a Show.
+' (until it's requested), Details and Watchlist for a Seerr title not on
+' the Home Server; Details and Watchlist for a collection. Up Next on Home
+' has no Watchlist button (Title Options has it), says "Play episode 10"
+' for a new episode and Episodes for a Show.
 sub heroButtonsFor(c as object)
     t = th()
     showPlay = true
@@ -291,7 +311,7 @@ sub heroButtonsFor(c as object)
     if m.kind = "" and (c.itemType = "Episode" or c.itemType = "Series") then details = "Episodes"
     setBtnText(m.btnDetails, details)
     if isSeerrCard(c)
-        showList = false
+        showList = showList and c.jellyfinId = ""
         ' Until it's requested; partly there can ask for the rest.
         showPlay = c.requestStatus < 2 or c.requestStatus = 4
         setBtnIcon(m.btnPlay, "plus")
@@ -367,10 +387,59 @@ sub load()
     if m.kind <> "" then key = m.kind
     setupMenu(key, m.chrome)
     if m.kind = "" then placeUpNext()
+    if m.kind <> "" then buildChips()
     setupOptions()
     m.status.visible = true
     apiRequest("/UserViews", { "userId": m.global.userId }, "onViews")
 end sub
+
+' ---------- The Watchlist filter (Films and Shows) ----------
+
+' Remembered per Viewer and per screen on this TV.
+function listFilterKey() as string
+    return "watchlistFilter_" + m.global.userId + "_" + m.kind
+end function
+
+sub buildChips()
+    t = th()
+    m.listFilter = readSetting(listFilterKey()) = "true"
+    m.chip = makeBtn(m.chrome, { kind: "pill", icon: "mylist", text: "Watchlist", h: t.chipH, size: 22, padX: 26, iconSize: 24 })
+    m.chip.group.translation = [t.leftPad, t.chipY]
+    paintChip()
+end sub
+
+sub paintChip()
+    if m.chip = invalid then return
+    m.chip.selected = m.listFilter
+    if m.listFilter
+        setBtnIcon(m.chip, "mylist_on")
+    else
+        setBtnIcon(m.chip, "mylist")
+    end if
+    paintBtn(m.chip, m.zone = "chips")
+end sub
+
+sub toggleListFilter()
+    m.listFilter = not m.listFilter
+    value = ""
+    if m.listFilter then value = "true"
+    writeSetting(listFilterKey(), value)
+    paintChip()
+    print "[Matinee] "; m.kind; " Watchlist filter: "; m.listFilter
+    m.status.text = "Loading..."
+    m.status.visible = true
+    loadLibrary()
+end sub
+
+' The Films or Shows Watchlist: Favorites of that kind, A to Z, then the
+' ones in the Seerr Watchlist that aren't on the Home Server yet.
+function listFilterDefs() as object
+    land = not th().portraitPosters
+    defs = []
+    if seerrListOn() then defs.Push({ title: "", kind: "seerrlist", hidden: true, landscape: land, mediaType: seerrMediaType(m.libTypes) })
+    defs.Push({ title: "Watchlist", path: "/Items", landscape: land, kind: "watchlist", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": m.libTypes, "Filters": "IsFavorite", "SortBy": "SortName", "Limit": "100" }) })
+    return defs
+end function
 
 ' Home: Up Next stays high and the Rows stay where they're browsed.
 sub placeUpNext()
@@ -436,6 +505,8 @@ sub loadHome()
         else if rid = "onitsway" and seerrOn
             defs.Push({ title: r.label, kind: "onitsway", landscape: true, action: "details" })
         else if rid = "watchlist"
+            ' The Seerr half goes first so the Watchlist Row can add it.
+            if seerrListOn() then defs.Push({ title: "", kind: "seerrlist", hidden: true, landscape: land, mediaType: "" })
             defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "watchlist", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Filters": "IsFavorite", "SortBy": "SortName" }) })
         else if rid = "nextup"
             defs.Push({ title: r.label, path: "/Shows/NextUp", landscape: true, kind: "", action: "play", query: baseQuery({}) })
@@ -484,6 +555,8 @@ function homeRowsKey() as string
     ids = []
     for each r in homeRowsFor(m.global.prefs)
         if r.on and (seerrOn or not homeRowNeedsSeerr(r.id)) then ids.Push(r.id)
+        ' The Watchlist Row gains the Seerr Watchlist once Seerr signs in.
+        if r.on and r.id = "watchlist" and seerrOn then ids.Push("seerrlist")
     end for
     return ids.Join(",")
 end function
@@ -541,7 +614,12 @@ sub homeChanged()
 end sub
 
 sub onSeerrState()
-    if m.kind <> "" or m.rowDefs = invalid then return
+    if m.rowDefs = invalid then return
+    if m.kind <> ""
+        ' Films and Shows: the Watchlist filter gains or loses its Seerr half.
+        if m.listFilter and seerrListOn() <> m.seenSeerrOn then loadLibrary()
+        return
+    end if
     key = homeRowsKey()
     if key = m.seenRows then return
     m.seenRows = key
@@ -566,6 +644,11 @@ end sub
 sub loadLibrary()
     m.libTypes = "Movie"
     if m.kind = "series" then m.libTypes = "Series"
+    m.seenSeerrOn = seerrListOn()
+    if m.listFilter
+        fetchRows(listFilterDefs())
+        return
+    end if
     apiRequest("/Genres", { "userId": m.global.userId, "Recursive": "true", "SortBy": "SortName", "IncludeItemTypes": m.libTypes }, "onGenres")
 end sub
 
@@ -621,6 +704,8 @@ sub fetchRows(defs as object)
             end if
         else if d.kind = "onitsway"
             fetchWays(i)
+        else if d.kind = "seerrlist"
+            seerrListFetch({ gen: m.gen, row: i })
         else if isTrue(d.seerr)
             seerrRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
         else if d.arr <> invalid
@@ -678,6 +763,111 @@ sub onWayDetail(event as object)
     m.rowResults[tag.row] = cards
     m.pending = m.pending - 1
     if m.pending <= 0 then buildRows()
+end sub
+
+' The Seerr Watchlist came in (WatchlistFetch.bs): ask Seerr about each
+' Title of the Row's kind, a few at a time, for its Card.
+sub seerrListArrived(ok as boolean, entries as object, tag as dynamic)
+    if tag = invalid then return
+    if tag.gen <> m.gen then return
+    i = tag.row
+    want = safeStr(m.rowDefs[i].mediaType)
+    queue = []
+    if ok
+        for each e in entries
+            if (want = "" or e.mediaType = want) and queue.Count() < th().seerrListMax then queue.Push(e)
+        end for
+    end if
+    m.slQueue = queue
+    m.slCards = []
+    for each e in queue
+        m.slCards.Push(invalid)
+    end for
+    m.slNext = 0
+    m.slLeft = queue.Count()
+    m.slRow = i
+    if m.slLeft = 0
+        m.rowResults[i] = []
+        m.pending = m.pending - 1
+        if m.pending <= 0 then buildRows()
+        return
+    end if
+    for n = 1 to th().seerrListBatch
+        seerrListNext()
+    end for
+end sub
+
+sub seerrListNext()
+    j = m.slNext
+    if j >= m.slQueue.Count() then return
+    m.slNext = j + 1
+    e = m.slQueue[j]
+    seerrRequest("/" + e.mediaType + "/" + e.tmdbId, {}, "onSeerrListTitle", "GET", invalid, { gen: m.gen, j: j })
+end sub
+
+' One Seerr Watchlist Title. One that has arrived on the Home Server moves
+' into the Viewer's Favorites; its Card stays in the Row until next time.
+sub onSeerrListTitle(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag = invalid then return
+    if tag.gen <> m.gen then return
+    e = m.slQueue[tag.j]
+    if res.ok and isValid(res.data)
+        r = res.data
+        r.mediaType = e.mediaType
+        d = m.rowDefs[m.slRow]
+        if d.landscape
+            c = seerrCardFor(r)
+        else
+            c = seerrToContent(r)
+        end if
+        c.favorite = true
+        m.slCards[tag.j] = c
+        jf = seerrArrivedId(r)
+        if jf <> "" then moveToFavorites(jf, e)
+    else
+        print "[Matinee] Seerr watchlist: "; e.mediaType; "/"; e.tmdbId; " failed, HTTP "; res.code
+    end if
+    seerrListNext()
+    m.slLeft = m.slLeft - 1
+    if m.slLeft > 0 then return
+    cards = []
+    for each c in m.slCards
+        if c <> invalid then cards.Push(c)
+    end for
+    m.rowResults[m.slRow] = cards
+    m.pending = m.pending - 1
+    if m.pending <= 0 then buildRows()
+end sub
+
+' Favorite it in Jellyfin first; only once that's saved, take it off the
+' Seerr Watchlist, so a failure never drops it from the Watchlist.
+sub moveToFavorites(jellyfinId as string, e as object)
+    if m.moving.DoesExist(jellyfinId) then return
+    m.moving[jellyfinId] = e
+    print "[Matinee] watchlist: "; e.title; " arrived, moving it into Favorites"
+    setFavorite(jellyfinId, true, "onMovedToFavorites")
+end sub
+
+sub onMovedToFavorites(event as object)
+    res = event.getData()
+    id = safeStr(res.tag)
+    e = m.moving[id]
+    m.moving.Delete(id)
+    if e = invalid then return
+    if not res.ok
+        print "[Matinee] watchlist: couldn't favorite "; e.title; ", HTTP "; res.code
+        return
+    end if
+    setSeerrListed(e.tmdbId, e.mediaType, e.title, false, "onLeftSeerrList")
+end sub
+
+sub onLeftSeerrList(event as object)
+    res = event.getData()
+    if seerrListSaved(res) then return
+    print "[Matinee] watchlist: couldn't take "; res.tag.title; " off the Seerr Watchlist, HTTP "; res.code
+    seerrListUndo(res)
 end sub
 
 ' Just arrived: what was added after the Viewer last opened Matinee, one
@@ -775,14 +965,25 @@ sub buildRows()
         end if
     end for
 
+    t = th()
     if root.getChildCount() = 0 and upNext = invalid
         m.status.text = "Nothing here yet. Once Jellyfin has some films or shows, they'll show up here."
+        if m.listFilter and m.kind <> ""
+            noun = "film"
+            if m.kind = "series" then noun = "show"
+            m.status.text = "Nothing on your Watchlist yet. Turn Watchlist off to see every " + noun + "."
+            m.status.translation = [t.leftPad, t.chipY + t.chipH + 60]
+            heroClear()
+            m.zone = "chips"
+            if m.top.isInFocusChain() and not menuIsOpen() and not optionsOpen() then setZone("chips")
+        end if
         m.status.visible = true
         m.rows.visible = false
         return
     end if
 
     m.status.visible = false
+    if m.kind <> "" then m.status.translation = [t.leftPad, t.rowsPeek + 20]
     m.rows.rowItemSize = sizes
     m.rows.rowHeights = heights
     m.rows.content = root
@@ -802,13 +1003,14 @@ end sub
 function rowCards() as object
     out = []
     readyCards = []
+    listCards = []
     for i = 0 to m.rowDefs.Count() - 1
         d = m.rowDefs[i]
         items = m.rowResults[i]
         list = []
         if items <> invalid
             for each it in items
-                if d.kind = "onitsway"
+                if d.kind = "onitsway" or d.kind = "seerrlist"
                     c = it
                 else if d.arr <> invalid
                     c = queueToContent(arrQueueInfo(it, d.arr))
@@ -842,6 +1044,21 @@ function rowCards() as object
                 end if
             end for
             list = merged
+        else if d.kind = "seerrlist"
+            listCards = list
+        else if d.kind = "watchlist"
+            ' Favorites first, then the Seerr Watchlist without repeats.
+            seen = {}
+            for each c in list
+                seen[seerrListKey(c.tmdbId, seerrMediaType(c.itemType))] = true
+            end for
+            for each c in listCards
+                key = seerrListKey(c.tmdbId, seerrMediaType(c.itemType))
+                if not seen.DoesExist(key)
+                    seen[key] = true
+                    list.Push(c)
+                end if
+            end for
         end if
         out.Push(list)
     end for
@@ -926,10 +1143,11 @@ sub titleChanged(change as object)
         end if
     end if
     m.seenVersion = m.global.watchVersion
-    ' On Films and Shows the Watchlist changes no Row, so keep the Viewer's
-    ' place; on Home it changes the Watchlist Row. Watched and removed
-    ' titles move between Rows, so fetch them again.
-    if change.what = "favorite" and m.kind <> "" then return
+    ' On Films and Shows the Watchlist changes no Row (unless the Watchlist
+    ' filter is on), so keep the Viewer's place; on Home it changes the
+    ' Watchlist Row. Watched and removed titles move between Rows, so fetch
+    ' them again.
+    if change.what = "favorite" and m.kind <> "" and not m.listFilter then return
     if m.rowDefs <> invalid then fetchRows(m.rowDefs)
 end sub
 
@@ -1032,7 +1250,9 @@ sub heroButton(index as integer)
     end if
     if index < 0 or index >= m.heroActions.Count() then return
     action = m.heroActions[index]
-    if isSeerrCard(c)
+    if action = "list"
+        heroListToggle(c)
+    else if isSeerrCard(c)
         ' Request and Details both go to its Request Details; Request
         ' (the Play slot) opens the Request Sheet there too.
         m.top.navigate = seerrNav(c, action = "play")
@@ -1044,18 +1264,43 @@ sub heroButton(index as integer)
         end if
     else if action = "details"
         openItem(c, "details")
+    end if
+end sub
+
+' The Hero's Watchlist button: a Favorite for a Title on the Home Server,
+' the Seerr Watchlist for one that isn't.
+sub heroListToggle(c as object)
+    m.heroFavorite = not m.heroFavorite
+    if isSeerrCard(c)
+        c.favorite = m.heroFavorite
+        setSeerrListed(c.tmdbId, seerrMediaType(c.itemType), c.heading, m.heroFavorite, "onHeroListSaved")
     else
         target = c.itemId
         if c.itemType = "Episode" and c.seriesId <> "" then target = c.seriesId
-        m.heroFavorite = not m.heroFavorite
         if c.itemType <> "Episode" then c.favorite = m.heroFavorite
         setFavorite(target, m.heroFavorite)
+        if not m.heroFavorite and c.itemType <> "Episode" then seerrListDrop(c.tmdbId, seerrMediaType(c.itemType))
+    end if
+    paintListButton()
+    if m.heroFavorite
+        showToast("Added to Watchlist", "mylist_on")
+    else
+        showToast("Removed from Watchlist", "mylist")
+    end if
+end sub
+
+sub onHeroListSaved(event as object)
+    res = event.getData()
+    if seerrListSaved(res) then return
+    print "[Matinee] Seerr watchlist: saving failed, HTTP "; res.code; " "; res.errorBody
+    seerrListUndo(res)
+    showToast("Couldn" + Chr(8217) + "t save that. Try again.", "close")
+    c = m.heroItem
+    if c = invalid then return
+    if isSeerrCard(c) and c.tmdbId = res.tag.tmdbId
+        m.heroFavorite = not res.tag.isOn
+        c.favorite = m.heroFavorite
         paintListButton()
-        if m.heroFavorite
-            showToast("Added to Watchlist", "mylist_on")
-        else
-            showToast("Removed from Watchlist", "mylist")
-        end if
     end if
 end sub
 
@@ -1065,6 +1310,8 @@ sub setZone(zone as string)
     focusIndex = -1
     if zone = "buttons" then focusIndex = m.btnIndex
     paintBtns(m.buttons, focusIndex)
+    paintChip()
+    if zone = "chips" then trailerShowChrome()
     if m.kind = "" and m.heroItem <> invalid
         ' Up Next's trailer and Auto-play belong to its buttons.
         if zone <> "buttons" and was = "buttons"
@@ -1088,6 +1335,7 @@ sub openHeader(backExits = false as boolean)
     if m.kind = "" and m.zone = "buttons" then trailerStop()
     m.zone = "header"
     paintBtns(m.buttons, -1)
+    paintChip()
     trailerShowChrome()
     openMenu(backExits)
 end sub
@@ -1124,6 +1372,7 @@ sub restoreContentFocus()
     if m.zone = "header"
         z = m.zoneBeforeHeader
         if z = "header" or (z = "rows" and not m.rows.visible) then z = "buttons"
+        if z = "buttons" and m.heroItem = invalid and m.chip <> invalid then z = "chips"
         setZone(z)
         return
     end if
@@ -1212,6 +1461,22 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
         return false
+    else if m.zone = "chips"
+        if key = "OK"
+            toggleListFilter()
+        else if key = "up"
+            openHeader()
+        else if key = "down"
+            if m.heroItem <> invalid
+                setZone("buttons")
+            else if m.rows.visible
+                setZone("rows")
+            end if
+        else if key = "back"
+            ' Films and Shows go back to Home.
+            return false
+        end if
+        return true
     else if m.zone = "buttons"
         if key = "left"
             if m.btnIndex > 0
@@ -1229,7 +1494,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if m.kind <> "" then return false
             openHeader(true)
         else if key = "up"
-            openHeader()
+            if m.chip <> invalid
+                setZone("chips")
+            else
+                openHeader()
+            end if
         else if key = "OK"
             heroButton(m.btnIndex)
         else if key = "options"
