@@ -6,15 +6,15 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 
 ### Watching
 - **Header menu:** the row at the top of Home, Search, Films and Shows: the Matinee mark, then Home, Search, Films and Shows, with your profile button at the right. Up from the top of a screen moves into it. For people who can approve Requests, the profile button shows how many are waiting.
-- **Profile Menu:** the profile button opens it: Theme & accessibility, Playback & Home (today's Settings), Discover, Watchlist, My requests (with the number waiting for approval), Activity (once Radarr or Sonarr is set up) and Switch Viewer. Discover, Watchlist, My requests and Activity move to their new places in later versions.
+- **Profile Menu:** the profile button opens it: Theme & accessibility, Playback & Home (today's Settings), Discover, My requests (with the number waiting for approval), Activity (once Radarr or Sonarr is set up) and Switch Viewer. Discover, My requests and Activity move to their new places in later versions.
 - **Home:** Up Next at the top: the one title you most likely want to play now (what you're in the middle of, else the next episode of a show you follow, else something that just arrived, else something on your Watchlist), with Resume or Play ("Play episode 10" for a new episode) and Details (Episodes for a show). It stays put while you move through the Rows below. Its Trailer Preview and Auto-play run only while its buttons are Focused. Optionally, staying on Up Next starts it: turn on "Start a title you stay on" in Playback & quality (off by default) and it plays when its trailer ends, or after 12 seconds if it has none, with a "Starting in 5" countdown first. The Rows are Continue watching, Just arrived (your own Requests that arrived, marked "You asked for it", then everything added since you last opened Matinee, or in the last day), On its way (your Requests that haven't arrived, with "Waiting for Approval" or "Downloading"; needs Seerr) and Watchlist; Next up, Picked for you, Highly rated and Collections are off until you turn them on. Show, hide and reorder them in Settings › Home.
-- **Films and Shows:** every film or show from all your libraries, with Rows for what you're watching, what's new, what you haven't watched, and up to 14 genres.
+- **Films and Shows:** every film or show from all your libraries, with Rows for what you're watching, what's new, what you haven't watched, and up to 14 genres. The Watchlist chip under the Header menu filters the screen to your Watchlist of films (or shows): one Row with the ones on your server, A to Z, then the ones that aren't yet. Matinee remembers the filter for each person on this TV.
 - **Details:** seasons and episodes for shows, More like this for movies (similar titles from your library, then Seerr's recommendations you can request), and buttons for Watchlist, Start over (a movie you've started), Trailer and More. A movie's meta line says when it would end if you started it now ("Ends at 10:42 PM", from where you left off), following the TV's 12- or 24-hour clock.
-- **Title Options:** hold OK on any title (a Card in a Row, an episode, a search result, the Watchlist), or press *, for a short list of actions: Play from the start, Remove from Continue watching, Mark watched or unwatched, Add to or Remove from Watchlist, and Go to the show for an episode. On a Seerr title it offers Request, which opens the Request Sheet, and Request details. More on Details opens the same list for the title on screen. Marking a whole show or season watched asks first. A short message at the bottom confirms each change.
+- **Title Options:** hold OK on any title (a Card in a Row, an episode, a search result), or press *, for a short list of actions: Play from the start, Remove from Continue watching, Mark watched or unwatched, Add to or Remove from Watchlist, and Go to the show for an episode. On a Seerr title it offers Request, which opens the Request Sheet, Add to or Remove from Watchlist (while you're signed in to Seerr), and Request details. More on Details opens the same list for the title on screen. Marking a whole show or season watched asks first. A short message at the bottom confirms each change.
 - **Remove from Continue watching:** in Title Options on a Continue watching Card. With the [DiscontinueWatching](https://github.com/jon4hz/jellyfin-plugin-discontinue-watching) plugin on the server, the title is hidden and keeps your place, and playing it again brings it back. Without the plugin, Matinee asks first and then clears where you stopped.
 - **Ratings:** the Hero, Details and Discover show IMDb and Rotten Tomatoes scores. Rotten Tomatoes comes from Jellyfin when its OMDb plugin has filled it in; IMDb, and Rotten Tomatoes for series, come from Seerr while you're signed in to it. When neither is known, TMDB's score shows instead.
 - **Collections:** a collection (a Jellyfin BoxSet, such as a film series) opens its own page, laid out like Details, with its films and shows in a Row.
-- **Watchlist:** your Jellyfin Favorites (films and shows), so it's the same on every device. It's a Row on Home, and a screen of its own in the Profile Menu. Filter by All, In progress or Not started.
+- **Watchlist:** films and shows to come back to, whether or not they're on your server yet. The ones on your server are your Jellyfin Favorites, so they're the same in every Jellyfin app. The ones that aren't are in your own Seerr watchlist (while you're signed in to Seerr), with their Request Status on the Card. When one arrives on the server, Home moves it into your Favorites the next time it loads the Watchlist Row. Add or remove a title with the Watchlist button on Details, Request Details and the Hero on Films and Shows, or from Title Options. It's a Row on Home after Continue watching, and a filter on Films and Shows. Taking a title off the Watchlist removes the Favorite everywhere.
 - **Search:** finds titles by name as you type. Up to three Suggestions under the keys finish the title you're typing, and the top one shows faintly in the search field. Pick one to jump to its results. If you're signed in to Seerr, titles you could request follow the matches from your library.
 - **Player:** Matinee's own controls, with seeking, subtitle and audio choice, the next episode, and a countdown near the end of an episode. The seek bar shows when the title will end ("Ends at 10:42 PM"). Picture-based subtitles (like PGS) are burned in by the server.
 - **Plays what your Roku can play:** Matinee tells Jellyfin exactly which video and audio formats this Roku handles (10-bit H.264 never, HEVC 10-bit, AV1, DTS and TrueHD only when it can, surround AAC as stereo), so the server converts only what it must, often just the sound. Jumping far ahead in a converted video restarts the conversion at the new spot. When the Roku can't play a file itself (it reads the wrong length, as some large MKV files make it, or it doesn't start, fails, or stops long before the end), Matinee carries on from the same spot with the server repackaging the file, and if that fails too, converting it.
@@ -70,11 +70,14 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 | Where | Button | What it does |
 |---|---|---|
 | Any Row | OK | Opens details (or Activity, for a download). Play on the remote plays it, picking up where you left off |
-| Any Row, Search result or the Watchlist | Hold OK, or * | Opens Title Options |
+| Any Row or Search result | Hold OK, or * | Opens Title Options |
 | Details, on a button | * | Opens Title Options for the title |
 | Details, on an episode | Hold OK, or * | Opens Title Options for that episode |
-| First Row | Up | Moves to Up Next's buttons on Home; on Films and Shows, to Play, Details and Watchlist (Details and Watchlist for a collection) |
-| Up Next's or the Hero's buttons | Up | Moves into the Header menu |
+| First Row | Up | Moves to Up Next's buttons on Home; on Films and Shows, to Play, Details and Watchlist (Details and Watchlist for a collection; Request, Details and Watchlist for a title that isn't on the server) |
+| Up Next's buttons | Up | Moves into the Header menu |
+| Films and Shows, on the Hero's buttons | Up | Moves to the Watchlist chip; Up again moves into the Header menu |
+| Films and Shows, on the Watchlist chip | OK | Turns the Watchlist filter on or off |
+| Films and Shows, on the Watchlist chip | Down / Back | Moves to the Hero's buttons / goes back to Home |
 | Any Row or button | Play | Turns a playing Trailer Preview's sound on or off. With none playing, plays the Focused Card, or Up Next or the Hero's title from their buttons |
 | Rows, away from the first Card | Back | Jumps to the first Card |
 
@@ -82,6 +85,7 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 | Where | Button | What it does |
 |---|---|---|
 | Details | Up / Down | Moves between the back pill, buttons, seasons and Cards |
+| Details or Request Details, on Watchlist | OK | Adds the title to your Watchlist, or takes it off |
 | Details, on the seasons | Left / Right | Shows another season |
 | Details, on a button | Play | Plays or resumes |
 | Search, on the keys | Right past the last column | Moves to the results |
@@ -90,7 +94,7 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 | Search, on a Suggestion | OK | Searches for that title and moves to its results |
 | Search, on the Suggestions | Up from the first, or Back | Returns to the keys |
 | Search, in the results | Left from the first column, or Back | Returns to the keys |
-| Watchlist, Requests, Activity | Up from the top | Moves to the filters or tabs |
+| Requests, Activity | Up from the top | Moves to the filters or tabs |
 | Discover | OK | Opens Detail for an available title, or Request Details for one you can ask for |
 | Activity | OK | Administrators: asks before removing the download |
 | Settings | Right or OK / Left or Back | Goes into a section / back out (Themes opens with OK) |

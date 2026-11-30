@@ -200,7 +200,7 @@ The next unwatched episode of each Show the Viewer is following.
 _Avoid_: Up next (that name belongs to the following episode during playback)
 
 **Watchlist**:
-A Viewer's own list of Titles to come back to, in any Title State. Available Titles are that Viewer's Jellyfin Favorites, so they're the same in every Jellyfin app. The rest are in that Viewer's Seerr Watchlist, and Matinee moves each one into Favorites when it arrives. Without Seerr, the Watchlist shows the Available ones only. It's a Row on Home after Continue Watching and a filter in the Films and Shows bar, not a screen of its own. See ADR 0005.
+A Viewer's own list of Titles to come back to, in any Title State. Available Titles are that Viewer's Jellyfin Favorites, so they're the same in every Jellyfin app. The rest are in that Viewer's Seerr Watchlist, and Matinee moves each one into Favorites once it arrives, the next time Home loads the Watchlist Row. Without Seerr, the Watchlist shows the Available ones only. It's a Row on Home after Continue Watching and a filter in the Films and Shows bar, not a screen of its own. See ADR 0005.
 _Avoid_: My List, favourites, saved, bookmarks, queue
 
 **Collection**:

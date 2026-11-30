@@ -53,8 +53,8 @@ Your server, sign-ins and settings stay as they were. To hear about new versions
 
 ## Using Matinee
 - **Getting around:** press **Left** to open the menu (Search, Home, Series, Movies, My List and more). **Back** goes back; on Home it opens the menu, and Back again leaves Matinee.
-- **Title Options:** hold **OK** on any title, or press **\***, to start it over, mark it watched, add it to My List, or remove it from Continue watching.
-- **My List** is your Jellyfin Favorites, so it's the same on every device.
+- **Title Options:** hold **OK** on any title, or press **\***, to start it over, mark it watched, add it to your Watchlist, or remove it from Continue watching.
+- **Watchlist:** titles on your server are your Jellyfin Favorites, so they're the same on every device. While you're signed in to Seerr, titles that aren't on the server yet go in your Seerr watchlist and move into Favorites when they arrive.
 - **Trailers** play behind the title you're on when your server has trailers for it. Jellyfin doesn't download trailers by itself; [Trailarr](https://github.com/nandyalu/trailarr) can.
 - **Subtitles:** while watching, press **\*** on a Roku stick or box. On a Roku TV, press **Down** twice instead and choose Subtitles, because Roku TVs keep \* for their own menu during video.
 - **Settings** has Themes and accent colors, playback quality, subtitle language and more. Each person's choices are their own.
