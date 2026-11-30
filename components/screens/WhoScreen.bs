@@ -1,12 +1,14 @@
-' Who's watching (the Profiles board): 220 px colored circles with each
-' User's initial or picture, "Add profile", and "Manage profiles" below.
-' The Focused circle grows a little and gets a white ring.
+' Who's watching (the WhoIsWatching board): a 220 px circle for each Viewer
+' the Admin shows on this TV, with their initial or picture, then Add
+' Viewer. The Admin's circle carries a lock: switching to the Admin needs the
+' Admin PIN, any other switch is free. The last Viewer starts Focused; the
+' Focused circle grows a little and gets a white ring. Add Viewer shows a
+' Quick Connect code the new Viewer approves on their phone, once.
 
 sub init()
     t = th()
     m.layer = m.top.findNode("layer")
     m.strip = m.top.findNode("strip")
-    m.modal = m.top.findNode("modal")
     wm = makeWordmark(m.layer)
     wm.translation = [160, 64]
     heading = makeTitle(m.layer, "Who's watching?", 72)
@@ -16,36 +18,23 @@ sub init()
     heading.horizAlign = "center"
     heading.vertAlign = "center"
 
-    ' "Manage profiles": an outlined pill.
-    m.manage = m.layer.CreateChild("Group")
-    mw = measureText("Manage profiles", 22, "medium") + 72
-    m.manage.translation = [(1920 - mw) \ 2, 837]
-    m.manage.scaleRotateCenter = [mw / 2, 32]
-    m.manageBorder = makeOutline(m.manage, mw, 64, 32, t.dashed)
-    m.manageRing = makeFocusRing(m.manage, mw, 64, 32)
-    ml = makeLabel(m.manage, "Manage profiles", 22, "medium", t.soft)
-    ml.width = mw
-    ml.height = 64
-    ml.horizAlign = "center"
-    ml.vertAlign = "center"
-
     m.status = makeLabel(m.layer, "", 22, "regular", t.muted)
-    m.status.translation = [160, 960]
+    m.status.translation = [160, 900]
     m.status.width = 1600
     m.status.horizAlign = "center"
     m.status.wrap = true
+    note = makeLabel(m.layer, "Only shown when more than one Viewer uses this TV. The Admin picks who appears here.", 22, "regular", t.hint)
+    note.translation = [0, 990]
+    note.width = 1920
+    note.horizAlign = "center"
     tip = makeLabel(m.layer, "Press * to change server", 18, "regular", t.faint)
-    tip.translation = [0, 1020]
+    tip.translation = [0, 1030]
     tip.width = 1920
     tip.horizAlign = "center"
 
-    m.top.observeField("focusedChild", "onFocusChanged")
     m.users = []
     m.tiles = []
     m.index = 0
-    m.zone = "row"
-    m.panel = invalid
-    m.modalOpen = false
     m.tileSize = 220
     m.gap = 56
     m.status.text = "Loading..."
@@ -56,36 +45,29 @@ sub onMessage()
     if m.top.message <> "" then m.status.text = m.top.message
 end sub
 
+' Back from the Admin PIN or Add Viewer: the list may have changed.
+sub onRefresh()
+    apiRequest("/Users/Public", {}, "onUsers")
+end sub
+
 sub onUsers(event as object)
     launchComplete()
     res = event.getData()
-    users = []
-    ids = {}
-    if res.ok and isValid(res.data)
-        if type(res.data) = "roArray"
-            for each u in res.data
-                id = safeStr(u.Id)
-                ids[id] = true
-                users.Push({ id: id, name: safeStr(u.Name), imageTag: safeStr(u.PrimaryImageTag), hasPassword: isTrue(u.HasPassword) })
-            end for
-        end if
-    end if
-    ' Hidden accounts that signed in on this TV before still get a circle.
-    sessions = readSessions()
-    for each id in sessions
-        if not ids.DoesExist(id)
-            s = sessions[id]
-            users.Push({ id: id, name: safeStr(s.name), imageTag: safeStr(s.imageTag), hasPassword: true })
-        end if
+    publicUsers = invalid
+    if res.ok then publicUsers = res.data
+    users = whoViewers(publicUsers)
+    locked = adminHasPin()
+    for each u in users
+        u.locked = u.isAdmin and locked
     end for
-    users.Push({ id: "", name: "Add profile", imageTag: "", hasPassword: true, other: true })
+    users.Push({ id: "", name: "Add Viewer", imageTag: "", hasPassword: true, other: true, locked: false, isAdmin: false })
     m.users = users
 
     if m.top.message = ""
-        if res.ok
+        if res.ok or users.Count() > 1
             m.status.text = ""
         else
-            m.status.text = "Couldn't load the list of users from your server."
+            m.status.text = "Couldn't load the list of Viewers from your server."
         end if
     end if
 
@@ -108,6 +90,7 @@ sub render()
     m.centered = total <= 1760
     m.startX = 80
     if m.centered then m.startX = Int((1920 - total) / 2)
+    last = readSetting("lastUserId")
 
     for i = 0 to n - 1
         u = m.users[i]
@@ -122,6 +105,14 @@ sub render()
             plus.translation = [78, 78]
         else
             circle.appendChild(makeAvatar(u.id, u.name, u.imageTag, size))
+            if isTrue(u.locked)
+                ' The lock badge, ringed in the background color.
+                lk = circle.CreateChild("Group")
+                lk.translation = [size - 60, size - 60]
+                makeShape(lk, "pkg:/images/circle_fill.png", 60, 60, t.bg)
+                makeShape(lk, "pkg:/images/circle_fill.png", 52, 52, t.raised).translation = [4, 4]
+                makeIcon(lk, "lock", 26, t.text).translation = [17, 17]
+            end if
         end if
         ' A white ring with a gap of background around the grown circle.
         ring = makeShape(g, "pkg:/images/circle_ring.png", 262, 262, t.text)
@@ -130,7 +121,19 @@ sub render()
         name.translation = [-40, size + 24]
         name.width = size + 80
         name.horizAlign = "center"
-        m.tiles.Push({ circle: circle, ring: ring, name: name, other: isTrue(u.other) })
+        subText = ""
+        if isTrue(u.other)
+            subText = "Signs in once"
+        else if isTrue(u.isAdmin)
+            subText = "Admin"
+        else if u.id = last
+            subText = "Watched last"
+        end if
+        sl = makeLabel(g, subText, 22, "regular", t.muted)
+        sl.translation = [-40, size + 64]
+        sl.width = size + 80
+        sl.horizAlign = "center"
+        m.tiles.Push({ circle: circle, ring: ring, name: name })
     end for
     paint()
 end sub
@@ -139,7 +142,7 @@ sub paint()
     t = th()
     for i = 0 to m.tiles.Count() - 1
         tile = m.tiles[i]
-        focused = (m.zone = "row" and i = m.index)
+        focused = (i = m.index)
         tile.ring.visible = focused
         if focused
             tile.circle.scale = [1.06, 1.06]
@@ -149,13 +152,7 @@ sub paint()
             tile.name.color = t.idle
         end if
     end for
-    m.manageRing.visible = (m.zone = "manage")
-    if m.zone = "manage"
-        m.manage.scale = [t.focusScale, t.focusScale]
-    else
-        m.manage.scale = [1.0, 1.0]
-    end if
-    ' With many Users, slide the row so the Focused circle stays on screen.
+    ' With many Viewers, slide the row so the Focused circle stays on screen.
     x = m.startX
     if not m.centered
         step2 = m.tileSize + m.gap
@@ -169,136 +166,23 @@ sub choose()
     if m.users.Count() = 0 then return
     u = m.users[m.index]
     if isTrue(u.other)
-        openPanel()
-    else
-        m.top.navigate = { action: "userChosen", user: u }
-    end if
-end sub
-
-sub openPanel()
-    p = CreateObject("roSGNode", "TextEntryPanel")
-    p.title = "Add profile"
-    p.hint = "Type the Jellyfin username to sign in with."
-    p.buttonText = "Next"
-    p.text = ""
-    p.observeField("submitted", "onUsername")
-    p.observeField("cancelled", "closePanel")
-    m.top.appendChild(p)
-    m.panel = p
-    p.setFocus(true)
-end sub
-
-sub onUsername()
-    name = m.panel.submitted.Trim()
-    closePanel()
-    if name = "" then return
-    m.top.navigate = { action: "userChosen", user: { id: "", name: name, imageTag: "", hasPassword: true } }
-end sub
-
-sub closePanel()
-    if m.panel = invalid then return
-    m.top.removeChild(m.panel)
-    m.panel = invalid
-    m.top.setFocus(true)
-end sub
-
-' ---------- Manage profiles: forget saved sign-ins ----------
-
-sub openManage()
-    m.modalOpen = true
-    m.manageIndex = 0
-    drawManage()
-    m.modal.visible = true
-end sub
-
-sub drawManage()
-    t = th()
-    m.modal.removeChildrenIndex(m.modal.getChildCount(), 0)
-    sessions = readSessions()
-    m.manageRows = []
-    for each id in sessions
-        m.manageRows.Push({ id: id, name: safeStr(sessions[id].name) })
-    end for
-    m.manageRows.Push({ id: "", name: "Change server" })
-    h = 220 + m.manageRows.Count() * 80
-    md = makeModal(m.modal, 820, h)
-    makeTitle(md.body, "Manage profiles", 40).translation = [48, 48]
-    hint = makeLabel(md.body, "Forget a saved sign-in on this TV. That person signs in again next time.", 20, "regular", t.muted)
-    hint.translation = [48, 108]
-    hint.width = 724
-    hint.wrap = true
-    y = 170
-    for i = 0 to m.manageRows.Count() - 1
-        r = m.manageRows[i]
-        focused = (i = m.manageIndex)
-        bgColor = t.raised
-        if focused then bgColor = t.solid
-        makeBox(md.body, 724, 68, 14, bgColor).translation = [48, y]
-        color = t.text
-        if focused then color = t.onSolid
-        label = r.name
-        if r.id <> "" then label = "Forget " + r.name
-        l = makeLabel(md.body, label, 22, "semibold", color)
-        l.translation = [72, y]
-        l.height = 68
-        l.vertAlign = "center"
-        y = y + 80
-    end for
-end sub
-
-sub manageChoose()
-    r = m.manageRows[m.manageIndex]
-    if r.id = ""
-        closeManage()
-        m.top.navigate = { action: "changeServer" }
+        m.top.navigate = { action: "addViewer" }
         return
     end if
-    sessions = readSessions()
-    sessions.Delete(r.id)
-    writeSessions(sessions)
-    if m.manageIndex > 0 then m.manageIndex = m.manageIndex - 1
-    drawManage()
-    apiRequest("/Users/Public", {}, "onUsers")
-end sub
-
-sub closeManage()
-    m.modalOpen = false
-    m.modal.visible = false
-end sub
-
-sub onFocusChanged()
-    if m.top.hasFocus() and m.panel <> invalid then m.panel.setFocus(true)
+    ' Switching to the Admin needs the Admin PIN, unless they're already the
+    ' one watching (Switch Viewer, then picking themself).
+    alreadyThem = (u.id = m.global.userId and m.global.token <> "")
+    if isTrue(u.locked) and not alreadyThem
+        m.top.navigate = { action: "adminPin", purpose: "switch", user: u }
+        return
+    end if
+    m.top.navigate = { action: "userChosen", user: u }
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
-    if not press or m.panel <> invalid then return false
-    if m.modalOpen
-        if key = "up"
-            if m.manageIndex > 0 then m.manageIndex = m.manageIndex - 1
-            drawManage()
-        else if key = "down"
-            if m.manageIndex < m.manageRows.Count() - 1 then m.manageIndex = m.manageIndex + 1
-            drawManage()
-        else if key = "OK"
-            manageChoose()
-        else if key = "back"
-            closeManage()
-        end if
-        return true
-    end if
+    if not press then return false
     if key = "options"
         m.top.navigate = { action: "changeServer" }
-        return true
-    end if
-    if m.zone = "manage"
-        if key = "up"
-            m.zone = "row"
-            paint()
-        else if key = "OK"
-            openManage()
-        else
-            return key <> "back"
-        end if
         return true
     end if
     if key = "left"
@@ -307,10 +191,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     else if key = "right"
         if m.index < m.users.Count() - 1 then m.index = m.index + 1
-        paint()
-        return true
-    else if key = "down"
-        m.zone = "manage"
         paint()
         return true
     else if key = "OK"

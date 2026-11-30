@@ -1,0 +1,152 @@
+' The Admin Area's Services: the Home Server's home and away addresses,
+' Seerr, Radarr and Sonarr, each with a status dot, how long it took to
+' answer, Test, and Change (or Add), which opens Settings › Servers &
+' services for now; Phone Link comes later. Part of AdminAreaScreen.
+
+sub svcInit()
+    m.svcState = {}
+    m.svcClock = {}
+    m.svcTested = {}
+end sub
+
+' { id, name, addr, url } for each row, in order.
+function svcList() as object
+    home = readSetting("server", m.global.serverUrl)
+    away = readAway(home)
+    seerr = safeStr(m.global.seerrUrl)
+    if readSetting("seerrEnabled", "true") <> "true" then seerr = ""
+    list = []
+    list.Push({ id: "home", name: "Home address", addr: svcShort(home), url: home, added: home <> "" })
+    if away <> ""
+        list.Push({ id: "away", name: "Away-from-home address", addr: svcShort(away), url: away, added: true })
+    else
+        list.Push({ id: "away", name: "Away-from-home address", addr: "Not added. This TV only works at home.", url: "", added: false })
+    end if
+    if seerr <> ""
+        list.Push({ id: "seerr", name: "Seerr", addr: svcShort(seerr) + " " + Chr(183) + " Requests", url: seerr, added: true })
+    else
+        list.Push({ id: "seerr", name: "Seerr", addr: "Not added " + Chr(183) + " Requests", url: "", added: false })
+    end if
+    for each n in ["radarr", "sonarr"]
+        name = "Radarr"
+        what = "Film downloads"
+        if n = "sonarr"
+            name = "Sonarr"
+            what = "Show downloads"
+        end if
+        if arrReady(n)
+            list.Push({ id: n, name: name, addr: svcShort(arrService(n).url) + " " + Chr(183) + " " + what, url: arrService(n).url, added: true })
+        else
+            list.Push({ id: n, name: name, addr: "Not added " + Chr(183) + " Seerr can share it, from Settings", url: "", added: false })
+        end if
+    end for
+    return list
+end function
+
+' An address without its http:// or https://.
+function svcShort(url as string) as string
+    sep = Instr(1, url, "://")
+    if sep > 0 then return Mid(url, sep + 3)
+    return url
+end function
+
+sub svcCheckAll()
+    for each s in svcList()
+        if s.added then svcCheck(s)
+    end for
+end sub
+
+sub svcCheck(s as object)
+    m.svcState[s.id] = { text: "Checking" + Chr(8230), color: th().muted, ok: invalid }
+    clock = CreateObject("roTimespan")
+    m.svcClock[s.id] = clock
+    if s.id = "home" or s.id = "away"
+        startRequest(s.url, "/System/Info/Public", {}, "onSvcCheck", "GET", invalid, s.id, clientHeader(), {})
+    else if s.id = "seerr"
+        seerrRequest("/status", {}, "onSvcCheck", "GET", invalid, "seerr")
+    else
+        arrRequest(s.id, "/system/status", {}, "onSvcCheck", "GET", invalid, s.id)
+    end if
+end sub
+
+sub onSvcCheck(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    t = th()
+    id = safeStr(res.tag)
+    ms = 0
+    clock = m.svcClock[id]
+    if clock <> invalid then ms = clock.TotalMilliseconds()
+    if res.ok
+        lead = "Connected"
+        if m.svcTested[id] = true then lead = "Reached just now"
+        text = lead + " " + Chr(183) + " " + ms.ToStr() + " ms"
+        if id = "seerr" and m.global.seerrState = "signedOut" then text = text + " " + Chr(183) + " you" + Chr(8217) + "re not signed in"
+        m.svcState[id] = { text: text, color: t.ok, ok: true }
+    else if res.code = 401 or res.code = 403
+        m.svcState[id] = { text: "Wrong API key", color: t.error, ok: false }
+    else
+        m.svcState[id] = { text: "Can" + Chr(8217) + "t reach", color: t.error, ok: false }
+    end if
+    if sectionKey() = "services" then render()
+end sub
+
+sub svcRender()
+    t = th()
+    drawHeading("Services", "How this TV reaches your Home Server and what runs beside it.")
+    y = t.adminTop
+    rowH = 104
+    for each s in svcList()
+        g = m.main.CreateChild("Group")
+        g.translation = [t.adminMainX, y]
+        makeBox(g, t.adminMainW, rowH, 20, t.panel)
+        st = m.svcState[s.id]
+        dotColor = t.dashed
+        stText = "Not added"
+        stColor = t.muted
+        if s.added and st <> invalid
+            stText = st.text
+            stColor = st.color
+            if st.ok = true then dotColor = t.ok
+            if st.ok = false then dotColor = t.error
+        end if
+        makeShape(g, "pkg:/images/circle_fill.png", 14, 14, dotColor).translation = [28, (rowH - 14) \ 2]
+        btns = []
+        if s.added
+            btns.Push(makeBtn(g, { kind: "secondary", text: "Test", h: 68, size: 24, padX: 28, w: 140 }))
+            btns.Push(makeBtn(g, { kind: "secondary", text: "Change", h: 68, size: 24, padX: 28 }))
+        else
+            label = "Add"
+            if s.id = "radarr" or s.id = "sonarr" then label = "Add " + s.name
+            btns.Push(makeBtn(g, { kind: "primary", text: label, h: 68, size: 24, padX: 28, w: 200 }))
+        end if
+        placeBtns(btns, t.adminMainW, rowH, 20)
+        bx = btns[0].group.translation[0]
+        sw = measureText(stText, 22, "regular")
+        sl = makeLabel(g, stText, 22, "regular", stColor)
+        sl.translation = [bx - 24 - sw, 0]
+        sl.width = sw + 4
+        sl.height = rowH
+        sl.vertAlign = "center"
+        nl = makeLabel(g, s.name, 28, "semibold", t.text)
+        nl.translation = [66, 16]
+        al = makeLabel(g, s.addr, 22, "regular", t.muted)
+        al.translation = [66, 56]
+        al.width = bx - 24 - sw - 24 - 66
+        m.items.Push({ btns: btns, svc: s })
+        y = y + rowH + 20
+    end for
+end sub
+
+sub svcOk(index as integer, col as integer)
+    if index < 0 or index > m.items.Count() - 1 then return
+    s = m.items[index].svc
+    if s = invalid then return
+    if s.added and col = 0
+        m.svcTested[s.id] = true
+        svcCheck(s)
+        render()
+        return
+    end if
+    m.top.navigate = { action: "adminSettings" }
+end sub

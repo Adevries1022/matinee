@@ -1,0 +1,205 @@
+' The Admin Area's Viewers on this TV: everyone in the Household, with
+' "Shown here" deciding who appears in Who's watching? (the Admin always
+' does), Forget sign-in for a Viewer signed in on this TV, then Add Viewer,
+' Change Admin PIN and Always ask who's watching. What each Viewer can watch
+' is set on the Home Server. Part of AdminAreaScreen.
+
+sub vwInit()
+    m.vwUsers = invalid
+    m.vwList = []
+    m.vwFirst = 0
+end sub
+
+' Everyone on the Home Server needs a Jellyfin administrator's token; without
+' one, the Viewers Who's watching already knows.
+sub vwLoad()
+    apiRequest("/Users", {}, "onVwUsers")
+end sub
+
+sub onVwUsers(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    users = []
+    if res.ok and type(res.data) = "roArray"
+        for each u in res.data
+            disabled = false
+            if isValid(u.Policy) then disabled = isTrue(u.Policy.IsDisabled)
+            if not disabled then users.Push({ id: safeStr(u.Id), name: safeStr(u.Name), imageTag: safeStr(u.PrimaryImageTag) })
+        end for
+    end if
+    m.vwUsers = users
+    if sectionKey() = "viewers" then render()
+end sub
+
+' The Admin, then Viewers signed in on this TV, then the rest, A to Z.
+function vwBuild() as object
+    sessions = readSessions()
+    picks = readViewerPicks()
+    adminId = safeStr(readAdmin().id)
+    known = {}
+    all = []
+    if m.vwUsers <> invalid
+        for each u in m.vwUsers
+            known[u.id] = true
+            all.Push(u)
+        end for
+    end if
+    for each v in whoViewers(invalid)
+        if not known.DoesExist(v.id)
+            known[v.id] = true
+            all.Push({ id: v.id, name: v.name, imageTag: v.imageTag })
+        end if
+    end for
+    for each id in sessions
+        if not known.DoesExist(id)
+            known[id] = true
+            all.Push({ id: id, name: safeStr(sessions[id].name), imageTag: safeStr(sessions[id].imageTag) })
+        end if
+    end for
+    first = []
+    signed = []
+    rest = []
+    for each u in all
+        u.isAdmin = (u.id = adminId)
+        u.signedIn = sessions.DoesExist(u.id)
+        u.shown = u.signedIn
+        if picks.DoesExist(u.id) then u.shown = isTrue(picks[u.id].on)
+        if u.isAdmin
+            u.shown = true
+            u.sub = "Admin"
+            if u.signedIn then u.sub = "Admin " + Chr(183) + " signed in"
+            first.Push(u)
+        else if u.signedIn
+            u.sub = "Signed in on this TV"
+            signed.Push(u)
+        else
+            u.sub = "In your Household " + Chr(183) + " not signed in on this TV yet"
+            rest.Push(u)
+        end if
+    end for
+    signed.SortBy("name", "i")
+    rest.SortBy("name", "i")
+    first.Append(signed)
+    first.Append(rest)
+    return first
+end function
+
+function vwVisible() as integer
+    return 5
+end function
+
+function vwScroll() as boolean
+    last = m.vwList.Count() - 1
+    target = m.row
+    if target > last then target = last
+    first = m.vwFirst
+    if target < first then first = target
+    if target > first + vwVisible() - 1 then first = target - vwVisible() + 1
+    if first = m.vwFirst then return false
+    m.vwFirst = first
+    render()
+    return true
+end function
+
+sub vwRender()
+    t = th()
+    drawHeading("Viewers on this TV", "Who appears in Who" + Chr(8217) + "s watching? here. What each can watch is set on the Home Server.")
+    m.vwList = vwBuild()
+    if m.vwFirst > m.vwList.Count() - 1 then m.vwFirst = 0
+    y = t.adminTop
+    rowH = 112
+    for i = 0 to m.vwList.Count() - 1
+        if i < m.vwFirst or i > m.vwFirst + vwVisible() - 1
+            m.items.Push({ btns: [], hidden: true })
+        else
+            u = m.vwList[i]
+            g = m.main.CreateChild("Group")
+            g.translation = [t.adminMainX, y]
+            makeBox(g, t.adminMainW, rowH, 20, t.panel)
+            av = makeAvatar(u.id, u.name, u.imageTag, 72)
+            g.appendChild(av)
+            av.translation = [20, 20]
+            if not u.shown then av.opacity = 0.5
+            btns = []
+            alwaysL = invalid
+            if u.isAdmin
+                alwaysL = makeLabel(g, "Always shown", 22, "regular", t.muted)
+            else
+                if u.signedIn then btns.Push(makeBtn(g, { kind: "secondary", text: "Forget sign-in", h: 68, size: 22, padX: 24 }))
+                btns.Push(vwToggleBtn(g, u.shown))
+                placeBtns(btns, t.adminMainW, rowH, 20)
+            end if
+            textW = t.adminMainW - 116 - 40
+            if btns.Count() > 0 then textW = btns[0].group.translation[0] - 116 - 24
+            if alwaysL <> invalid
+                rw = measureText("Always shown", 22, "regular")
+                alwaysL.translation = [t.adminMainW - 32 - rw, 0]
+                alwaysL.width = rw + 4
+                alwaysL.height = rowH
+                alwaysL.vertAlign = "center"
+                textW = t.adminMainW - 32 - rw - 24 - 116
+            end if
+            nl = makeLabel(g, u.name, 28, "semibold", t.text)
+            nl.translation = [116, 22]
+            nl.width = textW
+            sl = makeLabel(g, u.sub, 22, "regular", t.muted)
+            sl.translation = [116, 62]
+            sl.width = textW
+            m.items.Push({ btns: btns, viewer: u })
+            y = y + rowH + 16
+        end if
+    end for
+
+    ' Add Viewer, Change Admin PIN and Always ask, under the list.
+    g = m.main.CreateChild("Group")
+    g.translation = [t.adminMainX, y + 8]
+    btns = [makeBtn(g, { kind: "primary", icon: "plus", text: "Add Viewer", h: 72, size: 24, padX: 32 }), makeBtn(g, { kind: "secondary", text: "Change Admin PIN", h: 72, size: 24, padX: 32 })]
+    btns.Push(vwToggleBtn(g, readSetting("alwaysAsk", "false") = "true", "Always ask who" + Chr(8217) + "s watching", 72))
+    rowBtns(btns, 0, 0, 16)
+    m.items.Push({ btns: btns, actions: true })
+end sub
+
+' A button with a label and an on/off switch inside it.
+function vwToggleBtn(parent as object, isOn as boolean, text = "Shown here" as string, h = 68 as integer) as object
+    w = measureText(text, 24, "semibold") + 24 + 16 + 56 + 24
+    b = makeBtn(parent, { kind: "secondary", text: text, h: h, size: 24, padX: 24, w: w, align: "left" })
+    tg = makeToggle(b.group)
+    tg.group.translation = [w - 24 - 56, (h - 32) \ 2]
+    setToggle(tg, isOn)
+    return b
+end function
+
+sub vwOk(index as integer, col as integer)
+    if index < 0 or index > m.items.Count() - 1 then return
+    it = m.items[index]
+    if isTrue(it.actions)
+        if col = 0
+            m.top.navigate = { action: "addViewer", stay: true }
+        else if col = 1
+            m.top.navigate = { action: "adminPin", purpose: "change" }
+        else
+            if readSetting("alwaysAsk", "false") = "true" then writeSetting("alwaysAsk", "false") else writeSetting("alwaysAsk", "true")
+            render()
+        end if
+        return
+    end if
+    u = it.viewer
+    if u = invalid then return
+    forget = u.signedIn and col = 0
+    if forget
+        openConfirm("forget", "Forget " + u.name + Chr(8217) + "s sign-in?", u.name + " signs in again with Add Viewer to watch on this TV.", "Forget", u)
+        return
+    end if
+    writeViewerPick(u.id, not u.shown, u.name, u.imageTag)
+    render()
+end sub
+
+sub vwForget(u as object)
+    sessions = readSessions()
+    sessions.Delete(u.id)
+    writeSessions(sessions)
+    print "[Matinee] admin area: forgot a sign-in"
+    showToast("Forgot " + u.name + Chr(8217) + "s sign-in", "check")
+    m.col = 0
+    render()
+end sub

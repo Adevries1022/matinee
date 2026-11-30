@@ -342,6 +342,30 @@ function themeTokens(prefs as object) as object
     t.stateAvailable = t.ok
     t.stateArriving = t.accent
     t.stateRequestable = t.meta
+    ' The Admin PIN screen (the AdminPin board): the number pad at the right
+    ' with its keys, the four boxes the digits fill, and how dim the pad goes
+    ' during a PIN Pause.
+    t.pinPadX = 1144
+    t.pinPadY = 200
+    t.pinKeyW = 186
+    t.pinKeyH = 140
+    t.pinKeyGap = 20
+    t.pinKeyR = 24
+    t.pinBoxW = 88
+    t.pinBoxH = 104
+    t.pinBoxGap = 20
+    t.pinBoxR = 18
+    t.pinDimmed = 0.35
+    ' The Admin Area (the AdminArea board): its section list at the left and
+    ' the section at the right, whose rows start at adminTop.
+    t.adminNavX = 96
+    t.adminNavW = 420
+    t.adminNavRowH = 80
+    t.adminMainX = 600
+    t.adminMainW = 1224
+    t.adminTop = 280
+    ' The count on Approvals in the Admin Area's section list.
+    t.alert = "0xFF6B5AFF"
     ' The Profile Menu panel, at the top right.
     t.profileMenuW = 640
     t.profileRowH = 88

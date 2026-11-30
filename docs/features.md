@@ -5,8 +5,8 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 ## Features
 
 ### Watching
-- **Header menu:** the row at the top of Home, Search, Films and Shows: the Matinee mark, then Home, Search, Films and Shows, with your profile button at the right. Up from the top of a screen moves into it. For people who can approve Requests, the profile button shows how many are waiting.
-- **Profile Menu:** the profile button opens it: Theme & accessibility, Playback & Home (today's Settings), My requests (with the number waiting for approval), Activity (once Radarr or Sonarr is set up) and Switch Viewer. My requests and Activity move to their new places in later versions. The Watchlist is on Home, Films and Shows; Discover is on Search.
+- **Header menu:** the row at the top of Home, Search, Films and Shows: the Matinee mark, then Home, Search, Films and Shows, with your profile button at the right. Up from the top of a screen moves into it. For this TV's Admin, the profile button shows how many Requests wait for Approval.
+- **Profile Menu:** the profile button opens it: Theme & accessibility, Playback & Home (today's Settings), My requests (your own Requests; it moves to On its way in a later version), Admin Area (for this TV's Admin only, with the number of Requests waiting for Approval) and Switch Viewer. The Watchlist is on Home, Films and Shows; Discover is on Search.
 - **Home:** Up Next at the top: the one title you most likely want to play now (what you're in the middle of, else the next episode of a show you follow, else something that just arrived, else something on your Watchlist), with Resume or Play ("Play episode 10" for a new episode) and Details (Episodes for a show). It stays put while you move through the Rows below. Its Trailer Preview and Auto-play run only while its buttons are Focused. Optionally, staying on Up Next starts it: turn on "Start a title you stay on" in Playback & quality (off by default) and it plays when its trailer ends, or after 12 seconds if it has none, with a "Starting in 5" countdown first. The Rows are Continue watching, Just arrived (your own Requests that arrived, marked "You asked for it", then everything added since you last opened Matinee, or in the last day), On its way (your Requests that haven't arrived, with "Waiting for Approval" or "Downloading"; needs Seerr) and Watchlist; Next up, Picked for you, Highly rated and Collections are off until you turn them on. Show, hide and reorder them in Settings › Home.
 - **Films and Shows:** every film or show from all your libraries, as a grid of posters, eight to a row, each with its title on the art and its year and runtime (or seasons) under it. An Accent dot marks the ones you haven't watched. A bar under the Header menu shows how many titles match and has chips: **Sort** (Recently added, A
 - **Details:** seasons and episodes for shows, More like this for movies (similar titles from your library, then Seerr's recommendations you can request), and buttons for Watchlist, Start over (a movie you've started), Trailer and More. A movie's meta line says when it would end if you started it now ("Ends at 10:42 PM", from where you left off), following the TV's 12- or 24-hour clock.
@@ -25,33 +25,40 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 - **Trailer Preview:** stay on Up Next's buttons on Home for about 5 seconds and its trailer plays behind Up Next, shifted right so you can see it clearly, with sound (turn Trailer sound off in Playback & quality to start them muted). The header fades out while it plays.
 
 ### Requests and downloads
-- **Discover** is what Search shows before you type, once Matinee finds Seerr. Until an Administrator enters an address, it looks on port 5055 of the Jellyfin machine, then at seerr.home, seerr.lan, seerr.local and seerr, and keeps the first that answers. If the TV later can't look up Seerr's name (the home network's DNS hiccups), Matinee goes through the Jellyfin machine's address instead, without an error. Each person signs in to Seerr with their Jellyfin account (in Playback & Home › Servers & services), so requests are in their name. Discover has Rows of titles to request: Trending to request, Popular to request (films and shows that aren't on your Home Server yet) and Coming soon, then pills for Streaming services (Netflix, Prime Video, Disney+ and others in Seerr's region) and Genres (film and show genres in one list). No title shows twice. A pill opens a Discover category with a Hero for the Focused title. A streaming service's page is browsed like that service: popular, new and top rated series and movies, then Rows by genre, such as Crime series, Comedy movies, Anime, Documentaries, Kids and Reality TV, all on that service. A genre opens a page of popular, new, top rated and coming soon titles, mixed with Rows of that genre on each streaming service (On Netflix, On Hulu...) and by decade (From the 2010s, From the 2000s, From the '90s, Classics); a genre both films and shows have (Drama, Comedy...) shows each Row for both, then both on the first four services. Rows that Seerr has too few titles for are left out, and no title shows twice. OK on a title opens its Request Details: artwork, scores, the story and a Request button, with season pills and an Episodes Row (thumbnails for the picked season, or season 1 under All seasons; OK on an episode opens the Request Sheet for its season) for shows, More in this collection for a film in a series of films, and More like this below. Once it's requested, the Request Status shows where the button was.
-- **My requests** is in the Profile Menu. It's the one place for current requests. It lists your requests that aren't ready yet (waiting for approval, looking for a download, or downloading), with a progress bar for each download and, when a download is stuck, why ("Stalled: no connections", "Waiting to import"). The On its way Row on Home shows the same Requests.
-- **Approve and decline:** people whose Seerr account can manage requests see everyone's requests waiting for approval at the top of My requests, with Approve and Decline (Decline asks first). The number on the profile button, and on My requests in the Profile Menu, counts them.
+- **Discover** is what Search shows before you type, once Matinee finds Seerr. Until the Admin enters an address, it looks on port 5055 of the Jellyfin machine, then at seerr.home, seerr.lan, seerr.local and seerr, and keeps the first that answers. If the TV later can't look up Seerr's name (the home network's DNS hiccups), Matinee goes through the Jellyfin machine's address instead, without an error. Each person signs in to Seerr with their Jellyfin account (in Playback & Home › Servers & services), so requests are in their name. Discover has Rows of titles to request: Trending to request, Popular to request (films and shows that aren't on your Home Server yet) and Coming soon, then pills for Streaming services (Netflix, Prime Video, Disney+ and others in Seerr's region) and Genres (film and show genres in one list). No title shows twice. A pill opens a Discover category with a Hero for the Focused title. A streaming service's page is browsed like that service: popular, new and top rated series and movies, then Rows by genre, such as Crime series, Comedy movies, Anime, Documentaries, Kids and Reality TV, all on that service. A genre opens a page of popular, new, top rated and coming soon titles, mixed with Rows of that genre on each streaming service (On Netflix, On Hulu...) and by decade (From the 2010s, From the 2000s, From the '90s, Classics); a genre both films and shows have (Drama, Comedy...) shows each Row for both, then both on the first four services. Rows that Seerr has too few titles for are left out, and no title shows twice. OK on a title opens its Request Details: artwork, scores, the story and a Request button, with season pills and an Episodes Row (thumbnails for the picked season, or season 1 under All seasons; OK on an episode opens the Request Sheet for its season) for shows, More in this collection for a film in a series of films, and More like this below. Once it's requested, the Request Status shows where the button was.
+- **My requests** is in the Profile Menu. It lists your own requests that aren't ready yet (waiting for approval, looking for a download, or downloading), with a progress bar for each download and, when a download is stuck, why ("Stalled: no connections", "Waiting to import"). The On its way Row on Home shows the same Requests.
+- **Approve and decline** are in the Admin Area's Approvals (see below), for this TV's Admin when their Seerr account can manage requests.
 - **Just arrived:** when one of your requests arrives on the server, a message says so on whatever screen you're on (after the video, if you're watching one), and the title waits at the front of Just arrived on Home until you play it (or for 14 days).
 - **Report a problem:** on Request Details for a title that's on the server, report a video, audio or subtitle problem (for a show, with the season and episode) to whoever runs Seerr. Needs a Seerr account that can report issues.
 - **Request** opens the request sheet at the right: for a show, the seasons (all, the rest, or any of them; seasons already there are checked), **HD or 4K** (only when "Show 4K requests" is on and Seerr has a 4K server for that kind of title), how many requests you have left this week, and, for people who can, the server, quality profile and folder. "Request the collection" on a film lists the films in its collection to request together.
-- **Radarr and Sonarr** can be set up from Seerr: in Settings › Servers & services › Seerr, an Administrator whose Seerr account can manage Seerr's settings picks "Set up from Seerr". Matinee copies the address and API key Seerr uses and keeps the first address that answers from the TV. While Seerr is signed in, Radarr and Sonarr aren't listed in Servers & services until they're set up. They're optional: My Requests shows download progress through Seerr without them. They're listed for typing in by hand when Seerr isn't signed in or couldn't set them up.
-- **Activity** appears once Radarr or Sonarr is set up, with the download queue, what's coming up this week and storage space. Anyone can look; only an Administrator can remove a download. "Show queue on Home" adds a Row of downloads.
+- **Radarr and Sonarr** can be set up from Seerr: in Settings › Servers & services › Seerr (opened from the Admin Area's Services), the Admin, if their Seerr account can manage Seerr's settings picks "Set up from Seerr". Matinee copies the address and API key Seerr uses and keeps the first address that answers from the TV. While Seerr is signed in, Radarr and Sonarr aren't listed in Servers & services until they're set up. They're optional: My requests shows download progress through Seerr without them, and the Admin Area's Downloads needs them. They're listed for typing in by hand when Seerr isn't signed in or couldn't set them up.
+
+### Admin and Viewers
+- **The Admin** is the Jellyfin administrator who set up this TV (the first to sign in on a Home Server). At the end of Setup they choose a 4-digit **Admin PIN** for this TV. On a TV that had Matinee before, the first Jellyfin administrator to open the Admin Area becomes the Admin and chooses one then. Other Jellyfin administrators are ordinary Viewers here. Matinee keeps only a salted hash of the PIN, never the PIN.
+- **Admin PIN:** a number pad on screen; the remote's number buttons work too where Roku sends them, and Instant Replay deletes a digit. A wrong PIN shakes the boxes and says how many tries are left. After 5 wrong PINs in a row comes a 60-second **PIN Pause**: the pad dims until it ends, and everyone else can keep watching. **Forgot the PIN?** shows a Quick Connect code; once the Admin approves it on their phone, the TV asks for a new PIN.
+- **Admin Area**, from the Profile Menu after the PIN. Leaving locks it again. Four sections:
+  - **Approvals:** Requests waiting for Approval, oldest first, with the poster, what it is, and who asked when. Approve (Focused) or Decline (asks first; the title goes back to Requestable).
+  - **Downloads** (needs Radarr or Sonarr): what's downloading, with progress and why one is stuck. A stuck download offers **Try another copy** (drops it, blocks that release and searches for another); every download offers **Remove** (asks first; also removes it from the download client). Free space at the top right and what's coming up this week below. It refreshes on the interval set in Servers & services.
+  - **Services:** the home and away addresses, Seerr, Radarr and Sonarr with a status dot and how fast each answered. Test checks again; Change or Add opens Settings › Servers & services, unlocked for the Admin.
+  - **Viewers on this TV:** everyone in the Household. Shown here decides who appears on Who's watching (the Admin always does; by default, whoever has signed in on this TV). Forget sign-in signs a Viewer out of this TV. Below: Add Viewer, Change Admin PIN (current PIN, new PIN, new PIN again) and Always ask who's watching.
 
 ### Settings
 | Section | What's there | Who can change it |
 |---|---|---|
-| Servers & services | Jellyfin, Seerr, Radarr and Sonarr, the away address, Test connection, Add another server | Administrators. Each person controls their own Seerr sign-in, bitrate and Direct play |
+| Servers & services | Jellyfin, Seerr, Radarr and Sonarr, the away address, Test connection, Add another server | The Admin, opened from the Admin Area's Services (or during Setup). Each person controls their own Seerr sign-in, bitrate and Direct play |
 | Themes | Six Themes, five Accents or the Theme's default, Larger text, Portrait posters | Each person, for themselves |
 | Home | Show, hide and reorder Home's Rows (Continue watching, Just arrived, On its way, Watchlist, Next up, Picked for you, Highly rated, Collections), Reset to default | Each person, for themselves |
-| Users | Switch user, Manage profiles, Sign out | Anyone |
-| Users | Always show Who's watching | Administrators |
+| Users | Switch user, Sign out | Anyone |
 | Playback & quality | Bitrate, Direct play, Trailer previews, Trailer sound, playing the next episode automatically, Skip intros automatically, Ask if you're still watching | Each person, for themselves |
 | Subtitles | On, off or the server's default, and a preferred language | Each person, for themselves |
 | About this device | Matinee, Roku and server details | View only |
 
 ### Servers and sign-ins
 - **Connect** finds servers on your network, takes a typed address, or signs you in with Quick Connect on the server you highlighted or entered.
-- Sign-ins are saved separately for each server. Manage profiles on Who's watching forgets one.
-- **Who's watching?** opens at start when more than one person could be watching, or every time if "Always show Who's watching" is on.
+- Sign-ins are saved separately for each server. The Admin forgets one in Viewers on this TV.
+- **Who's watching?** shows the Viewers the Admin picks, with a lock on the Admin (switching to them needs the Admin PIN), then **Add Viewer**: the new Viewer enters the code shown in Quick Connect on their phone, once (or uses a username and password). It opens at start when more than one Viewer is shown, or every time if the Admin turned on "Always ask who's watching".
 - An **away address** belongs to one server and is tried at start when that server's main address doesn't answer.
-- After an Administrator first signs in to a server, an optional step offers to set up the other services.
+- After an Administrator first signs in to a server, an optional step offers to set up the other services, then they choose the Admin PIN.
 
 ## Remote controls
 
@@ -71,7 +78,7 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 ### Home
 | Where | Button | What it does |
 |---|---|---|
-| Any Row | OK | Opens details (or Activity, for a download). Play on the remote plays it, picking up where you left off |
+| Any Row | OK | Opens details. Play on the remote plays it, picking up where you left off |
 | Any Row or Search result | Hold OK, or * | Opens Title Options |
 | Details, on a button | * | Opens Title Options for the title |
 | Details, on an episode | Hold OK, or * | Opens Title Options for that episode |
@@ -114,13 +121,19 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 | Search, on Discover | OK on a title / on a pill | Opens Request Details (Detail for an available title) / opens that Discover category |
 | Search, on Discover | Left or Up from the first Row | Returns to the keys / moves to the search bar |
 | Search, on Discover | Back | Jumps to the first Card, then returns to the keys |
-| Requests, Activity | Up from the top | Moves to the filters or tabs |
 | Discover category | OK | Opens Detail for an available title, or Request Details for one you can ask for. Back returns to Search |
-| Activity | OK | Administrators: asks before removing the download |
+| Admin Area, on the sections | Up / Down | Shows another section. Up from Approvals moves to Leave Admin Area |
+| Admin Area, on the sections | Right or OK / Back | Goes into the section / leaves the Admin Area |
+| Admin Area, in a section | Up / Down, Left / Right, then OK | Moves between rows and their buttons, then presses one. Left from the first button returns to the sections |
+| Admin Area, in a section | Back | Returns to the sections |
+| Admin PIN | Arrows, then OK, or the remote's number buttons | Types a digit; Delete (or Instant Replay) removes one |
+| Admin PIN | Left from the pad | Moves to Forgot the PIN? (and Switch Viewer) |
+| Admin PIN, Forgot the PIN? | Back, or OK on Back to the PIN | Returns to the PIN |
+| Admin PIN | Back | Goes back without the PIN |
 | Settings | Right or OK / Left or Back | Goes into a section / back out (Themes opens with OK) |
 | Settings, on a value | OK | Changes it to the next choice, or opens the keyboard |
 | Settings › Home, on a Row | OK / Rewind or Fast-forward | Shows or hides it / moves it up or down |
-| Who's watching? | Down | Moves to Manage profiles |
+| Who's watching? | Left / Right, then OK | Picks a Viewer (the Admin asks for the Admin PIN), or Add Viewer |
 | Who's watching? | * | Changes server (anyone can) |
 | Connect | Right or OK / Left or Back | Goes into a method / back to the list |
 | Connect, on the list of methods | Back | Cancels if you opened it from inside Matinee; otherwise exits |
@@ -154,7 +167,9 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 - **Self-signed certificates** are accepted for API calls only, and are allowed by default (turn "Allow self-signed certificates" off on Connect to refuse them). The Roku loads video and artwork itself, so those need a certificate it trusts.
 - **Trailers** are only those stored on your Jellyfin server; online trailer links aren't played. Trailarr can download trailers for your library.
 - **Downloads can't be paused**, because Radarr and Sonarr can't pause them. Removing one also removes it from the download client.
-- **Administrator-only settings don't lock the TV:** anyone can change the server from Who's watching.
+- **The Admin PIN doesn't lock everything:** anyone can still change the server from Who's watching.
+- **Remote number buttons** on the Admin PIN only work where Roku passes them to apps; the on-screen pad always works.
+- **Phone Link** isn't built yet, so adding or changing a service from the Admin Area opens Settings › Servers & services.
 - **View only:** which libraries are shown, Radarr and Sonarr's quality profile and root folder, and Seerr's auto-approve.
 - The seek bar doesn't show what's buffered. Thumbnails show while seeking only when Jellyfin has made trickplay images for the library (Jellyfin 10.9 and newer).
 - Subtitle size and style come from the Roku's own captions settings.

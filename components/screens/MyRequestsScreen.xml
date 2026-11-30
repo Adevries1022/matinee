@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- My requests: the signed-in User's Seerr requests that aren't ready yet,
-     with download progress and why one is stuck; for people who can
-     approve, everyone's requests waiting for approval; and what's ready
+     with download progress and why one is stuck, and what's ready
      to watch but not played yet. -->
 <component name="MyRequestsScreen" extends="Group">
   <interface>
@@ -16,7 +15,6 @@
     <Group id="layer" />
     <Group id="list" />
     <Group id="sink" focusable="true" />
-    <Group id="modal" visible="false" />
     <Timer id="poll" repeat="true" duration="30" />
   </children>
 </component>

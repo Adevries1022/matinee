@@ -207,10 +207,10 @@ function isSeerrCard(c as object) as boolean
     return Left(c.itemType, 6) = "seerr-"
 end function
 
-' Titles the Hero can play: not downloads, Seerr titles or collections.
+' Titles the Hero can play: not Seerr titles or collections.
 function heroPlayable(c as object) as boolean
     k = c.itemType
-    return k <> "download" and k <> "BoxSet" and not isSeerrCard(c)
+    return k <> "BoxSet" and not isSeerrCard(c)
 end function
 
 ' Up Next's buttons: Play (Resume, or "Play episode 10" for a new episode)
@@ -353,29 +353,11 @@ sub loadHome()
         else if rid = "rated"
             defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "CommunityRating", "SortOrder": "Descending" }) })
         end if
-        if rid = "resume" then defs.Append(queueDefs())
     end for
     defs.Push({ title: "", path: "/Shows/NextUp", landscape: true, kind: "upNextEpisode", hidden: true, action: "play", query: baseQuery({ "Limit": "1" }) })
     defs.Push({ title: "", path: "/Items", landscape: true, kind: "upNextAny", hidden: true, action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random", "Limit": "1", "Filters": "IsUnplayed" }) })
     fetchRows(defs)
 end sub
-
-' "Show queue on Home" in Servers & services adds what Radarr/Sonarr are downloading.
-function queueDefs() as object
-    defs = []
-    for each n in ["radarr", "sonarr"]
-        if arrReady(n) and readSetting(n + "ShowQueue", "false") = "true"
-            title = "Downloading movies"
-            q = { "pageSize": "24", "includeMovie": "true" }
-            if n = "sonarr"
-                title = "Downloading shows"
-                q = { "pageSize": "24", "includeSeries": "true", "includeEpisode": "true" }
-            end if
-            defs.Push({ title: title, arr: n, path: "/queue", landscape: true, kind: "", action: "activity", query: q })
-        end if
-    end for
-    return defs
-end function
 
 ' The Rows Home shows now, in order. On its way counts only while Seerr is
 ' signed in.
@@ -491,8 +473,6 @@ sub fetchRows(defs as object)
             seerrListFetch({ gen: m.gen, row: i })
         else if isTrue(d.seerr)
             seerrRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
-        else if d.arr <> invalid
-            arrRequest(d.arr, d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
         else
             path = d.path
             if d.kind = "resume" then path = resumePath()
@@ -782,8 +762,6 @@ function rowCards() as object
             for each it in items
                 if d.kind = "onitsway" or d.kind = "seerrlist"
                     c = it
-                else if d.arr <> invalid
-                    c = queueToContent(arrQueueInfo(it, d.arr))
                 else if isTrue(d.seerr)
                     c = seerrCardFor(it)
                 else
@@ -890,12 +868,10 @@ sub onItemSelected(event as object)
 end sub
 
 ' OK opens Details from every Row, so it's never out of reach; Play on the
-' remote plays or resumes the Focused title. Downloads open Activity.
+' remote plays or resumes the Focused title.
 ' Holding OK opens Title Options instead.
 sub cardTapped(c as object)
-    if c.itemType = "download"
-        openItem(c, "activity")
-    else if isSeerrCard(c)
+    if isSeerrCard(c)
         m.top.navigate = seerrNav(c)
     else
         openItem(c, "details")
@@ -941,27 +917,8 @@ function titlesText(n as integer) as string
     return n.ToStr() + " titles"
 end function
 
-' A Radarr/Sonarr download as a Card on Home.
-function queueToContent(q as object) as object
-    t = th()
-    c = newContent()
-    c.itemType = "download"
-    c.heading = q.title
-    c.title = q.title
-    c.subtitle = q.stateLabel + " " + Chr(183) + " " + Int(q.pct * 100).ToStr() + "%"
-    c.description = q.detail
-    c.HDPosterUrl = q.image
-    c.backdropUrl = q.image
-    c.progress = q.pct
-    c.cardW = t.landW
-    c.cardH = t.landH
-    return c
-end function
-
 sub openItem(c as object, action as string)
-    if action = "activity"
-        m.top.navigate = { action: "activity" }
-    else if action = "play" and c.itemType <> "Series"
+    if action = "play" and c.itemType <> "Series"
         m.top.navigate = { action: "play", itemId: c.itemId, startSeconds: c.resumeSeconds }
     else if action = "play"
         playSeries(c.itemId)
@@ -979,10 +936,6 @@ end sub
 sub heroButton(index as integer)
     c = m.heroItem
     if c = invalid then return
-    if c.itemType = "download"
-        m.top.navigate = { action: "activity" }
-        return
-    end if
     if index < 0 or index >= m.heroActions.Count() then return
     action = m.heroActions[index]
     if isSeerrCard(c)

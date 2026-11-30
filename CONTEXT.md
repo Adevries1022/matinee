@@ -30,7 +30,7 @@ A Viewer's sign-in kept on this TV for one Home Server, so they can pick their n
 _Avoid_: Session, saved profile
 
 **Who's Watching**:
-The screen where the person watching picks which Viewer they are. It appears only when more than one Viewer is on this TV, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN; any other switch is free.
+The screen where the person watching picks which Viewer they are. It shows the Viewers the Admin picks in Viewers on this TV (by default, those signed in on this TV), with a lock on the Admin, then Add Viewer, which signs a new Viewer in once with a Quick Connect code. It appears only when more than one Viewer is shown, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN; any other switch is free.
 _Avoid_: Profile picker, user select
 
 ### Admin
@@ -39,15 +39,15 @@ _Avoid_: Profile picker, user select
 The three steps the Admin goes through once per TV: find the Home Server, sign in with Quick Connect, find Seerr, ending with choosing the Admin PIN. Only a Jellyfin administrator can finish it.
 _Avoid_: Onboarding, install, connect
 
-**Admin PIN** (Redesign):
+**Admin PIN**:
 The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
 _Avoid_: Password, passcode, parental PIN
 
-**PIN Pause** (Redesign):
+**PIN Pause**:
 The 60-second wait after 5 wrong Admin PINs in a row. It never locks the Admin out for good. A forgotten Admin PIN is reset with the Admin's Quick Connect approval.
 _Avoid_: Lockout, ban
 
-**Admin Area** (Redesign):
+**Admin Area**:
 The PIN-protected part of the app with four sections: Approvals, Downloads, Services and Viewers on this TV. None of its controls appear anywhere else, not even greyed out.
 _Avoid_: Settings, dashboard, admin panel
 
@@ -55,7 +55,7 @@ _Avoid_: Settings, dashboard, admin panel
 The Admin accepting a Request in the Admin Area's Approvals, so the Title can start arriving. Approve is Focused, with Decline beside it.
 _Avoid_: Confirmation, review
 
-**Downloads** (Redesign):
+**Downloads**:
 The Admin Area section that replaces the Activity screen: what Radarr and Sonarr are downloading, what's coming up this week, and free space. Each download offers Try another copy (drop it, block that release and search for another) and Remove (also removes it from the download client). There's no Pause, because Radarr and Sonarr can't pause downloads.
 _Avoid_: Activity, queue screen
 

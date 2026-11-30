@@ -7,6 +7,7 @@
   <script type="text/brightscript" uri="MainScene.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/WatchlistFetch.bs" />
   <children>

@@ -5,11 +5,14 @@
 <component name="SettingsScreen" extends="Group">
   <interface>
     <field id="setup" type="boolean" />
+    <!-- Opened from the Admin Area, so the whole TV's services can change. -->
+    <field id="unlocked" type="boolean" />
     <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="SettingsScreen.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/HomeRows.bs" />
   <children>

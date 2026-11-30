@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The Admin PIN (the AdminPin board): entering it to open the Admin Area
+     or switch to the Admin, choosing one, changing it in three steps, and
+     resetting a forgotten one with the Admin's Quick Connect approval. -->
+<component name="AdminPinScreen" extends="Group">
+  <interface>
+    <!-- job: { purpose: "area" | "switch" | "setup" | "change", user } where
+         user is the Admin's Viewer entry when switching to them. -->
+    <field id="job" type="assocarray" onChange="start" />
+    <field id="closed" type="boolean" onChange="onClosed" />
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="AdminPinScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
+  <children>
+    <Group id="layer" />
+    <Group id="pinDots" />
+    <Group id="codeHost" />
+    <Group id="pad" />
+    <Animation id="shake" duration="0.42" repeat="false" easeFunction="linear">
+      <Vector2DFieldInterpolator id="shakeMove" key="[0.0, 0.2, 0.4, 0.6, 0.8, 1.0]" fieldToInterp="pinDots.translation" />
+    </Animation>
+    <Timer id="tick" duration="1" repeat="true" />
+    <Timer id="poll" duration="3" repeat="true" />
+  </children>
+</component>

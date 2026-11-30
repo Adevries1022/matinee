@@ -9,6 +9,7 @@
   </interface>
   <script type="text/brightscript" uri="ProfileMenu.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <children>
     <Group id="layer" />

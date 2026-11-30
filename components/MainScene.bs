@@ -159,30 +159,22 @@ sub onPublicUsers(event as object)
         return
     end if
 
-    ' Count everyone who could be watching: listed Users plus saved sign-ins.
-    everyone = {}
-    if res.ok and isValid(res.data)
-        if type(res.data) = "roArray"
-            for each u in res.data
-                everyone[safeStr(u.Id)] = true
-            end for
-        end if
-    end if
+    ' Count the Viewers Who's watching would show (the Admin picks them).
+    publicUsers = invalid
+    if res.ok then publicUsers = res.data
+    shown = whoViewers(publicUsers)
     sessions = readSessions()
-    for each id in sessions
-        everyone[id] = true
-    end for
 
     reg = CreateObject("roRegistrySection", "Marquee")
     last = ""
     if reg.Exists("lastUserId") then last = reg.Read("lastUserId")
     alwaysAsk = false
     if reg.Exists("alwaysAsk") then alwaysAsk = (reg.Read("alwaysAsk") = "true")
-    ' Who's Watching appears when more than one User could be watching,
-    ' or every time if an Administrator chose "Always ask".
+    ' Who's Watching appears when more than one Viewer is shown on it, or
+    ' every time if the Admin chose "Always ask who's watching".
     ' A deep link plays for the last User without asking who's watching.
     linked = (m.pendingLink <> invalid and last <> "" and sessions.DoesExist(last))
-    if linked or (not alwaysAsk and last <> "" and sessions.DoesExist(last) and everyone.Count() <= 1)
+    if linked or (not alwaysAsk and last <> "" and sessions.DoesExist(last) and shown.Count() <= 1)
         useSession(last)
     else
         showWho("")
@@ -234,6 +226,20 @@ sub startUser(admin as boolean)
         m.offerServices = false
         return
     end if
+    ' The Jellyfin administrator who sets up this TV becomes its Admin, and
+    ' ends Setup by choosing the Admin PIN (under the services step, so it
+    ' comes last).
+    if admin and isTrue(m.setupSignIn) and not adminClaimed()
+        s0 = readSessions()[m.global.userId]
+        tag = ""
+        if s0 <> invalid then tag = safeStr(s0.imageTag)
+        claimAdmin(m.global.userId, m.global.userName, tag)
+        print "[Matinee] this Viewer is now the TV's Admin"
+        pinScreen = CreateObject("roSGNode", "AdminPinScreen")
+        pushScreen(pinScreen)
+        pinScreen.job = { purpose: "setup" }
+    end if
+    m.setupSignIn = false
     ' Step 3 of setup, once per server, for an Administrator who just signed in.
     if admin and m.offerServices and readSetting("servicesOffered_" + sessionsKey(), "") = ""
         writeSetting("servicesOffered_" + sessionsKey(), "true")
@@ -505,9 +511,10 @@ sub setOnItsWay(results as object)
     m.global.onItsWay = list
 end sub
 
-' Everyone's Requests waiting for approval, for people who can approve.
+' Everyone's Requests waiting for Approval, for the Admin when their Seerr
+' account can approve.
 sub checkPending()
-    if not seerrCanManage(m.global.seerrPerms)
+    if not isTvAdmin() or not seerrCanManage(m.global.seerrPerms)
         m.global.requestsPending = 0
         return
     end if
@@ -920,9 +927,27 @@ sub navigateTo(nav as dynamic)
     else if a = "myrequests"
         popTo(1)
         pushScreen(CreateObject("roSGNode", "MyRequestsScreen"))
-    else if a = "activity"
-        popTo(1)
-        pushScreen(CreateObject("roSGNode", "ActivityScreen"))
+    else if a = "adminArea"
+        openAdminPin({ purpose: "area" })
+    else if a = "adminPin"
+        openAdminPin({ purpose: nav.purpose, user: nav.user })
+    else if a = "pinPassed"
+        onPinPassed(nav)
+    else if a = "pinSwitchViewer"
+        popScreen(false)
+        pushScreen(CreateObject("roSGNode", "WhoScreen"))
+    else if a = "adminSettings"
+        st = CreateObject("roSGNode", "SettingsScreen")
+        st.unlocked = true
+        pushScreen(st)
+    else if a = "addViewer"
+        sv = CreateObject("roSGNode", "SignInScreen")
+        sv.mode = "addViewer"
+        sv.stay = isTrue(nav.stay)
+        pushScreen(sv)
+        sv.user = { id: "", name: "", imageTag: "", hasPassword: true }
+    else if a = "viewerAdded"
+        onViewerAdded(nav)
     else if a = "series" or a = "movies"
         popTo(1)
         lib = CreateObject("roSGNode", "LibraryScreen")
@@ -981,6 +1006,7 @@ function screenLabel(s as object) as string
     end if
     if kind = "SearchScreen" then return "Search"
     if kind = "MyRequestsScreen" then return "My requests"
+    if kind = "AdminAreaScreen" then return "Admin Area"
     if kind = "DiscoverCategoryScreen" then return safeStr(s.category.name)
     if kind = "DetailsScreen" or kind = "RequestDetailsScreen" then return "Back"
     return "Back"
@@ -1029,6 +1055,7 @@ sub onUserChosen(u as object)
 end sub
 
 sub onQuickConnected(nav as object)
+    m.setupSignIn = true
     clearStack()
     saveServer(nav)
     onAuthenticated(nav)
@@ -1037,12 +1064,53 @@ end sub
 sub onAuthenticated(nav as object)
     m.offerServices = true
     sessions = readSessions()
+    ' The first sign-in on this Home Server is part of Setup.
+    if sessions.Count() = 0 then m.setupSignIn = true
     sessions[nav.userId] = { token: nav.token, name: nav.userName, imageTag: safeStr(nav.imageTag) }
     writeSessions(sessions)
     m.global.token = nav.token
     m.global.userId = nav.userId
     m.global.userName = nav.userName
     startUser(isTrue(nav.isAdmin))
+end sub
+
+' ---------- The Admin PIN and the Admin Area ----------
+
+' job: { purpose: "area" | "switch" | "change", user }
+sub openAdminPin(job as object)
+    p = CreateObject("roSGNode", "AdminPinScreen")
+    pushScreen(p)
+    p.job = job
+end sub
+
+' The right PIN (or a new one) was entered: carry on with what it was for.
+sub onPinPassed(nav as object)
+    purpose = safeStr(nav.purpose)
+    popScreen(false)
+    if purpose = "area"
+        pushScreen(CreateObject("roSGNode", "AdminAreaScreen"))
+    else if purpose = "switch" and nav.user <> invalid
+        onUserChosen(nav.user)
+    else
+        top = m.stack.Peek()
+        if top <> invalid then top.setFocus(true)
+    end if
+end sub
+
+' Add Viewer: save the new Viewer's sign-in. From Who's watching they start
+' watching; from the Admin Area the Admin stays where they were.
+sub onViewerAdded(nav as object)
+    picks = readViewerPicks()
+    if picks.DoesExist(nav.userId) then writeViewerPick(nav.userId, true, nav.userName, safeStr(nav.imageTag))
+    if not isTrue(nav.stay)
+        onAuthenticated(nav)
+        return
+    end if
+    sessions = readSessions()
+    sessions[nav.userId] = { token: nav.token, name: nav.userName, imageTag: safeStr(nav.imageTag) }
+    writeSessions(sessions)
+    popScreen()
+    showToast(nav.userName + " can now pick their name in Who" + Chr(8217) + "s watching", "check", 4)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean

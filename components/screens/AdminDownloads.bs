@@ -1,0 +1,354 @@
+' The Admin Area's Downloads (it replaces the Activity screen): what Radarr
+' and Sonarr are downloading, with progress and why one is stuck, Try another
+' copy on a stuck one (drop it, block that release and search again) and
+' Remove (also from the download client, after asking). Free space at the
+' top right, and what's coming up this week below. Radarr and Sonarr can't
+' pause a download, so there's no Pause. Part of AdminAreaScreen.
+
+sub dlInit()
+    m.dlQueue = {}
+    m.dlCal = {}
+    m.dlDisks = {}
+    m.dlRows = []
+    m.dlFirst = 0
+    m.dlLoaded = false
+    m.poll.duration = safeInt(readSetting("arrRefresh", "30"))
+    if m.poll.duration < 15 then m.poll.duration = 30
+end sub
+
+function dlServices() as object
+    list = []
+    for each n in ["radarr", "sonarr"]
+        if arrReady(n) then list.Push(n)
+    end for
+    return list
+end function
+
+sub dlLoad()
+    dlLoadQueue()
+    now = CreateObject("roDateTime")
+    startIso = Left(now.ToISOString(), 10)
+    later = CreateObject("roDateTime")
+    later.FromSeconds(now.AsSeconds() + 7 * 86400)
+    endIso = Left(later.ToISOString(), 10)
+    for each n in dlServices()
+        q = { "start": startIso, "end": endIso }
+        if n = "sonarr" then q.includeSeries = "true"
+        arrRequest(n, "/calendar", q, "onDlCalendar", "GET", invalid, n)
+        arrRequest(n, "/diskspace", {}, "onDlDisks", "GET", invalid, n)
+    end for
+end sub
+
+sub dlLoadQueue()
+    for each n in dlServices()
+        q = { "pageSize": "50" }
+        if n = "radarr"
+            q.includeMovie = "true"
+        else
+            q.includeSeries = "true"
+            q.includeEpisode = "true"
+        end if
+        arrRequest(n, "/queue", q, "onDlQueue", "GET", invalid, n)
+    end for
+end sub
+
+sub onDlQueue(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    n = safeStr(res.tag)
+    list = []
+    if res.ok and isValid(res.data)
+        recs = res.data.records
+        if not isValid(recs) and type(res.data) = "roArray" then recs = res.data
+        if isValid(recs)
+            for each r in recs
+                list.Push(dlRow(r, n))
+            end for
+        end if
+    end if
+    m.dlQueue[n] = list
+    m.dlLoaded = true
+    dlRedraw()
+end sub
+
+' One queue record as { id, name, title, sub, pct, status, statusColor,
+' barColor, stuck }.
+function dlRow(r as object, n as string) as object
+    t = th()
+    info = arrQueueInfo(r, n)
+    title = ""
+    sub1 = ""
+    if n = "radarr"
+        if isValid(r.movie) then title = safeStr(r.movie.title)
+        sub1 = "Film"
+        if info.quality <> "" then sub1 = sub1 + " " + Chr(183) + " " + info.quality
+    else
+        if isValid(r.series) then title = safeStr(r.series.title)
+        ep = r.episode
+        if isValid(ep)
+            sub1 = "S" + safeInt(ep.seasonNumber).ToStr() + " " + Chr(183) + " E" + safeInt(ep.episodeNumber).ToStr()
+            if safeStr(ep.title) <> "" then sub1 = sub1 + " " + safeStr(ep.title)
+        end if
+    end if
+    if title = "" then title = safeStr(r.title)
+    pctText = Int(info.pct * 100).ToStr() + "%"
+    why = arrStuckReason(r)
+    stuck = (info.state = "stalled") or (why <> "" and stuckColor(why) = t.error)
+    status = ""
+    color = t.soft
+    bar = t.accent
+    if stuck
+        if why = "" then why = "no working source"
+        status = "Couldn" + Chr(8217) + "t finish " + Chr(183) + " " + why
+        color = t.error
+        bar = t.error
+    else if info.state = "downloading"
+        status = pctText
+        tl = arrTimeLeft(safeStr(r.timeleft))
+        if tl <> "" then status = status + " " + Chr(183) + " " + tl
+    else if info.state = "importing"
+        status = "Importing to the library"
+        color = t.ok
+        bar = t.ok
+    else
+        status = "Waiting " + Chr(183) + " " + pctText
+        if why <> "" then status = why + " " + Chr(183) + " " + pctText
+        color = t.muted
+    end if
+    return { id: info.id, name: n, source: info.source, title: title, sub: sub1, pct: info.pct, status: status, statusColor: color, barColor: bar, stuck: stuck }
+end function
+
+sub onDlCalendar(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    n = safeStr(res.tag)
+    list = []
+    if res.ok and type(res.data) = "roArray"
+        for each it in res.data
+            if n = "sonarr"
+                title = ""
+                if isValid(it.series) then title = safeStr(it.series.title)
+                what = title + " S" + safeInt(it.seasonNumber).ToStr() + " " + Chr(183) + " E" + safeInt(it.episodeNumber).ToStr()
+                list.Push({ when: safeStr(it.airDateUtc), what: what })
+            else
+                ' A Film's next release in the week: digital, physical, then cinemas.
+                when = ""
+                for each k in ["digitalRelease", "physicalRelease", "inCinemas"]
+                    v = safeStr(it[k])
+                    if when = "" and v <> "" and dlInWeek(v) then when = v
+                end for
+                if when <> "" then list.Push({ when: when, what: safeStr(it.title) })
+            end if
+        end for
+    end if
+    m.dlCal[n] = list
+    dlRedraw()
+end sub
+
+function dlInWeek(iso as string) as boolean
+    d = CreateObject("roDateTime")
+    d.FromISO8601String(iso)
+    diff = d.AsSeconds() - adminNow()
+    return diff > -86400 and diff < 8 * 86400
+end function
+
+sub onDlDisks(event as object)
+    res = event.getData()
+    if m.top.closed then return
+    n = safeStr(res.tag)
+    list = []
+    if res.ok and type(res.data) = "roArray"
+        for each dsk in res.data
+            list.Push({ free: dsk.freeSpace * 1#, total: dsk.totalSpace * 1# })
+        end for
+    end if
+    m.dlDisks[n] = list
+    dlRedraw()
+end sub
+
+sub dlRedraw()
+    if sectionKey() = "downloads" then render()
+end sub
+
+' "The Saltmarsh S3 · E1, Friday · Small Hours S4 · E1, Sunday"
+function dlComingText() as string
+    items = []
+    for each n in dlServices()
+        c = m.dlCal[n]
+        if c <> invalid then items.Append(c)
+    end for
+    if items.Count() = 0 then return "Nothing scheduled."
+    items.SortBy("when")
+    days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    parts = []
+    for each it in items
+        if parts.Count() < 6
+            d = CreateObject("roDateTime")
+            d.FromISO8601String(it.when)
+            d.ToLocalTime()
+            parts.Push(it.what + ", " + days[d.GetDayOfWeek()])
+        end if
+    end for
+    return parts.Join(" " + Chr(183) + " ")
+end function
+
+' Every disk once (Radarr and Sonarr often see the same one under another
+' path, so disks of the same size count once), small system disks left out.
+function dlSpace() as object
+    seen = {}
+    free = 0#
+    total = 0#
+    for each n in dlServices()
+        list = m.dlDisks[n]
+        if list <> invalid
+            for each dsk in list
+                k = formatBytes(dsk.total)
+                if not seen.DoesExist(k) and dsk.total > 50000000000#
+                    seen[k] = true
+                    free = free + dsk.free
+                    total = total + dsk.total
+                end if
+            end for
+        end if
+    end for
+    return { free: free, total: total }
+end function
+
+function dlVisible() as integer
+    return 5
+end function
+
+function dlScroll() as boolean
+    first = m.dlFirst
+    if m.row < first then first = m.row
+    if m.row > first + dlVisible() - 1 then first = m.row - dlVisible() + 1
+    if first = m.dlFirst then return false
+    m.dlFirst = first
+    render()
+    return true
+end function
+
+sub dlRender()
+    t = th()
+    drawHeading("Downloads", "Everything that" + Chr(8217) + "s Arriving, from Radarr and Sonarr.")
+    services = dlServices()
+    if services.Count() = 0
+        drawNote(t.adminTop, "Radarr and Sonarr aren" + Chr(8217) + "t set up", "Add them in Services to see downloads here.")
+        return
+    end if
+
+    ' Free space, at the top right.
+    sp = dlSpace()
+    if sp.total > 0
+        x = t.adminMainX + t.adminMainW - 420
+        fl = makeLabel(m.main, "Free space", 24, "regular", t.text)
+        fl.translation = [x, 180]
+        vl = makeLabel(m.main, formatBytes(sp.free) + " of " + formatBytes(sp.total), 24, "semibold", t.text)
+        vl.translation = [x, 180]
+        vl.width = 420
+        vl.horizAlign = "right"
+        makeBox(m.main, 420, 12, 6, t.raised).translation = [x, 222]
+        used = (sp.total - sp.free) / sp.total
+        color = t.meta
+        if used > 0.85 then color = t.error
+        if used > 0.02 then makeBox(m.main, Int(420 * used), 12, 6, color).translation = [x, 222]
+    end if
+
+    rows = []
+    for each n in services
+        q = m.dlQueue[n]
+        if q <> invalid then rows.Append(q)
+    end for
+    m.dlRows = rows
+    y = t.adminTop
+    if not m.dlLoaded
+        drawNote(y, "Loading" + Chr(8230), "Asking Radarr and Sonarr what" + Chr(8217) + "s downloading.")
+        y = y + 150 + 24
+    else if rows.Count() = 0
+        drawNote(y, "Nothing downloading", "Titles show here while Radarr or Sonarr fetch them.")
+        y = y + 150 + 24
+    end if
+    if m.dlFirst > rows.Count() - 1 then m.dlFirst = 0
+    rowH = 108
+    for i = 0 to rows.Count() - 1
+        if i < m.dlFirst or i > m.dlFirst + dlVisible() - 1
+            m.items.Push({ btns: [], hidden: true })
+        else
+            it = rows[i]
+            g = m.main.CreateChild("Group")
+            g.translation = [t.adminMainX, y]
+            makeBox(g, t.adminMainW, rowH, 20, t.panel)
+            btns = []
+            if it.stuck then btns.Push(makeBtn(g, { kind: "primary", text: "Try another copy", h: 68, size: 24, padX: 28 }))
+            btns.Push(makeBtn(g, { kind: "secondary", text: "Remove", h: 68, size: 24, padX: 28 }))
+            placeBtns(btns, t.adminMainW, rowH, 20)
+            tw = measureText(it.title, 28, "semibold")
+            if tw > 560 then tw = 560
+            tl = makeLabel(g, it.title, 28, "semibold", t.text)
+            tl.translation = [28, 14]
+            tl.width = tw + 4
+            sl = makeLabel(g, it.sub, 22, "regular", t.muted)
+            sl.translation = [28 + tw + 16, 18]
+            sl.width = 360
+            makeBox(g, 520, 8, 4, t.raised).translation = [28, 68]
+            if it.pct > 0.01 then makeBox(g, Int(520 * it.pct), 8, 4, it.barColor).translation = [28, 68]
+            st = makeLabel(g, it.status, 22, "regular", it.statusColor)
+            st.translation = [564, 56]
+            st.height = 32
+            st.vertAlign = "center"
+            st.width = btns[0].group.translation[0] - 564 - 20
+            m.items.Push({ btns: btns, dl: it })
+            y = y + rowH + 20
+        end if
+    end for
+
+    ' Coming up this week, under the downloads.
+    g = m.main.CreateChild("Group")
+    g.translation = [t.adminMainX, y]
+    makeOutline(g, t.adminMainW, 88, 20, t.raised)
+    hw = measureText("Coming up this week", 24, "semibold")
+    hl = makeLabel(g, "Coming up this week", 24, "semibold", t.text)
+    hl.translation = [28, 0]
+    hl.height = 88
+    hl.vertAlign = "center"
+    cl = makeLabel(g, dlComingText(), 22, "regular", t.meta)
+    cl.translation = [28 + hw + 20, 0]
+    cl.width = t.adminMainW - 28 - hw - 20 - 28
+    cl.height = 88
+    cl.vertAlign = "center"
+end sub
+
+sub dlOk(index as integer, col as integer)
+    if index < 0 or index > m.items.Count() - 1 then return
+    it = m.items[index].dl
+    if it = invalid then return
+    retry = it.stuck and col = 0
+    if retry
+        print "[Matinee] admin area: try another copy of "; it.name; " "; it.id
+        arrRequest(it.name, "/queue/" + it.id.ToStr(), { "removeFromClient": "true", "blocklist": "true", "skipRedownload": "false" }, "onDlChanged", "DELETE", invalid, { title: it.title, what: "retry" })
+    else
+        openConfirm("remove", "Remove this download?", it.title + " stops downloading and leaves " + it.source + Chr(8217) + "s queue and the download client.", "Remove", it)
+    end if
+end sub
+
+sub dlRemove(it as object)
+    print "[Matinee] admin area: remove "; it.name; " "; it.id
+    arrRequest(it.name, "/queue/" + it.id.ToStr(), { "removeFromClient": "true", "blocklist": "false", "skipRedownload": "true" }, "onDlChanged", "DELETE", invalid, { title: it.title, what: "remove" })
+end sub
+
+sub onDlChanged(event as object)
+    res = event.getData()
+    tag = res.tag
+    if m.top.closed or tag = invalid then return
+    if res.ok
+        if tag.what = "retry"
+            showToast("Looking for another copy of " + tag.title, "check")
+        else
+            showToast("Removed " + tag.title, "check")
+        end if
+    else
+        showToast("That didn" + Chr(8217) + "t go through. Try again.", "close")
+    end if
+    m.col = 0
+    dlLoadQueue()
+end sub
