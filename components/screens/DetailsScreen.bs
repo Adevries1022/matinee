@@ -1,7 +1,10 @@
-' A movie or show, laid out like the Detail board: artwork on the right
-' two-thirds, a back pill, eyebrow, title, meta, blurb and buttons on the
-' left; then season pills and episode Cards for shows, or "More like this"
-' for movies. Focus zones: back, buttons, seasons, cards.
+' A movie or show on the Home Server, the Title page in its Available
+' state (the TitlePage board): artwork on the right two-thirds, a back
+' pill, the Title State chip, title, meta, blurb and buttons on the left
+' (Play or Resume, Watchlist, Trailer, and "* Options"); then "Episodes"
+' with the season pills beside it and episode Cards for shows, or "More
+' like this" for movies. Focus zones: back, buttons, seasons, cards.
+' Seerr titles (Arriving, Requestable, Unavailable) are RequestDetailsScreen.
 
 sub init()
     t = th()
@@ -10,16 +13,14 @@ sub init()
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")
     m.fadeIn = m.top.findNode("fadeIn")
-    m.x = 120
+    m.x = 96
 
     makeFade(m.layer, "detail", 1920, 1080)
     makeFadeUp(m.layer, 1920, 1080 - t.detailFadeTop, t.bg).translation = [0, t.detailFadeTop]
     m.back = makeBackPill(m.layer, m.top.backLabel)
 
-    m.eyebrow = makeLabel(m.layer, "", 18, "semibold", t.accent)
-    m.eyebrow.translation = [m.x, 176]
-    m.eyebrow.height = 22
-    m.eyebrow.vertAlign = "center"
+    m.chip = m.layer.CreateChild("Group")
+    m.chip.translation = [m.x, 144]
     m.title = makeLabel(m.layer, "", 96, "display", t.text)
     m.title.translation = [m.x, 206]
     m.title.width = 1100
@@ -38,9 +39,11 @@ sub init()
     m.blurb.lineSpacing = 10
     m.btnHost = m.layer.CreateChild("Group")
     m.pillHost = m.layer.CreateChild("Group")
-    m.pillHost.translation = [m.x, 636]
+    m.pillHost.translation = [m.x, 712]
     m.rowLabel = makeLabel(m.layer, "More like this", 26, "semibold", t.heading)
-    m.rowLabel.translation = [m.x, 636]
+    m.rowLabel.translation = [m.x, 712]
+    m.rowLabel.height = 48
+    m.rowLabel.vertAlign = "center"
     m.rowLabel.visible = false
     m.status = makeLabel(m.layer, "Loading...", 26, "regular", t.muted)
     m.status.translation = [m.x, 400]
@@ -120,7 +123,7 @@ sub onItem(event as object)
     end if
     m.trailerCount = safeInt(item.LocalTrailerCount)
 
-    m.eyebrow.text = UCase(eyebrowText(item))
+    drawStateChip(m.chip, "available", eyebrowText(item))
     title = safeStr(item.Name)
     size = 96
     if measureText(title, 96, "display") > 1100 then size = 76
@@ -171,13 +174,16 @@ sub onItem(event as object)
         m.playTarget = invalid
         m.nextUpSeasonId = ""
         m.pillHost.visible = true
-        m.rowLabel.visible = false
+        m.rowLabel.text = "Episodes"
+        m.rowLabel.visible = true
+        m.pillHost.translation = [m.x + measureText("Episodes", 26, "semibold") + 24, 712]
         apiRequest("/Shows/NextUp", { "userId": m.global.userId, "seriesId": safeStr(item.Id), "Limit": "1", "EnableResumable": "true", "EnableTotalRecordCount": "false" }, "onNextUp")
     else
         resume = 0
         if isValid(item.UserData) then resume = ticksToSeconds(item.UserData.PlaybackPositionTicks)
         m.playTarget = { itemId: safeStr(item.Id), startSeconds: resume, code: "" }
         m.pillHost.visible = false
+        m.rowLabel.text = "More like this"
         m.rowLabel.visible = true
         loadSimilar(item)
     end if
@@ -213,26 +219,25 @@ sub ratingsArrived(key as string)
     end if
 end sub
 
-' "Shows library · New episode added", "Movies library · Watched"
+' The chip's detail: "New episode added", "3 episodes to watch", "Watched"
 function eyebrowText(item as object) as string
     if safeStr(item.Type) = "Series"
-        s = "Shows library"
         added = safeStr(item.DateLastMediaAdded)
         if added <> ""
             d = CreateObject("roDateTime")
             d.FromISO8601String(added)
             now = CreateObject("roDateTime")
-            if now.AsSeconds() - d.AsSeconds() < 14 * 86400 then return s + " " + Chr(183) + " New episode added"
+            if now.AsSeconds() - d.AsSeconds() < 14 * 86400 then return "New episode added"
         end if
         if isValid(item.UserData)
             n = safeInt(item.UserData.UnplayedItemCount)
-            if n = 1 then return s + " " + Chr(183) + " 1 episode to watch"
-            if n > 1 then return s + " " + Chr(183) + " " + n.ToStr() + " episodes to watch"
+            if n = 1 then return "1 episode to watch"
+            if n > 1 then return n.ToStr() + " episodes to watch"
         end if
-        return s
+        return ""
     end if
-    if m.played then return "Movies library " + Chr(183) + " Watched"
-    return "Movies library"
+    if m.played then return "Watched"
+    return ""
 end function
 
 ' "CC" when there are subtitles, "AD" when there is an audio description track.
@@ -297,7 +302,7 @@ sub onSeasons(event as object)
     for each s in m.seasons
         names.Push(safeStr(s.Name))
     end for
-    m.pills = makePills(m.pillHost, names, m.seasonIndex)
+    m.pills = makePills(m.pillHost, names, m.seasonIndex, 48, 19)
     paintAll()
     loadEpisodes()
 end sub
@@ -349,7 +354,7 @@ sub onEpisodes(event as object)
     else if targetIndex >= 0
         jump = targetIndex
     end if
-    showCards(root, [t.epW + t.cellPadX * 2, t.epH + t.cellPadY * 2 + 110], 710, jump)
+    showCards(root, [t.epW + t.cellPadX * 2, t.epH + t.cellPadY * 2 + 110], 778, jump)
 end sub
 
 ' ---------- Movies: more like this ----------
@@ -429,7 +434,7 @@ sub similarDone()
         jump = m.restoreCard
         m.restoreCard = -1
     end if
-    showCards(root, [t.landW + t.cellPadX * 2, t.landH + t.cellPadY * 2], 686, jump)
+    showCards(root, [t.landW + t.cellPadX * 2, t.landH + t.cellPadY * 2], 778, jump)
 end sub
 
 sub showCards(root as object, cell as object, top as integer, jump as integer)
@@ -503,9 +508,8 @@ sub buildButtons()
     if not m.isSeries and resume > 0 then addButton({ kind: "secondary", text: "Start over", size: 22, padX: 30 }, "start")
     listIcon = "mylist"
     if m.favorite then listIcon = "mylist_on"
-    addButton({ kind: "secondary", icon: listIcon, text: "Watchlist", size: 22, padX: 30, iconSize: 24 }, "mylist")
+    addButton({ kind: "secondary", icon: listIcon, text: watchlistLabel(m.favorite), size: 22, padX: 30, iconSize: 24 }, "mylist")
     if m.trailerCount > 0 then addButton({ kind: "secondary", icon: "trailer", text: "Trailer", size: 22, padX: 30, iconSize: 24 }, "trailer")
-    addButton({ kind: "secondary", icon: "more", text: "More", size: 22, padX: 30, iconSize: 24 }, "more")
 
     ' Sit the buttons under the blurb, above the season pills.
     y = 384
@@ -514,7 +518,9 @@ sub buildButtons()
         y = 384 + Int(rect.height) + 32
     end if
     if y > 540 then y = 540
-    rowBtns(m.buttons, m.x, y, 20)
+    endX = rowBtns(m.buttons, m.x, y, 20)
+    m.optionsHint = makeOptionsHint(m.btnHost)
+    m.optionsHint.translation = [endX + 28, y + 20]
     if m.btnIndex >= m.buttons.Count() then m.btnIndex = 0
     paintAll()
 end sub
@@ -547,9 +553,11 @@ sub doButton()
         setFavorite(safeStr(m.item.Id), m.favorite)
         if m.favorite
             setBtnIcon(m.buttons[m.btnIndex], "mylist_on")
+            relayoutButtons()
             showToast("Added to Watchlist", "mylist_on")
         else
             setBtnIcon(m.buttons[m.btnIndex], "mylist")
+            relayoutButtons()
             showToast("Removed from Watchlist", "mylist")
             tmdb = ""
             if isValid(m.item.ProviderIds) then tmdb = safeStr(m.item.ProviderIds.Tmdb)
@@ -561,8 +569,6 @@ sub doButton()
         m.seenVersion = m.global.watchVersion
     else if action = "trailer"
         apiRequest("/Items/" + safeStr(m.item.Id) + "/LocalTrailers", { "userId": m.global.userId }, "onTrailerList")
-    else if action = "more"
-        openOptions(itemToContent(m.item, true), "details")
     end if
 end sub
 
