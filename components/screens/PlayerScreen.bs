@@ -31,6 +31,12 @@ sub init()
     m.video.notificationInterval = 1
     m.video.observeField("state", "onState")
     m.video.observeField("position", "onPosition")
+    m.video.observeField("duration", "onDuration")
+    ' A direct-played file that hasn't started by now goes through the server.
+    m.startCheck = m.top.CreateChild("Timer")
+    m.startCheck.duration = th().directPlayStartSeconds
+    m.startCheck.repeat = false
+    m.startCheck.observeField("fire", "onStartCheck")
     m.video.observeField("availableAudioTracks", "onAudioTracks")
     ' Captions turned on or off from Roku's own menu (* on a Roku TV).
     m.video.observeField("globalCaptionMode", "onCaptionMode")
@@ -68,6 +74,9 @@ sub init()
     m.audioStreams = []
     m.subStreams = []
     m.playMethod = ""
+    m.fallbackFor = ""
+    m.fallbackLevel = 0
+    m.durationChecked = false
     m.audioIndex = -1
     m.subIndex = -1
     m.mediaSourceId = ""
@@ -166,6 +175,12 @@ sub start()
     if p = invalid then return
     if not isValid(p.itemId) then return
     m.itemId = p.itemId
+    ' A title the Roku couldn't play itself keeps going through the server,
+    ' even after a track change restarts it (see handToServer()).
+    if m.fallbackFor <> m.itemId
+        m.fallbackFor = m.itemId
+        m.fallbackLevel = 0
+    end if
     m.startSeconds = 0
     if isValid(p.startSeconds) then m.startSeconds = p.startSeconds
     ' A restart (after changing tracks) asks for specific streams.
@@ -247,6 +262,12 @@ sub requestPlayback()
     if prefValue("directPlay", "prefer") = "off"
         query["EnableDirectPlay"] = "false"
         query["EnableDirectStream"] = "false"
+    end if
+    if m.fallbackLevel >= 1 then query["EnableDirectPlay"] = "false"
+    if m.fallbackLevel >= 2
+        query["EnableDirectStream"] = "false"
+        query["AllowVideoStreamCopy"] = "false"
+        query["AllowAudioStreamCopy"] = "false"
     end if
     if m.wantAudio <> invalid then query["AudioStreamIndex"] = m.wantAudio.ToStr()
     if m.wantSub <> invalid
@@ -569,7 +590,7 @@ sub onPlaybackInfo(event as object)
     token = m.global.token
 
     content = CreateObject("roSGNode", "ContentNode")
-    if isTrue(ms.SupportsDirectPlay) and prefValue("directPlay", "prefer") <> "off" and not isImageSub(m.subIndex)
+    if isTrue(ms.SupportsDirectPlay) and prefValue("directPlay", "prefer") <> "off" and not isImageSub(m.subIndex) and m.fallbackLevel = 0
         url = server + "/Videos/" + m.itemId + "/stream?static=true&MediaSourceId=" + m.mediaSourceId
         url = url + "&PlaySessionId=" + m.playSessionId + "&api_key=" + token + "&ApiKey=" + token
         fmt = LCase(safeStr(ms.Container))
@@ -629,6 +650,9 @@ sub beginVideo()
     if content = invalid then return
     m.video.content = content
     m.video.control = "play"
+    m.durationChecked = false
+    m.startCheck.control = "stop"
+    if m.playMethod = "DirectPlay" then m.startCheck.control = "start"
     m.streamStart = m.startSeconds
     m.highWater = m.startSeconds
     applySubtitle()
@@ -1752,6 +1776,7 @@ sub onState()
     else if st = "playing"
         m.status.visible = false
         showSpinner(false)
+        m.startCheck.control = "stop"
         if m.loadStart <> invalid
             print "[Matinee] player: playing after "; m.loadStart.TotalMilliseconds(); " ms at "; m.video.position; " s ("; m.playMethod; ")"
             m.loadStart = invalid
@@ -1765,6 +1790,8 @@ sub onState()
     else if st = "finished"
         if m.stillOpen
             ' Still watching? is already up.
+        else if endedEarly() and handToServer("it stopped at " + Int(m.video.position).ToStr() + " s of " + titleSeconds().ToStr() + " s")
+            ' Playing on through the server from the same spot.
         else if m.nextEp <> invalid and not m.upNextCancelled and autoplayNext()
             autoAdvance()
         else
@@ -1772,8 +1799,69 @@ sub onState()
             m.top.navigate = { action: "back" }
         end if
     else if st = "error"
+        m.startCheck.control = "stop"
+        ' Before it ever played, the server may still manage it.
+        if m.loadStart <> invalid and handToServer("the Roku's player said: " + safeStr(m.video.errorMsg)) then return
         showStatus("Playback failed: " + safeStr(m.video.errorMsg) + Chr(10) + "Press Back to return.")
     end if
+end sub
+
+' The title's length from Jellyfin, in seconds (0 when unknown).
+function titleSeconds() as integer
+    if m.item = invalid then return 0
+    return ticksToSeconds(m.item.RunTimeTicks)
+end function
+
+' True when the video stops more than two minutes before the title's end:
+' it didn't really finish, the Roku couldn't play on.
+function endedEarly() as boolean
+    total = titleSeconds()
+    return total > 0 and m.video.position < total - 120
+end function
+
+' When the Roku can't play a title itself, the server takes over from the
+' same spot, as the official Jellyfin app does. Level 1 turns direct play
+' off, so Jellyfin repackages the file without re-encoding it (cheap for
+' the server); level 2, if that fails too, has it re-encode the picture and
+' sound. Returns false when there's nothing left to try. Signs that the
+' Roku can't play a file: the length it reads differs from Jellyfin's
+' (onDuration), it hasn't started after a while (onStartCheck), it fails
+' before playing, or it "finishes" long before the end.
+function handToServer(why as string) as boolean
+    if m.playMethod = "DirectPlay"
+        m.fallbackLevel = 1
+    else if m.fallbackLevel = 1
+        m.fallbackLevel = 2
+    else
+        return false
+    end if
+    m.startCheck.control = "stop"
+    at = Int(m.startSeconds)
+    if m.started and m.video.position > at then at = Int(m.video.position)
+    how = "repackaged"
+    if m.fallbackLevel = 2 then how = "re-encoded"
+    print "[Matinee] player: "; m.playMethod; " failed ("; why; "); the server takes over, "; how; ", from "; at; " s"
+    restartAt(at)
+    return true
+end function
+
+' The Roku read the file's length: far from Jellyfin's means it can't play
+' it properly (it would "end" at the wrong time).
+sub onDuration()
+    if m.durationChecked or m.playMethod <> "DirectPlay" then return
+    roku = m.video.duration
+    total = titleSeconds()
+    if roku <= 0 or total <= 0 then return
+    m.durationChecked = true
+    if Abs(roku - total) > th().durationSlackSeconds
+        handToServer("the Roku reads " + Int(roku).ToStr() + " s, Jellyfin says " + total.ToStr() + " s")
+    end if
+end sub
+
+' A direct-played file that never got going.
+sub onStartCheck()
+    if m.playMethod <> "DirectPlay" or m.video.state = "playing" or m.video.state = "paused" then return
+    handToServer("nothing played after " + Int(th().directPlayStartSeconds).ToStr() + " s")
 end sub
 
 ' Roku TVs keep * for their own picture and sound menu during video, so
