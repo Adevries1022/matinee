@@ -212,6 +212,8 @@ const icons = {
     space: [P.poly([[5, 10], [5, 15], [19, 15], [19, 10]], S)],
     backspace: [P.poly([[9, 6], [20, 6], [20, 18], [9, 18], [3, 12]], S, true), P.line(12, 9.5, 17, 14.5, S), P.line(17, 9.5, 12, 14.5, S)],
     user: [P.circle(12, 8, 4, S), P.arc(12, 21, 8, 180, 360, S)],
+    // The Admin's badge on Who's watching: a padlock.
+    lock: [P.rect(5, 11, 14, 10, 2, S), P.arc(12, 8, 4, 180, 360, S), P.line(8, 8, 8, 11, S), P.line(16, 8, 16, 11, S)],
     signout: [P.poly([[10, 4], [5, 4], [5, 20], [10, 20]], S), P.line(9, 12, 20, 12, S), P.poly([[16, 8], [20, 12], [16, 16]], S)],
 };
 

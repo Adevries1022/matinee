@@ -1,0 +1,210 @@
+' The Admin, the Admin PIN, PIN Pause and which Viewers Who's watching
+' shows (ADR 0007). Needs Api.bs in the same component.
+'
+' Saved in the registry section "Marquee":
+'   "admin_<server>"   { id, name, imageTag, hash, salt }: this TV's Admin on
+'                      that Home Server, and a salted SHA-256 of the Admin PIN
+'                      (never the PIN itself). Empty until claimed.
+'   "adminPinFails"    wrong PINs in a row, for the whole TV.
+'   "adminPinPause"    when the PIN Pause ends (seconds since 1970).
+'   "viewers_<server>" { userId: { on, name, imageTag } }: the Admin's choices
+'                      in Viewers on this TV.
+
+' How many wrong PINs in a row bring a PIN Pause, and how long it lasts.
+function pinTries() as integer
+    return 5
+end function
+
+function pinPauseSeconds() as integer
+    return 60
+end function
+
+function adminNow() as integer
+    return CreateObject("roDateTime").AsSeconds()
+end function
+
+' "admin_" plus the server part of sessionsKey().
+function adminKey() as string
+    return "admin_" + Mid(sessionsKey(), 10)
+end function
+
+function readAdmin() as object
+    raw = readSetting(adminKey(), "")
+    if raw <> ""
+        a = ParseJson(raw)
+        if type(a) = "roAssociativeArray" then return a
+    end if
+    return {}
+end function
+
+sub writeAdmin(a as object)
+    writeSetting(adminKey(), FormatJson(a))
+end sub
+
+' True once someone is this TV's Admin on this Home Server.
+function adminClaimed() as boolean
+    return safeStr(readAdmin().id) <> ""
+end function
+
+function adminHasPin() as boolean
+    a = readAdmin()
+    return safeStr(a.id) <> "" and safeStr(a.hash) <> ""
+end function
+
+' The signed-in Viewer is this TV's Admin. Before anyone is (a TV that had
+' Matinee before the Admin PIN), any Jellyfin administrator may become it.
+function isTvAdmin() as boolean
+    id = safeStr(readAdmin().id)
+    if id = "" then return m.global.isAdmin = true
+    return id = m.global.userId
+end function
+
+' Make this Viewer the Admin, keeping the PIN when they already are.
+sub claimAdmin(userId as string, name as string, avatarTag as string)
+    a = readAdmin()
+    if safeStr(a.id) <> userId then a = {}
+    a.id = userId
+    a.name = name
+    a.imageTag = avatarTag
+    writeAdmin(a)
+end sub
+
+' A salted SHA-256 of the PIN, as hex.
+function pinDigest(salt as string, pin as string) as string
+    ba = CreateObject("roByteArray")
+    ba.FromAsciiString(salt + ":" + pin)
+    d = CreateObject("roEVPDigest")
+    d.Setup("sha256")
+    return d.Process(ba)
+end function
+
+function pinMatches(pin as string) as boolean
+    a = readAdmin()
+    if safeStr(a.hash) = "" then return false
+    return pinDigest(safeStr(a.salt), pin) = safeStr(a.hash)
+end function
+
+' Save a new Admin PIN for userId, who becomes (or stays) the Admin.
+sub savePin(pin as string, userId as string, name as string, avatarTag as string)
+    claimAdmin(userId, name, avatarTag)
+    a = readAdmin()
+    digits = "0123456789abcdef"
+    salt = ""
+    for i = 1 to 16
+        salt = salt + Mid(digits, Rnd(16), 1)
+    end for
+    a.salt = salt
+    a.hash = pinDigest(salt, pin)
+    writeAdmin(a)
+    pinPassed()
+end sub
+
+' ---------- PIN Pause ----------
+
+function pinFails() as integer
+    return safeInt(readSetting("adminPinFails", "0"))
+end function
+
+' Seconds left in a PIN Pause, 0 when there isn't one. A clock that jumped
+' back can't stretch it past its full length.
+function pinPauseLeft() as integer
+    endsAt = safeInt(readSetting("adminPinPause", "0"))
+    if endsAt <= 0 then return 0
+    remain = endsAt - adminNow()
+    if remain <= 0
+        writeSetting("adminPinPause", "")
+        return 0
+    end if
+    if remain > pinPauseSeconds() then remain = pinPauseSeconds()
+    return remain
+end function
+
+' A wrong PIN: count it, and start a PIN Pause after too many in a row.
+' Returns how many tries are left before the pause (0: the pause started).
+function pinFailed() as integer
+    n = pinFails() + 1
+    if n >= pinTries()
+        writeSetting("adminPinFails", "")
+        writeSetting("adminPinPause", (adminNow() + pinPauseSeconds()).ToStr())
+        return 0
+    end if
+    writeSetting("adminPinFails", n.ToStr())
+    return pinTries() - n
+end function
+
+sub pinPassed()
+    writeSetting("adminPinFails", "")
+    writeSetting("adminPinPause", "")
+end sub
+
+' ---------- Viewers on this TV ----------
+
+function viewersKey() as string
+    return "viewers_" + Mid(sessionsKey(), 10)
+end function
+
+function readViewerPicks() as object
+    raw = readSetting(viewersKey(), "")
+    if raw <> ""
+        v = ParseJson(raw)
+        if type(v) = "roAssociativeArray" then return v
+    end if
+    return {}
+end function
+
+sub writeViewerPick(userId as string, isOn as boolean, name as string, avatarTag as string)
+    picks = readViewerPicks()
+    picks[userId] = { on: isOn, name: name, imageTag: avatarTag }
+    writeSetting(viewersKey(), FormatJson(picks))
+end sub
+
+' Who's watching: the Admin always, then every Viewer the Admin shows here.
+' Without a choice from the Admin, a Viewer with a saved sign-in shows and
+' anyone else doesn't. publicUsers is Jellyfin's /Users/Public answer (or
+' invalid). Each entry: { id, name, imageTag, hasPassword, isAdmin, signedIn }.
+function whoViewers(publicUsers as dynamic) as object
+    sessions = readSessions()
+    picks = readViewerPicks()
+    admin = readAdmin()
+    adminId = safeStr(admin.id)
+    found = {}
+    order = []
+    if type(publicUsers) = "roArray"
+        for each u in publicUsers
+            id = safeStr(u.Id)
+            if id <> "" and not found.DoesExist(id)
+                found[id] = { id: id, name: safeStr(u.Name), imageTag: safeStr(u.PrimaryImageTag), hasPassword: isTrue(u.HasPassword) }
+                order.Push(id)
+            end if
+        end for
+    end if
+    for each id in sessions
+        s = sessions[id]
+        if not found.DoesExist(id)
+            found[id] = { id: id, name: safeStr(s.name), imageTag: safeStr(s.imageTag), hasPassword: true }
+            order.Push(id)
+        end if
+    end for
+    for each id in picks
+        p = picks[id]
+        if not found.DoesExist(id) and isTrue(p.on) and safeStr(p.name) <> ""
+            found[id] = { id: id, name: safeStr(p.name), imageTag: safeStr(p.imageTag), hasPassword: true }
+            order.Push(id)
+        end if
+    end for
+    if adminId <> "" and not found.DoesExist(adminId)
+        found[adminId] = { id: adminId, name: safeStr(admin.name), imageTag: safeStr(admin.imageTag), hasPassword: true }
+        order.Push(adminId)
+    end if
+    list = []
+    for each id in order
+        v = found[id]
+        v.isAdmin = (id = adminId)
+        v.signedIn = sessions.DoesExist(id)
+        shown = v.signedIn
+        if picks.DoesExist(id) then shown = isTrue(picks[id].on)
+        if v.isAdmin then shown = true
+        if shown and v.name <> "" then list.Push(v)
+    end for
+    return list
+end function
