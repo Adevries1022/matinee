@@ -4,6 +4,24 @@ ADR 0008 says the TV serves the Phone Link page itself, with Roku's `roStreamSoc
 
 Branch: `spike/phone-link`. Don't merge it as it is.
 
+## Result (2026-11-30): it works
+
+Tested on the TCL 55R655 (wired, `eth1`), from a PC on the same network with curl:
+- The Task listened on 8888 on the first try.
+- `GET /` returned the 1.7 KB form (200).
+- `/favicon.ico` returned 204.
+- Three more `GET /` requests in a row each returned 200.
+- `POST /` returned the "Sent to the TV" page, and the TV showed "Form 1" with the address and the key masked.
+
+So a Roku TV accepts inbound connections to a sideloaded channel, and ADR 0008's approach holds.
+
+Not tested yet:
+- A phone browser (open question 2).
+- An entry-level Roku on Wi-Fi.
+- Reopening the screen to see whether 8888 is free again (open question 3).
+
+Fixed after the test: `roSocketAddress.getAddress()` printed the sender's port as a negative number above 32767. The TV now builds `host:port` itself.
+
 ## What's built
 
 - `components/util/PhoneLinkTask.xml` / `.bs`: a Task that listens on TCP port 8888. If that port won't open, it tries 8889, then 8890. It avoids 8060 (ECP), 8080 and 8085 (debug console). It serves a minimal HTTP/1.1, with one request per connection, and every response says `Connection: close`:

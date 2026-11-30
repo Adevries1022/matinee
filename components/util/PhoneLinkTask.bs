@@ -138,7 +138,11 @@ end sub
 function peerOf(sock as object) as string
     a = sock.getSendToAddress()
     if a = invalid then return "?"
-    return safeText(a.getAddress())
+    ' getAddress() prints ports above 32767 as negative numbers, so build
+    ' "host:port" from the parts instead.
+    p = a.getPort()
+    if p < 0 then p = p + 65536
+    return safeText(a.getHostName()) + ":" + p.ToStr()
 end function
 
 ' Reads what's waiting. receive() returning 0 on a readable socket means the
