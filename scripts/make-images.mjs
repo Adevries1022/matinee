@@ -291,6 +291,9 @@ for (const r of RADII) {
 for (const r of [10, 12, 14]) corners(r);
 
 // Circles: a solid dot (seek thumb, status dots), avatars and the profile focus ring.
+// Fully transparent, for nodes that draw a background we don't want (the
+// search bar's voice box).
+save('clear.png', 4, 4, new Uint8Array(4 * 4 * 4));
 save('circle.png', 64, 64, raster(64, 64, 1, [P.fillCircle(32, 32, 31.5)]));
 save('circle_fill.png', 240, 240, raster(240, 240, 1, [P.fillCircle(120, 120, 119.5)]));
 save('circle_ring.png', 248, 248, raster(248, 248, 1, [P.circle(124, 124, 120, 4)]));

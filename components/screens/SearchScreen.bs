@@ -100,7 +100,7 @@ sub buildBar()
     v.textColor = t.clear
     v.hintTextColor = t.clear
     v.hintText = ""
-    v.backgroundUri = ""
+    v.backgroundUri = "pkg:/images/clear.png"
     v.voiceEnabled = true
     v.voiceEntryType = "generic"
     v.active = false
