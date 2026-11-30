@@ -372,7 +372,7 @@ end sub
 
 ' A saved Seerr that doesn't answer (the server is still starting, or was
 ' down) is asked again every minute, up to 10 times, so Seerr's titles on
-' Search and My requests come back without relaunching.
+' Search and On its way come back without relaunching.
 sub seerrRetryLater()
     m.seerrRetries = safeInt(m.seerrRetries) + 1
     if m.seerrRetries > 10 then return
@@ -481,28 +481,18 @@ sub onWatchRequests(event as object)
 end sub
 
 ' The Viewer's Requests that haven't arrived: waiting for Approval, or
-' approved and on the way. Declined Requests and Available titles aren't.
+' approved and on the way (see wayStatus). Declined Requests and Available
+' titles aren't.
 sub setOnItsWay(results as object)
     list = []
     keys = []
     for each rq in results
-        md = rq.media
-        if isValid(md)
-            ms = safeInt(md.status)
-            if isTrue(rq.is4k) then ms = safeInt(md.status4k)
-            st = safeInt(rq.status)
-            if st <> 3 and (ms = 2 or ms = 3 or st = 1)
-                dl = seerrDownloads(md)
-                label = "On its way"
-                if st = 1
-                    label = "Waiting for Approval"
-                else if dl.count > 0
-                    label = "Downloading"
-                end if
-                e = { tmdbId: safeInt(md.tmdbId), mediaType: safeStr(md.mediaType), label: label, pct: dl.pct }
-                list.Push(e)
-                keys.Push(e.mediaType + "/" + e.tmdbId.ToStr() + "/" + label)
-            end if
+        ws = wayStatus(rq)
+        if ws <> invalid
+            md = rq.media
+            e = { tmdbId: safeInt(md.tmdbId), mediaType: safeStr(md.mediaType), label: ws.label, downloading: ws.downloading and ws.stuck = "", pct: ws.pct }
+            list.Push(e)
+            keys.Push(e.mediaType + "/" + e.tmdbId.ToStr() + "/" + ws.label)
         end if
     end for
     key = keys.Join(",")
@@ -924,9 +914,9 @@ sub navigateTo(nav as dynamic)
         dg.backLabel = screenLabel(m.stack.Peek())
         pushScreen(dg)
         dg.category = nav.category
-    else if a = "myrequests"
+    else if a = "onItsWay"
         popTo(1)
-        pushScreen(CreateObject("roSGNode", "MyRequestsScreen"))
+        pushScreen(CreateObject("roSGNode", "OnItsWayScreen"))
     else if a = "adminArea"
         openAdminPin({ purpose: "area" })
     else if a = "adminPin"
@@ -1005,7 +995,7 @@ function screenLabel(s as object) as string
         return "Films"
     end if
     if kind = "SearchScreen" then return "Search"
-    if kind = "MyRequestsScreen" then return "My requests"
+    if kind = "OnItsWayScreen" then return "On its way"
     if kind = "AdminAreaScreen" then return "Admin Area"
     if kind = "DiscoverCategoryScreen" then return safeStr(s.category.name)
     if kind = "DetailsScreen" or kind = "RequestDetailsScreen" then return "Back"

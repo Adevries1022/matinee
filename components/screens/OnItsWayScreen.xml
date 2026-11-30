@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- My requests: the signed-in User's Seerr requests that aren't ready yet,
-     with download progress and why one is stuck, and what's ready
-     to watch but not played yet. -->
-<component name="MyRequestsScreen" extends="Group">
+<!-- On its way: the Viewer's own Requests that haven't arrived yet, with
+     Seerr's progress for each, opened from the Profile Menu. Home's
+     On its way Row shows the same Requests. -->
+<component name="OnItsWayScreen" extends="Group">
   <interface>
     <field id="refresh" type="boolean" alwaysNotify="true" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
-  <script type="text/brightscript" uri="MyRequestsScreen.bs" />
+  <script type="text/brightscript" uri="OnItsWayScreen.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />

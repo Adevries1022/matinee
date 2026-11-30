@@ -514,7 +514,7 @@ sub onWayDetail(event as object)
         c = seerrCardFor(r)
         c.subtitle = tag.way.label
         c.badge = ""
-        if tag.way.label = "Downloading" then c.progress = tag.way.pct
+        if isTrue(tag.way.downloading) then c.progress = tag.way.pct
         m.wayCards[tag.j] = c
     end if
     m.wayLeft = m.wayLeft - 1

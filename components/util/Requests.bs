@@ -1,5 +1,6 @@
 ' Shared helpers for Requests: what a person's Seerr account may do, the
-' quota line, and why a download is stuck (from Radarr, Sonarr or Seerr).
+' quota line, why a download is stuck (from Radarr, Sonarr or Seerr) and
+' what On its way says about a Request.
 ' Needs Api.bs in the same component.
 
 ' ---------- Seerr permissions ----------
@@ -101,6 +102,39 @@ function seerrStuckReason(media as object) as string
         end if
     end for
     return reasons[worst]
+end function
+
+' ---------- On its way ----------
+
+' Where one of the Viewer's own Requests stands while it's On its way, in
+' the same words on Home's On its way Row, the On its way screen and the
+' Films and Shows grids: "Waiting for Approval", "Downloading", why its
+' download is stuck (from Seerr's own download status, see ADR 0006) or
+' "Looking for a download". Returns { label, waiting, downloading, stuck,
+' pct, detail }, or invalid when the Request isn't on its way (declined, or
+' the Title has arrived).
+function wayStatus(rq as object) as dynamic
+    md = rq.media
+    if not isValid(md) then return invalid
+    ms = safeInt(md.status)
+    if isTrue(rq.is4k) then ms = safeInt(md.status4k)
+    st = safeInt(rq.status)
+    if st = 3 or not (ms = 2 or ms = 3 or st = 1) then return invalid
+    dl = seerrDownloads(md)
+    ws = { label: "Looking for a download", waiting: false, downloading: dl.count > 0, stuck: "", pct: dl.pct, detail: dl.detail }
+    if st = 1
+        ws.label = "Waiting for Approval"
+        ws.waiting = true
+        return ws
+    end if
+    why = seerrStuckReason(md)
+    if why <> ""
+        ws.label = why
+        ws.stuck = why
+    else if dl.count > 0
+        ws.label = "Downloading"
+    end if
+    return ws
 end function
 
 ' A stuck reason's color: failures in the error color, the rest as warnings.
