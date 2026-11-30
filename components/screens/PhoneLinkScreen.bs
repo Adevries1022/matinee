@@ -571,7 +571,7 @@ sub drawWaiting(L as object)
         fl.width = t.linkTextW
         fl.wrap = true
         fl.maxLines = 2
-        y = y + 72
+        y = y + Int(fl.boundingRect().height) + 16
     end if
     if m.stage = "testing"
         m.waitLabel = makeLabel(L, "Testing what your phone sent" + Chr(8230), 24, "regular", t.muted)
