@@ -230,7 +230,7 @@ The question the Player asks instead of starting the next episode after three ep
 _Avoid_: Are you still there, idle prompt
 
 **Player OSD**:
-Matinee's own on-screen playback controls: the title, seek bar, buttons and Up Next Card. Back hides it and playback carries on; Back with it hidden leaves the player.
+Matinee's own on-screen playback controls: the title with the subtitles and sound playing, the seek bar with Chapter Marks, play/pause with the chapter's name, and key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
 _Avoid_: Trickplay bar, HUD, player UI
 
 **Skip Intro**:
@@ -246,12 +246,12 @@ The small picture over the seek bar while seeking or Scrubbing, from the thumbna
 _Avoid_: Thumbnail scrubbing, BIF
 
 **Track Picker**:
-The panel during playback for choosing subtitles or the audio track.
+The panel during playback for choosing subtitles or the audio track, and for Stream info. * opens it, or holding OK on a Roku TV. A choice is remembered for the Show (or Film) per Viewer.
 _Avoid_: Language menu, options menu
 
-**Up Next Card**:
-The part of the Player OSD that names the following episode. It shows only while the Next episode button is Focused.
-_Avoid_: Next Up
+**Chapter Mark**:
+A tick on the Player's seek bar where a chapter starts, from the chapters Jellyfin reads from the file. Up and Down jump between chapters.
+_Avoid_: Chapter marker, bookmark
 
 **Up Next Prompt**:
 A small card at the bottom right that offers to play the following episode: its picture with the countdown as a bar filling along the bottom, then its name. It comes up when the end credits (the Outro segment) start, or 25 seconds before the end when the Home Server doesn't know where they are.

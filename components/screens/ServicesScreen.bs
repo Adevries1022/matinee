@@ -1,11 +1,11 @@
 ' Services (the Servers & services board): the whole TV's Jellyfin, Seerr, and
 ' Radarr and Sonarr once needed (see serviceNames), with a detail panel:
 ' address, API key or sign-in, option tiles, Test connection and Save. The
-' services belong to the whole TV, so this screen opens only as step 3 of
-' Setup (setup) or from the Admin Area's Services (unlocked), until Phone
-' Link takes over adding them. A Viewer's own choices, including their
-' Seerr sign-in, are in Playback & Home.
-' Zones: back (finish during Setup), list (services), detail.
+' services belong to the whole TV, so this screen opens only from the Admin
+' Area's Services (unlocked); Setup finds Seerr in SetupSeerrScreen. A
+' Viewer's own choices, including their Seerr sign-in, are in Playback &
+' Home.
+' Zones: back, list (services), detail.
 
 sub init()
     m.chrome = m.top.findNode("chrome")
@@ -39,21 +39,10 @@ end sub
 sub build()
     t = th()
     m.chrome.removeChildrenIndex(m.chrome.getChildCount(), 0)
-    m.finish = invalid
-    m.back = invalid
     m.zone = "list"
     blurb = "The whole TV" + Chr(8217) + "s services. Each Viewer signs in to Seerr themselves in Playback & Home " + Chr(8250) + " Requests."
-    if m.top.setup
-        makeWordmark(m.chrome).translation = [80, 64]
-        makeSteps(m.chrome, 3, 1840, 70)
-        makeTitle(m.chrome, "Add services", 56).translation = [80, 150]
-        blurb = "Optional. Connect Seerr for requests, and Radarr or Sonarr to see downloads. You can do this later in the Admin Area" + Chr(8217) + "s Services."
-        m.finish = makeBtn(m.chrome, { kind: "primary", text: "Finish", padX: 40 })
-        m.finish.group.translation = [80, 470]
-    else
-        m.back = makeBackPill(m.chrome, "Admin Area")
-        makeTitle(m.chrome, "Services", 56).translation = [80, 150]
-    end if
+    m.back = makeBackPill(m.chrome, "Admin Area")
+    makeTitle(m.chrome, "Services", 56).translation = [80, 150]
     p = makeLabel(m.chrome, blurb, 22, "regular", t.meta)
     p.translation = [80, 240]
     p.width = 360
@@ -66,7 +55,6 @@ end sub
 
 sub paintFrame()
     if m.back <> invalid then paintBtn(m.back, m.zone = "back")
-    if m.finish <> invalid then paintBtn(m.finish, m.zone = "finish")
 end sub
 
 sub render()
@@ -111,9 +99,9 @@ function serviceInfo(name as string) as object
     return { name: "Sonarr", mono: "S", tint: "0x38BDF8FF", role: "Series" }
 end function
 
-' Whole-TV settings change during Setup, or from the Admin Area.
+' Whole-TV settings change only from the Admin Area.
 function canEditTv() as boolean
-    return m.top.setup or m.top.unlocked
+    return m.top.unlocked
 end function
 
 ' Ask each service whether it answers, for the status dots.
@@ -769,8 +757,8 @@ end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press or m.panel <> invalid or not m.built then return false
-    if m.zone = "back" or m.zone = "finish"
-        ' The back pill (Finish during Setup) is left of the services.
+    if m.zone = "back"
+        ' The back pill is left of the services.
         if key = "OK"
             m.top.navigate = { action: "back" }
         else if key = "right" or (key = "down" and m.zone = "back")
@@ -804,7 +792,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 paintServices()
             end if
         else if key = "left"
-            if m.top.setup then m.zone = "finish" else m.zone = "back"
+            m.zone = "back"
             flushDetail()
             paintServices()
             paintFrame()

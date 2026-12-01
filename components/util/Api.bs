@@ -247,8 +247,6 @@ function themeTokens(prefs as object) as object
     t.onSolid = t.bg
     t.primaryFill = 0.24
     t.selectedFill = 0.30
-    ' The Player's Up next card.
-    t.nextCard = t.panel
     ' The Player's Still watching? prompt.
     t.stillW = 760
     t.stillH = 300
@@ -295,7 +293,6 @@ function themeTokens(prefs as object) as object
         t.onAccent = t.bg
         t.solid = t.text
         t.onSolid = t.bg
-        t.nextCard = t.panel
     end if
 
     ' Layout

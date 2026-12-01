@@ -19,7 +19,6 @@ sub init()
     g.addField("prefsVersion", "integer", false)
     g.addField("views", "array", false)
     g.addField("previewItems", "array", false)
-    g.addField("trackPrefs", "assocarray", false)
     g.addField("seerrUrl", "string", false)
     ' Set when the TV can't look up Seerr's name: Seerr's address with the
     ' Jellyfin machine's IP in place of the name. Never saved.
@@ -81,7 +80,6 @@ sub init()
     m.readyWaiting = 0
     g.views = []
     g.previewItems = []
-    g.trackPrefs = {}
 
     ' The Toast sits above every screen.
     m.toast = m.top.CreateChild("Toast")
@@ -215,7 +213,6 @@ end sub
 ' A User is signed in: load their Appearance, find Seerr, go home.
 sub startUser(admin as boolean)
     m.global.isAdmin = admin
-    m.global.trackPrefs = {}
     m.global.resumeVia = ""
     rememberLast(m.global.userId)
     applyPrefs(readPrefs(m.global.userId))

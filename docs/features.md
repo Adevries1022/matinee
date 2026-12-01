@@ -16,7 +16,9 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 - **Collections:** a collection (a Jellyfin BoxSet, such as a film series) opens its own page, laid out like Details, with its films and shows in a Row.
 - **Watchlist:** films and shows to come back to, whether or not they're on your server yet. The ones on your server are your Jellyfin Favorites, so they're the same in every Jellyfin app. The ones that aren't are in your own Seerr watchlist (while you're signed in to Seerr), with their Request Status on the Card. When one arrives on the server, Home moves it into your Favorites the next time it loads the Watchlist Row. Add or remove a title with the Watchlist button on Details and Request Details, or from Title Options. It's a Row on Home after Continue watching, and a chip on Films and Shows. Taking a title off the Watchlist removes the Favorite everywhere.
 - **Search:** a search bar across the top, keys (A to Z, Space and Delete) on the left and results on the right. It finds titles by name as you type, in one list: titles on your Home Server first, then ones on their way and ones you can request, each marked Available, Arriving or Requestable. Up to three Suggestions under the keys finish the title you're typing, and the top one shows faintly in the search bar. Pick one to jump to its results. To search by voice, move up to the search bar, hold the mic button on a voice remote and say a title. A note above the results says what Search covers: when Seerr is down or you're not signed in to it, only your Home Server. Before you type, Search shows Discover (with Seerr), or popular titles from your Home Server (without it).
-- **Player:** Matinee's own controls, with seeking, subtitle and audio choice, the next episode, and a countdown near the end of an episode. The seek bar shows when the title will end ("Ends at 10:42 PM"). Picture-based subtitles (like PGS) are burned in by the server.
+- **Player:** Matinee's own controls. The top shows the title, the subtitles and sound playing ("English subtitles", "English 5.1"), and when it will end ("Ends at 10:42 PM"). The seek bar has a mark at each chapter, and the chapter's name sits beside the play button. Key hints at the bottom right say what Up/Down, Left/Right and * (or holding OK on a Roku TV) do. A countdown near the end of an episode offers the next one. Picture-based subtitles (like PGS) are burned in by the server.
+- **Subtitles and audio for each Show:** what you choose in the Player is remembered for that Show (or Film), per Viewer, and used for its other episodes, even after Matinee restarts. The top of the Player then says "remembered for this Show".
+- **Stream info:** in the Player's subtitle and audio panel: whether it's playing directly or converted by your Home Server, the picture (codec, resolution, HDR), the sound, the subtitles and the file's bitrate.
 - **Plays what your Roku can play:** Matinee tells Jellyfin exactly which video and audio formats this Roku handles (10-bit H.264 never, HEVC 10-bit, AV1, DTS and TrueHD only when it can, surround AAC as stereo), so the server converts only what it must, often just the sound. Jumping far ahead in a converted video restarts the conversion at the new spot. When the Roku can't play a file itself (it reads the wrong length, as some large MKV files make it, or it doesn't start, fails, or stops long before the end), Matinee carries on from the same spot with the server repackaging the file, and if that fails too, converting it.
 - **Subtitles:** a forced track in the language you're listening to (signs and foreign dialogue) turns on by itself. Matinee follows the Roku's own captions setting, and turning captions on or off from Roku's * menu picks or clears a subtitle. **Subtitle timing**, in the subtitle choices, moves text subtitles earlier or later in half-second steps; applying it reloads the video at the same spot.
 - **Still watching?** After three episodes in a row with no button pressed, Matinee asks before starting the next one (turn it off in Playback & Home › Playback & quality).
@@ -156,19 +158,20 @@ The Matinee version and Roku model are at the bottom left.
 ### Playing
 | Where | Button | What it does |
 |---|---|---|
-| Controls hidden | OK, Up or Down | Shows the controls. They hide again after 5 seconds |
-| Controls hidden, or on the seek bar | Left / Right | Back or forward 10 seconds. Presses add up before the jump |
-| Seek bar | OK | Pauses or resumes |
-| Controls showing | Up / Down | Moves between the back button, seek bar and buttons |
+| Controls hidden | OK | Shows the controls. They hide again after 5 seconds |
+| Anywhere | Left / Right | Back or forward 10 seconds. Presses add up before the jump. Hold to scrub |
+| Anywhere | Up / Down | Previous or next chapter (when the title has chapters). Presses add up |
+| Controls showing | OK | Pauses or resumes |
 | Anywhere | Play/Pause | Pauses or resumes |
 | Anywhere | Rewind / Fast-forward | Scrubs back or forward. Press again for 4×, 15× and 60×; OK jumps there, Back cancels |
 | Anywhere | Instant Replay | Back 10 seconds |
-| Anywhere | * | Opens the subtitle choices on a Roku stick or box. Roku TVs keep * for their own picture and sound menu during video, so press Down twice and choose Subtitles there. The first video on a Roku TV says so |
+| Anywhere | * or hold OK | Opens Subtitles and audio: Subtitles, Audio and Stream info. Roku TVs keep * for their own picture and sound menu during video, so hold OK there. The first video on a Roku TV says so |
 | Subtitle or audio choices | OK | Chooses |
-| Subtitle or audio choices | Back, Left or * | Closes |
+| Subtitle, audio or stream info | Back or Left | Returns to Subtitles and audio |
+| Subtitles and audio | Back, Left or * | Closes |
 | Find subtitles | OK on a result | Downloads it and turns it on |
 | Find subtitles | Back or Left | Returns to the subtitle choices |
-| Skip intro showing, controls hidden | OK | Jumps past the intro |
+| Skip intro showing | OK | Jumps past the intro (Play/Pause still pauses) |
 | End-of-episode countdown | OK or Play | Plays the next episode now |
 | End-of-episode countdown | Back | Keeps watching |
 | Still watching? | OK on Continue watching or Stop | Plays the next episode, or leaves the Player. Back also leaves |
