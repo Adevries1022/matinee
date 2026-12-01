@@ -30,6 +30,8 @@ sub init()
     m.placeholder.blendColor = t.raised
     m.fallback.font = makeFont(22, "display")
     m.fallback.color = t.muted
+    m.mutedColor = t.muted
+    m.textColor = t.text
     m.caption.font = makeFont(24, "display")
     m.caption.color = t.text
     m.captionSub.font = makeFont(16)
@@ -75,6 +77,12 @@ sub showContent()
         m.poster.uri = c.HDPosterUrl
     end if
     m.fallback.text = c.heading
+    ' A Browse by mood chip is its name alone, in full-strength text.
+    if c.itemType = "mood"
+        m.fallback.color = m.textColor
+    else
+        m.fallback.color = m.mutedColor
+    end if
     m.caption.text = c.heading
     m.captionSub.text = c.subtitle
     m.badgeText.text = c.badge

@@ -896,6 +896,11 @@ sub navigateTo(nav as dynamic)
         d.backLabel = screenLabel(m.stack.Peek())
         pushScreen(d)
         d.itemId = nav.itemId
+    else if a = "mood"
+        cs = CreateObject("roSGNode", "CollectionScreen")
+        cs.backLabel = screenLabel(m.stack.Peek())
+        pushScreen(cs)
+        cs.mood = nav.mood
     else if a = "collection"
         cs = CreateObject("roSGNode", "CollectionScreen")
         cs.backLabel = screenLabel(m.stack.Peek())

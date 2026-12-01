@@ -401,6 +401,19 @@ function themeTokens(prefs as object) as object
     t.profileMenuW = 640
     t.profileRowH = 88
     t.rowsTop = 640
+    ' Home's Spotlight: where its buttons sit, and how long each pick stays
+    ' before the next (it holds still during a Trailer Preview, with Reduce
+    ' motion, and while Auto-play is on).
+    t.spotBtnY = 528
+    t.spotlightSeconds = 10
+    ' Home asks for this many Rows' data at once, top Rows first, so an
+    ' entry-level Roku isn't swamped; the screen shows once the Spotlight
+    ' and the first homeFirstRows Rows are in, and the rest fill in below.
+    t.homeFetchMax = 3
+    t.homeFirstRows = 2
+    ' Browse by mood chips: short Cards with the mood's name.
+    t.moodW = 300
+    t.moodH = 96
     t.landW = 352
     t.landH = 198
     t.posterW = 220
