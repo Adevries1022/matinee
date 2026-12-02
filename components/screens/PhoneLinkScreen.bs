@@ -304,6 +304,7 @@ sub linkSave(url as string, key as string, via as string)
         writeSetting(n + "Url", url)
         writeSetting(n + "Key", key)
         writeSetting(n + "Enabled", "true")
+        writeSetting(n + "Via", via)
     end if
     m.global.servicesVersion = m.global.servicesVersion + 1
     print "[Matinee] Phone Link: saved "; n; " at "; url; " (from "; via; ")"

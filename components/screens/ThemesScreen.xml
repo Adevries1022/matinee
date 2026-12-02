@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- Themes: six Theme cards, Accent swatches, Larger text and Portrait
-     posters, and a live preview. Changes apply right away. -->
+<!-- Theme and accessibility: six Theme cards, Accent swatches, a live
+     Preview, Text size, Reduce motion and High contrast. Changes apply
+     right away, for the signed-in Viewer. -->
 <component name="ThemesScreen" extends="Group">
   <interface>
     <field id="navigate" type="assocarray" alwaysNotify="true" />

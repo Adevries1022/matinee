@@ -1,0 +1,154 @@
+' Can't reach your Home Server (the Unreachable board). A crossed-out server
+' in a circle, a heading and a calm line, a status pill for the home
+' address and one for the away address (when there is one), Try again and
+' "* Details for the Admin". It tries both addresses every 20 seconds by
+' itself; whichever answers first is used. * opens Connect a server, where
+' the Admin can see the address or pick another server.
+
+sub init()
+    t = th()
+    m.layer = m.top.findNode("layer")
+    m.retry = m.top.findNode("retry")
+    m.retry.observeField("fire", "tryNow")
+    m.home = readSetting("server")
+    m.away = readAway(m.home)
+
+    wm = makeWordmark(m.layer)
+    wm.translation = [t.leftPad, 64]
+
+    disc = m.layer.CreateChild("Group")
+    disc.translation = [896, 200]
+    makeShape(disc, "pkg:/images/circle_fill.png", 128, 128, t.panel)
+    makeIcon(disc, "server", 64, t.meta).translation = [32, 32]
+
+    heading = makeTitle(m.layer, "Can" + Chr(8217) + "t reach your Home Server", 64)
+    heading.translation = [0, 360]
+    heading.width = 1920
+    heading.horizAlign = "center"
+    body = makeLabel(m.layer, "Matinee keeps trying on its own, at home and away. Your library comes back the moment the server answers. Nothing you were watching is lost.", 26, "regular", t.meta)
+    body.translation = [480, 456]
+    body.width = 960
+    body.wrap = true
+    body.horizAlign = "center"
+    body.lineSpacing = 8
+
+    m.pills = m.layer.CreateChild("Group")
+    m.btn = makeBtn(m.layer, { kind: "primary", text: "Try again", h: 80, size: 26, padX: 48, style: "semibold" })
+    m.hint = m.layer.CreateChild("Group")
+    makeOutline(m.hint, 32, 32, 8, t.dashed)
+    star = makeLabel(m.hint, "*", 24, "semibold", t.meta)
+    star.width = 32
+    star.height = 32
+    star.horizAlign = "center"
+    star.vertAlign = "center"
+    hl = makeLabel(m.hint, "Details for the Admin", 20, "regular", t.muted)
+    hl.translation = [42, 0]
+    hl.height = 32
+    hl.vertAlign = "center"
+    m.hintW = 42 + measureText("Details for the Admin", 20, "regular")
+    m.next = makeLabel(m.layer, "", 20, "regular", t.muted)
+    m.next.translation = [0, 868]
+    m.next.width = 1920
+    m.next.horizAlign = "center"
+
+    m.checks = { home: "none", away: "none" }
+    layout()
+    launchComplete()
+    m.top.setFocus(true)
+    m.retry.control = "start"
+end sub
+
+' The status pills, Try again and the hint, centered.
+sub layout()
+    t = th()
+    m.pills.removeChildrenIndex(m.pills.getChildCount(), 0)
+    items = [{ label: "Home address", state: m.checks.home }]
+    if m.away <> "" then items.Push({ label: "Away address", state: m.checks.away })
+    parts = []
+    total = 0
+    for each it in items
+        text = it.label + " " + Chr(183) + " "
+        color = t.muted
+        if it.state = "trying"
+            text = text + "trying now"
+            color = t.accent
+        else if it.state = "none"
+            text = text + "no answer"
+            color = t.error
+        end if
+        w = 22 + 10 + 12 + measureText(text, 20, "regular") + 22
+        parts.Push({ text: text, color: color, w: w })
+        total = total + w
+    end for
+    total = total + 16 * (parts.Count() - 1)
+    x = (1920 - total) \ 2
+    for each p in parts
+        g = m.pills.CreateChild("Group")
+        g.translation = [x, 600]
+        makeBox(g, p.w, 52, 26, t.panel)
+        makeShape(g, "pkg:/images/circle_fill.png", 10, 10, p.color).translation = [22, 21]
+        l = makeLabel(g, p.text, 20, "regular", t.soft)
+        l.translation = [44, 0]
+        l.height = 52
+        l.vertAlign = "center"
+        x = x + p.w + 16
+    end for
+
+    trying = (m.checks.home = "trying" or m.checks.away = "trying")
+    if trying
+        setBtnText(m.btn, "Trying" + Chr(8230))
+        m.next.text = "Checking both addresses"
+        if m.away = "" then m.next.text = "Checking your server" + Chr(8217) + "s address"
+    else
+        setBtnText(m.btn, "Try again")
+        m.next.text = "Trying again by itself in 20 seconds"
+    end if
+    rowW = m.btn.w + 36 + m.hintW
+    bx = (1920 - rowW) \ 2
+    m.btn.group.translation = [bx, 696]
+    m.hint.translation = [bx + m.btn.w + 36, 696 + 24]
+    paintBtn(m.btn, true)
+end sub
+
+sub tryNow()
+    if m.checks.home = "trying" or m.checks.away = "trying" then return
+    m.retry.control = "stop"
+    m.checks.home = "trying"
+    startRequest(m.home, "/System/Info/Public", {}, "onAnswer", "GET", invalid, "home", "", {})
+    if m.away <> ""
+        m.checks.away = "trying"
+        startRequest(m.away, "/System/Info/Public", {}, "onAnswer", "GET", invalid, "away", "", {})
+    end if
+    layout()
+end sub
+
+sub onAnswer(event as object)
+    res = event.getData()
+    which = safeStr(res.tag)
+    if m.checks[which] <> "trying" then return
+    if res.ok
+        url = m.home
+        if which = "away" then url = m.away
+        print "[Matinee] the Home Server answers again at the "; which; " address"
+        m.checks = { home: "done", away: "done" }
+        m.retry.control = "stop"
+        m.top.navigate = { action: "serverBack", url: url }
+        return
+    end if
+    m.checks[which] = "none"
+    if m.checks.home <> "trying" and m.checks.away <> "trying" then m.retry.control = "start"
+    layout()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "OK"
+        tryNow()
+        return true
+    else if key = "options"
+        ' Keeps trying underneath: if the server answers, Matinee carries on.
+        m.top.navigate = { action: "changeServer" }
+        return true
+    end if
+    return false
+end function

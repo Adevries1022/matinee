@@ -19,7 +19,6 @@ sub init()
     g.addField("prefsVersion", "integer", false)
     g.addField("views", "array", false)
     g.addField("previewItems", "array", false)
-    g.addField("trackPrefs", "assocarray", false)
     g.addField("seerrUrl", "string", false)
     ' Set when the TV can't look up Seerr's name: Seerr's address with the
     ' Jellyfin machine's IP in place of the name. Never saved.
@@ -81,7 +80,6 @@ sub init()
     m.readyWaiting = 0
     g.views = []
     g.previewItems = []
-    g.trackPrefs = {}
 
     ' The Toast sits above every screen.
     m.toast = m.top.CreateChild("Toast")
@@ -155,7 +153,9 @@ sub onPublicUsers(event as object)
             checkServer()
             return
         end if
-        showServerPicker("Couldn't reach your server at " + m.global.serverUrl + ". Pick it again, or choose another one.")
+        ' Back home from the away address, for the next try.
+        if readSetting("server") <> "" then m.global.serverUrl = readSetting("server")
+        showUnreachable()
         return
     end if
 
@@ -198,6 +198,7 @@ sub onSessionCheck(event as object)
         admin = false
         if isValid(res.data)
             if isValid(res.data.Policy) then admin = isTrue(res.data.Policy.IsAdministrator)
+            refreshViewerImage(m.global.userId, safeStr(res.data.PrimaryImageTag))
         end if
         startUser(admin)
     else if res.code = 401 or res.code = 403
@@ -212,7 +213,6 @@ end sub
 ' A User is signed in: load their Appearance, find Seerr, go home.
 sub startUser(admin as boolean)
     m.global.isAdmin = admin
-    m.global.trackPrefs = {}
     m.global.resumeVia = ""
     rememberLast(m.global.userId)
     applyPrefs(readPrefs(m.global.userId))
@@ -243,9 +243,9 @@ sub startUser(admin as boolean)
     ' Step 3 of setup, once per server, for an Administrator who just signed in.
     if admin and m.offerServices and readSetting("servicesOffered_" + sessionsKey(), "") = ""
         writeSetting("servicesOffered_" + sessionsKey(), "true")
-        s = CreateObject("roSGNode", "ServicesScreen")
-        s.setup = true
-        pushScreen(s)
+        ' Find Seerr (the Setup board); Radarr, Sonarr and the away address
+        ' come later, from the Admin Area.
+        pushScreen(CreateObject("roSGNode", "SetupSeerrScreen"))
     end if
     m.offerServices = false
 end sub
@@ -775,6 +775,12 @@ sub showServerPicker(msg as string)
     pushScreen(s)
 end sub
 
+' Can't reach your Home Server: it keeps trying, and "serverBack" carries on.
+sub showUnreachable()
+    clearStack()
+    pushScreen(CreateObject("roSGNode", "UnreachableScreen"))
+end sub
+
 ' Connect opened from inside the app: Back returns to the screen under it,
 ' and nothing about the current server changes until another one is chosen.
 sub changeServer()
@@ -890,6 +896,11 @@ sub navigateTo(nav as dynamic)
         d.backLabel = screenLabel(m.stack.Peek())
         pushScreen(d)
         d.itemId = nav.itemId
+    else if a = "mood"
+        cs = CreateObject("roSGNode", "CollectionScreen")
+        cs.backLabel = screenLabel(m.stack.Peek())
+        pushScreen(cs)
+        cs.mood = nav.mood
     else if a = "collection"
         cs = CreateObject("roSGNode", "CollectionScreen")
         cs.backLabel = screenLabel(m.stack.Peek())
@@ -982,6 +993,10 @@ sub navigateTo(nav as dynamic)
         changeServer()
     else if a = "serverChosen"
         onServerChosen(nav)
+    else if a = "serverBack"
+        clearStack()
+        m.global.serverUrl = nav.url
+        checkServer()
     else if a = "userChosen"
         onUserChosen(nav.user)
     else if a = "quickConnected"

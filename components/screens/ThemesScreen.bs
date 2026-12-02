@@ -1,23 +1,35 @@
-' Themes (the Themes board). Picking a Theme, Accent or toggle saves it for
-' the signed-in User and redraws this screen in the new look straight away.
-' Zones: back, themes (3 x 2), accents (6), toggles (2).
+' Theme and accessibility (the ThemePicker board), each Viewer's own. On the
+' left, "<Viewer>'s Theme": six Theme cards (3 x 2) and the Accent swatches.
+' On the right, a live Preview, then Accessibility: Text size (Default,
+' Large, Largest), Reduce motion and High contrast. Every change saves for
+' the signed-in Viewer and redraws this screen in the new look straight
+' away. Portrait posters moved to Playback & Home › Home.
+' Zones: back, themes, accents, sizes, toggles.
 
 sub init()
     m.bgRect = m.top.findNode("bg")
     m.layer = m.top.findNode("layer")
     m.zone = "themes"
-    m.themeIndex = indexOfStr(themeNames(), th().name)
+    m.themeIndex = indexOfStr(themeNames(), legacyTheme(safeStr(m.global.prefs.theme)))
     m.accentIndex = indexOfStr(accentNames(), th().accentName)
-    m.toggleIndex = 0
     m.accentFocus = m.accentIndex
+    m.sizeFocus = th().textSize
+    m.toggleIndex = 0
     build()
 end sub
 
-function indexOfStr(list as object, value as string) as integer
+function indexOfStr(list as object, value as dynamic) as integer
     for i = 0 to list.Count() - 1
         if list[i] = value then return i
     end for
     return 0
+end function
+
+function viewerName() as string
+    n = safeStr(m.global.userName)
+    if n = "" then return "Your"
+    if LCase(Right(n, 1)) = "s" then return n + Chr(8217)
+    return n + Chr(8217) + "s"
 end function
 
 sub build()
@@ -25,160 +37,188 @@ sub build()
     m.bgRect.color = t.bg
     m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
     L = m.layer
-    m.back = makeBtn(L, { kind: "ghost", icon: "back", text: "Back", h: 56, size: 20, style: "medium", padX: 20, iconSize: 26, r: 14 })
-    m.back.bg.blendColor = t.panel
-    m.back.group.translation = [80, 64]
-    makeTitle(L, "Themes", 56).translation = [80, 150]
-    sub1 = makeLabel(L, "Applies to every screen on this Roku, right away. Each user can pick their own.", 22, "regular", t.muted)
-    sub1.translation = [80, 222]
+    m.back = makeBtn(L, { kind: "pill", icon: "back", text: "Back", h: 52, size: 24, style: "medium", padX: 20, iconSize: 24 })
+    m.back.group.translation = [96, 48]
 
-    ' Theme cards: 3 x 2
+    makeTitle(L, viewerName() + " Theme", 60).translation = [96, 140]
+    sub1 = makeLabel(L, "Just colours. Each Viewer picks their own, and it changes right away.", 24, "regular", t.muted)
+    sub1.translation = [96, 216]
+
+    ' Theme cards: 3 x 2 across 900 px.
     m.themeCards = []
     names = themeNames()
-    cardW = 273
+    cardW = 286
+    cardH = 180
     for i = 0 to names.Count() - 1
         pal = themePalette(names[i])
         g = L.CreateChild("Group")
-        g.translation = [80 + (i mod 3) * (cardW + 20), 290 + (i \ 3) * 204]
-        g.scaleRotateCenter = [cardW / 2, 92]
-        makeBox(g, cardW, 184, 18, t.card)
-        ring = makeFocusRing(g, cardW, 184, 18)
-        makeBox(g, cardW - 32, 110, 12, pal.bg).translation = [16, 16]
-        makeBox(g, 64, 36, 6, pal.card).translation = [30, 76]
-        makeBox(g, 64, 36, 6, pal.card).translation = [102, 76]
-        makeShape(g, "pkg:/images/circle.png", 28, 28, pal.accent).translation = [cardW - 16 - 14 - 28, 30]
-        makeLabel(g, pal.label, 22, "semibold", t.text).translation = [16, 140]
-        if i = m.themeIndex then makeIcon(g, "check", 24, t.accent).translation = [cardW - 16 - 24, 142]
+        g.translation = [96 + (i mod 3) * (cardW + 21), 276 + (i \ 3) * (cardH + 20)]
+        g.scaleRotateCenter = [cardW / 2, cardH / 2]
+        makeBox(g, cardW, cardH, 18, t.panel)
+        ring = makeFocusRing(g, cardW, cardH, 18)
+        makeBox(g, cardW - 28, 104, 12, pal.bg).translation = [14, 14]
+        makeBox(g, 64, 36, 6, pal.panel).translation = [28, 68]
+        makeBox(g, 64, 36, 6, pal.panel).translation = [100, 68]
+        makeShape(g, "pkg:/images/circle_fill.png", 28, 28, pal.accent).translation = [cardW - 28 - 28, 28]
+        nl = makeLabel(g, pal.label, 24, "semibold", t.text)
+        nl.translation = [14, 128]
+        nl.height = 40
+        nl.vertAlign = "center"
+        if i = m.themeIndex then makeIcon(g, "check", 26, t.text).translation = [cardW - 14 - 26, 135]
         m.themeCards.Push({ group: g, ring: ring })
     end for
 
     ' Accent swatches
-    makeLabel(L, "Accent", 20, "semibold", t.text).translation = [80, 708]
+    makeLabel(L, "Accent", 24, "semibold", t.text).translation = [96, 690]
     m.swatches = []
     accents = accentNames()
     colors = accentColors()
-    basePal = themePalette(t.name)
+    basePal = themePalette(legacyTheme(safeStr(m.global.prefs.theme)))
     for i = 0 to accents.Count() - 1
         c = basePal.accent
         if accents[i] <> "" then c = colors[accents[i]]
         g = L.CreateChild("Group")
-        g.translation = [80 + i * 76, 744]
-        g.scaleRotateCenter = [30, 30]
-        sel = makeShape(g, "pkg:/images/circle_ring.png", 80, 80, t.text)
-        sel.translation = [-10, -10]
-        sel.visible = (i = m.accentIndex)
-        makeShape(g, "pkg:/images/circle.png", 60, 60, c)
-        m.swatches.Push({ group: g })
+        g.translation = [96 + i * 82, 734]
+        g.scaleRotateCenter = [32, 32]
+        ring = makeShape(g, "pkg:/images/circle_ring.png", 80, 80, t.white)
+        ring.translation = [-8, -8]
+        ring.visible = false
+        makeShape(g, "pkg:/images/circle_fill.png", 64, 64, c)
+        if i = m.accentIndex then makeIcon(g, "check", 30, t.bg).translation = [17, 17]
+        m.swatches.Push({ group: g, ring: ring })
     end for
-    m.accentName = makeLabel(L, accentLabel(accents[m.accentIndex]), 18, "regular", t.muted)
-    m.accentName.translation = [80 + 6 * 76 + 12, 762]
-
-    ' Toggles
-    m.toggles = []
-    labels = ["Larger text", "Portrait posters"]
-    values = [t.largerText, t.portraitPosters]
-    for i = 0 to 1
-        r = makeToggleRow(L, labels[i], 422)
-        r.bg.blendColor = t.card
-        r.group.translation = [80 + i * 438, 840]
-        setToggle(r.toggle, values[i])
-        m.toggles.Push(r)
-    end for
+    note = "The first one follows the Theme."
+    if t.highContrast then note = "High contrast is on, so it" + Chr(8217) + "s used instead of your Theme."
+    nl2 = makeLabel(L, note, 24, "regular", t.muted)
+    nl2.translation = [96, 822]
+    nl2.width = 900
 
     buildPreview(t)
+    buildAccess(t)
     paint()
 end sub
 
+' The Preview: Up next over artwork, then four Cards, in this look.
 sub buildPreview(t as object)
     L = m.layer
-    makeLabel(L, "PREVIEW", 18, "semibold", t.muted).translation = [1020, 160]
+    makeLabel(L, "PREVIEW", 20, "semibold", t.muted).translation = [1080, 140]
     pv = L.CreateChild("Group")
-    pv.translation = [1020, 196]
-    makeBox(pv, 820, 560, 20, t.bg)
-    makeOutline(pv, 820, 560, 20, t.card)
+    pv.translation = [1080, 176]
+    makeBox(pv, 744, 380, 20, t.bg)
     items = m.global.previewItems
     if items = invalid then items = []
-    if items.Count() > 0
+    if items.Count() > 0 and not t.highContrast
         art = pv.CreateChild("Poster")
-        art.translation = [2, 2]
-        art.width = 816
-        art.height = 300
-        art.loadWidth = 816
-        art.loadHeight = 300
+        art.width = 744
+        art.height = 230
+        art.loadWidth = 744
+        art.loadHeight = 230
         art.loadDisplayMode = "scaleToZoom"
-        art.uri = items[0].backdrop.Replace("fillWidth=1920", "fillWidth=820")
-        f = makeFade(pv, "hero", 816, 300)
-        f.translation = [2, 2]
-        fu = makeFadeUp(pv, 816, 120, t.bg)
-        fu.translation = [2, 182]
+        art.uri = items[0].backdrop.Replace("fillWidth=1920", "fillWidth=744")
+        makeFade(pv, "hero", 744, 230)
+        fu = makeFadeUp(pv, 744, 90, t.bg)
+        fu.translation = [0, 140]
     end if
-    big = t.largerText
-    eyebrow = 13
-    titleSize = 44
-    body = 17
-    if big
-        eyebrow = 15
-        titleSize = 52
-        body = 20
-    end if
+    makeOutline(pv, 744, 380, 20, t.panel)
+    scale = [1.0, 1.2, 1.4][t.textSize]
     heading = "The Saltmarsh"
-    meta = "2026 " + Chr(183) + " TV-MA " + Chr(183) + " Drama"
-    if items.Count() > 0
-        heading = items[0].heading
-        meta = items[0].meta
-    end if
-    makeLabel(pv, "CONTINUE WATCHING", eyebrow, "semibold", t.accent).translation = [40, 56]
-    tl = makeLabel(pv, heading, titleSize, "display", t.text)
-    tl.translation = [40, 80]
-    tl.width = 480
-    ml = makeLabel(pv, meta, body, "regular", t.muted)
-    ml.translation = [40, 90 + titleSize]
-    ml.width = 480
-    play = makeBox(pv, 100, 40, 10, t.text)
-    play.translation = [40, 130 + titleSize]
-    pl = makeLabel(pv, "Play", body, "semibold", t.bg)
-    pl.translation = [40, 130 + titleSize]
-    pl.width = 100
-    pl.height = 40
-    pl.horizAlign = "center"
-    pl.vertAlign = "center"
-    makeLabel(pv, "Continue watching", body, "semibold", t.text).translation = [40, 330]
-    tw = 174
-    tileH = 98
-    if t.portraitPosters
-        tw = 116
-        tileH = 174
-    end if
+    if items.Count() > 0 then heading = items[0].heading
+    who = safeStr(m.global.userName)
+    eb = makeLabel(pv, UCase("Up next for " + who), 15, "semibold", t.accent)
+    eb.translation = [36, 40]
+    tl = makeLabel(pv, heading, 44, "display", t.text)
+    tl.translation = [36, 66]
+    tl.width = 420
+    bh = Int(44 * scale)
+    bw = measureText("Resume", 18, "semibold") + 44
+    bt = 80 + Int(44 * scale) + 16
+    makeRing(pv, bw + 6, bh + 6, 13, t.white).translation = [33, bt - 3]
+    makeBox(pv, bw, bh, 10, t.text).translation = [36, bt]
+    bl = makeLabel(pv, "Resume", 18, "semibold", t.bg)
+    bl.translation = [36, bt]
+    bl.width = bw
+    bl.height = bh
+    bl.horizAlign = "center"
+    bl.vertAlign = "center"
+    pcts = [0.62, 0.2, 0.82, 0.45]
     for i = 0 to 3
         g = pv.CreateChild("Group")
-        g.translation = [40 + i * (tw + 14), 366]
-        makeBox(g, tw, tileH, 10, t.raised)
-        if i < items.Count()
+        g.translation = [36 + i * 184, 250]
+        makeBox(g, 170, 96, 10, t.raised)
+        if i < items.Count() and not t.highContrast
             img = g.CreateChild("Poster")
-            img.width = tw
-            img.height = tileH
-            img.loadWidth = tw
-            img.loadHeight = tileH
+            img.width = 170
+            img.height = 96
+            img.loadWidth = 170
+            img.loadHeight = 96
             img.loadDisplayMode = "scaleToZoom"
             img.uri = items[i].image
-            corners = makeShape(g, "pkg:/images/corners_r10.9.png", tw, tileH, t.bg)
+            corners = makeShape(g, "pkg:/images/corners_r10.9.png", 170, 96, t.bg)
             corners.loadDisplayMode = "scaleToFill"
         end if
         track = g.CreateChild("Rectangle")
-        track.translation = [10, tileH - 12]
-        track.width = tw - 20
+        track.translation = [10, 84]
+        track.width = 150
         track.height = 4
         track.color = t.trackOver
         fill = g.CreateChild("Rectangle")
-        fill.translation = [10, tileH - 12]
-        pcts = [0.62, 0.2, 0.82, 0.45]
-        fill.width = Int((tw - 20) * pcts[i])
+        fill.translation = [10, 84]
+        fill.width = Int(150 * pcts[i])
         fill.height = 4
         fill.color = t.accent
-        if i = 0 then makeRing(g, tw, tileH, 10, t.accent)
     end for
-    foot = makeLabel(L, "Highlight rings follow the Roku remote" + Chr(8217) + "s focus. Changes save instantly.", 18, "regular", t.muted)
-    foot.translation = [1020, 772]
+end sub
+
+' Accessibility: Text size, Reduce motion and High contrast.
+sub buildAccess(t as object)
+    L = m.layer
+    x = 1080
+    w = 744
+    makeLabel(L, "Accessibility", 30, "semibold", t.text).translation = [x, 584]
+    side = "Just for " + safeStr(m.global.userName) + " " + Chr(183) + " separate from the Theme"
+    sl = makeLabel(L, side, 22, "regular", t.muted)
+    sw = measureText(side, 22, "regular")
+    sl.translation = [x + w - sw, 592]
+    sl.width = sw + 4
+
+    row = L.CreateChild("Group")
+    row.translation = [x, 640]
+    makeBox(row, w, 76, 16, t.panel)
+    rl = makeLabel(row, "Text size", 24, "regular", t.text)
+    rl.translation = [24, 0]
+    rl.height = 76
+    rl.vertAlign = "center"
+    m.sizes = []
+    for i = 0 to 2
+        m.sizes.Push(makeBtn(row, { kind: "secondary", text: ["Default", "Large", "Largest"][i], h: 56, size: 24, padX: 22, r: 12, selected: (i = t.textSize) }))
+    end for
+    total = 0
+    for each b in m.sizes
+        total = total + b.w
+    end for
+    rowBtns(m.sizes, w - 12 - total - 12, 10, 6)
+
+    m.toggles = []
+    labels = ["Reduce motion", "High contrast"]
+    hints = ["No zooms or slides", "Overrides the Theme"]
+    values = [t.reduceMotion, t.highContrast]
+    for i = 0 to 1
+        r = makeToggleRow(L, labels[i], w, 76)
+        r.label.font = makeFont(24, "regular")
+        r.group.translation = [x, 730 + i * 90]
+        hl = makeLabel(r.group, hints[i], 20, "regular", t.muted)
+        hw = measureText(hints[i], 20, "regular")
+        hl.translation = [w - 24 - 56 - 16 - hw, 0]
+        hl.width = hw + 4
+        hl.height = 76
+        hl.vertAlign = "center"
+        setToggle(r.toggle, values[i])
+        m.toggles.Push(r)
+    end for
+    foot = makeLabel(L, "Who" + Chr(8217) + "s watching? and Setup use the last Viewer" + Chr(8217) + "s settings, so text stays the size " + safeStr(m.global.userName) + " needs.", 22, "regular", t.muted)
+    foot.translation = [x, 914]
+    foot.width = w
+    foot.wrap = true
 end sub
 
 sub paint()
@@ -194,19 +234,15 @@ sub paint()
         end if
     end for
     for i = 0 to m.swatches.Count() - 1
-        s = m.swatches[i]
-        if m.zone = "accents" and i = m.accentFocus
-            s.group.scale = [1.15, 1.15]
-        else
-            s.group.scale = [1.0, 1.0]
-        end if
+        m.swatches[i].ring.visible = (m.zone = "accents" and i = m.accentFocus)
+    end for
+    for i = 0 to m.sizes.Count() - 1
+        paintBtn(m.sizes[i], m.zone = "sizes" and i = m.sizeFocus)
     end for
     for i = 0 to m.toggles.Count() - 1
         m.toggles[i].ring.visible = (m.zone = "toggles" and i = m.toggleIndex)
     end for
     paintBtn(m.back, m.zone = "back")
-    m.back.bg.blendColor = t.panel
-    m.back.bg.opacity = 1.0
 end sub
 
 ' Apply one change and redraw in the new look.
@@ -231,8 +267,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
         row = m.themeIndex \ 3
         if key = "left" and col > 0
             m.themeIndex = m.themeIndex - 1
-        else if key = "right" and col < 2
-            m.themeIndex = m.themeIndex + 1
+        else if key = "right"
+            if col < 2
+                m.themeIndex = m.themeIndex + 1
+            else
+                m.zone = "sizes"
+                m.sizeFocus = th().textSize
+            end if
         else if key = "up"
             if row = 0
                 m.zone = "back"
@@ -262,12 +303,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
     else if m.zone = "accents"
         if key = "left" and m.accentFocus > 0
             m.accentFocus = m.accentFocus - 1
-        else if key = "right" and m.accentFocus < 5
-            m.accentFocus = m.accentFocus + 1
+        else if key = "right"
+            if m.accentFocus < 5
+                m.accentFocus = m.accentFocus + 1
+            else
+                m.zone = "toggles"
+            end if
         else if key = "up"
             m.zone = "themes"
-        else if key = "down"
-            m.zone = "toggles"
         else if key = "OK"
             m.accentIndex = m.accentFocus
             change("accent", accentNames()[m.accentIndex])
@@ -275,19 +318,46 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         paint()
         return true
-    else if m.zone = "toggles"
+    else if m.zone = "sizes"
         if key = "left"
+            if m.sizeFocus > 0
+                m.sizeFocus = m.sizeFocus - 1
+            else
+                m.zone = "themes"
+            end if
+        else if key = "right" and m.sizeFocus < 2
+            m.sizeFocus = m.sizeFocus + 1
+        else if key = "down"
+            m.zone = "toggles"
             m.toggleIndex = 0
-        else if key = "right"
-            m.toggleIndex = 1
         else if key = "up"
+            m.zone = "back"
+        else if key = "OK"
+            p = m.global.prefs
+            p.Delete("largerText")
+            change("textSize", m.sizeFocus)
+            return true
+        end if
+        paint()
+        return true
+    else if m.zone = "toggles"
+        if key = "up"
+            if m.toggleIndex > 0
+                m.toggleIndex = m.toggleIndex - 1
+            else
+                m.zone = "sizes"
+                m.sizeFocus = th().textSize
+            end if
+        else if key = "down" and m.toggleIndex < 1
+            m.toggleIndex = m.toggleIndex + 1
+        else if key = "left"
             m.zone = "accents"
             m.accentFocus = m.accentIndex
         else if key = "OK"
             if m.toggleIndex = 0
-                change("largerText", not th().largerText)
+                change("reduceMotion", not th().reduceMotion)
             else
-                change("portraitPosters", not th().portraitPosters)
+                change("highContrast", not th().highContrast)
             end if
             return true
         end if

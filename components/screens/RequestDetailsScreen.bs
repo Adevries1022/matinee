@@ -1,5 +1,6 @@
-' Request Details: a Seerr title laid out like Detail. Artwork on the right,
-' a back pill, eyebrow, title (or the Logo when part of it is on the
+' Request Details: a Seerr title, the Title page (the TitlePage board) in
+' its Arriving, Requestable or Unavailable state. Artwork on the right,
+' a back pill, the Title State chip, title (or the Logo when part of it is on the
 ' server), meta, blurb, then Request in place of Play, which opens the
 ' request sheet (RequestSheet: seasons, HD or 4K, quota, Advanced). Shows
 ' get season pills with a line about the picked season; the picked one is
@@ -22,15 +23,13 @@ sub init()
     m.collCards = m.top.findNode("collectionCards")
     m.sink = m.top.findNode("sink")
     m.fadeIn = m.top.findNode("fadeIn")
-    m.x = 120
+    m.x = 96
 
     makeFade(m.top.findNode("shade"), "detail", 1920, 1080)
     m.back = makeBackPill(m.layer, m.top.backLabel)
 
-    m.eyebrow = makeLabel(m.layer, "", 18, "semibold", t.accent)
-    m.eyebrow.translation = [m.x, 176]
-    m.eyebrow.height = 22
-    m.eyebrow.vertAlign = "center"
+    m.chip = m.layer.CreateChild("Group")
+    m.chip.translation = [m.x, 144]
     m.title = makeLabel(m.layer, "", 96, "display", t.text)
     m.title.translation = [m.x, 206]
     m.title.width = 1100
@@ -245,7 +244,7 @@ sub drawMeta()
         if d.genres.Count() > 0 then parts.Push(safeStr(d.genres[0].name))
     end if
     m.metaParts = parts
-    m.eyebrow.text = UCase(eyebrowText())
+    drawStateChip(m.chip, chipState(), chipDetail())
     m.metaHost.removeChildrenIndex(m.metaHost.getChildCount(), 0)
     shown = []
     shown.Append(parts)
@@ -306,12 +305,22 @@ function certification() as string
 end function
 
 ' "Discover · Series · Partly on your server"
-function eyebrowText() as string
-    s = "Discover " + Chr(183) + " Movie"
-    if m.isTv then s = "Discover " + Chr(183) + " Series"
-    st = statusText(titleStatus(false))
-    if st <> "" then s = s + " " + Chr(183) + " " + st
-    return s
+' The Title State, from the Request Status (see titleState in Api.bs).
+function chipState() as string
+    s = titleStatus(false)
+    if s = 4 or s = 5 then return "available"
+    if s = 2 or s = 3 then return "arriving"
+    if s = 6 then return "unavailable"
+    return "requestable"
+end function
+
+' After the state: the Request Status where it says more ("Waiting for
+' approval", "Partly on your server"), else Film or Show.
+function chipDetail() as string
+    s = titleStatus(false)
+    if s = 2 or s = 4 then return statusText(s)
+    if m.isTv then return "Show"
+    return "Film"
 end function
 
 ' ---------- Request Status ----------
@@ -591,12 +600,14 @@ sub buildButtons()
     if jellyfinId() <> "" or seerrListOn()
         listIcon = "mylist"
         if m.listed then listIcon = "mylist_on"
-        addButton({ kind: "secondary", icon: listIcon, text: "Watchlist", size: 22, padX: 30, iconSize: 24 }, "watchlist")
+        addButton({ kind: "secondary", icon: listIcon, text: watchlistLabel(m.listed), size: 22, padX: 30, iconSize: 24 }, "watchlist")
     end if
     if collectionOpen() then addButton({ kind: "secondary", text: "Request the collection", size: 22, padX: 30 }, "collection")
     if canReport() then addButton({ kind: "secondary", icon: "info", text: "Report a problem", size: 22, padX: 30, iconSize: 24 }, "report")
     endX = rowBtns(m.buttons, x, y, 20)
     if m.buttons.Count() = 0 then endX = x - 40
+    m.optionsHint = makeOptionsHint(m.btnHost)
+    m.optionsHint.translation = [endX + 28, y + 20]
 
     ' Where a request goes, unless a message about the last one is showing.
     if m.noteText <> ""
@@ -612,8 +623,10 @@ sub buildButtons()
     else
         m.note.text = ""
     end if
-    m.note.translation = [endX + 32, y]
-    m.note.width = 1800 - (endX + 32)
+    ' After the Options hint ("[*] Options": a 32 px key cap, a gap, the word).
+    noteX = endX + 28 + 42 + measureText("Options", 20, "regular") + 36
+    m.note.translation = [noteX, y]
+    m.note.width = 1800 - noteX
     ' No room beside many buttons.
     m.note.visible = m.note.width >= 280
 
@@ -680,9 +693,11 @@ sub toggleListed()
     end if
     if m.listed
         setBtnIcon(m.buttons[m.btnIndex], "mylist_on")
+        relayoutButtons()
         showToast("Added to Watchlist", "mylist_on")
     else
         setBtnIcon(m.buttons[m.btnIndex], "mylist")
+        relayoutButtons()
         showToast("Removed from Watchlist", "mylist")
     end if
 end sub

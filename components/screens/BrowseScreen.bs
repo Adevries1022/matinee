@@ -1,9 +1,19 @@
-' Home, under the Header menu: Up Next at the top (the one title the
-' Viewer most likely wants to play now, with Resume or Play and Details or
-' Episodes), and Rows below: Continue watching, Just arrived, On its way
-' and Watchlist, then the optional ones. Up Next stays put while the
-' Viewer moves through the Rows; its Trailer Preview and Auto-play run only
-' while its buttons are Focused. Films and Shows are LibraryScreen.
+' Home, under the Header menu (the HomeDiscover boards): the Spotlight at
+' the top and Rows below that help the Viewer find something new, not just
+' list the library. The Spotlight rotates through up to five picks, each
+' saying why it's there: Up Next, one Picked for you, one Just arrived,
+' one Hidden gem and one Trending title that isn't on the Home Server yet.
+' Left and Right past its buttons move between them; on their own they
+' move on every spotlightSeconds while its buttons are Focused (not during
+' a Trailer Preview, with Reduce motion, or with Auto-play on).
+' The Rows, in the Viewer's order (HomeRows.bs): Continue watching, Because
+' you watched X, Trending this week, Just arrived, Hidden gems, Browse by
+' mood, Coming soon, On its way and Watchlist, then the optional ones.
+' Rows are fetched homeFetchMax at a time, top first, and the screen shows
+' once the Spotlight and the first Rows are in; later Rows join below as
+' they arrive. The Spotlight stays put while the Viewer moves through the
+' Rows; its Trailer Preview and Auto-play run only while its buttons are
+' Focused. Films and Shows are LibraryScreen.
 
 sub init()
     t = th()
@@ -37,9 +47,23 @@ sub init()
     m.homeDirty = false
     m.touched = false
     m.upNext = invalid
+    m.spots = []
+    m.spotIndex = 0
+    ' Set when the Spotlight moved on by itself (see spotKeyFor), and once
+    ' the Viewer moves through it themselves, which stops it moving alone.
+    m.autoMoved = invalid
+    m.autoFrom = 0
+    m.spotManual = false
     m.heroActions = ["play", "details"]
     m.heroRatings = invalid
     m.moving = {}
+    m.queue = []
+    m.queuePos = 0
+    m.inFlight = 0
+    m.spotTimer = m.top.CreateChild("Timer")
+    m.spotTimer.duration = t.spotlightSeconds
+    m.spotTimer.repeat = true
+    m.spotTimer.observeField("fire", "onSpotTimer")
     ratingsInit()
     ' Home follows Just Arrived, On its way and Seerr signing in (see homeChanged()).
     m.global.observeField("readyItems", "onReadyChanged")
@@ -47,7 +71,7 @@ sub init()
     m.global.observeField("seerrState", "onSeerrState")
 end sub
 
-' ---------- Hero ----------
+' ---------- Spotlight ----------
 
 sub buildHero()
     t = th()
@@ -82,7 +106,8 @@ sub buildHero()
     interp.keyValue = [0.0, 1.0]
     interp.fieldToInterp = "heroArt.opacity"
 
-    ' The title, details and buttons, at the left above the Rows.
+    ' The eyebrow (why this pick), the title, details, the reason, the blurb
+    ' and buttons, at the left above the Rows.
     m.heroText = layer.CreateChild("Group")
     m.heroText.id = "heroText"
     tx = m.heroText
@@ -101,32 +126,42 @@ sub buildHero()
     m.heroLogo.observeField("loadStatus", "onHeroLogoStatus")
     m.heroMetaHost = tx.CreateChild("Group")
     m.heroMetaHost.translation = [x, 360]
-    m.heroBlurb = makeLabel(tx, "", 26, "regular", t.soft)
-    m.heroBlurb.translation = [x, 410]
-    m.heroBlurb.width = 720
+    m.heroWhy = makeLabel(tx, "", 22, "regular", t.meta)
+    m.heroWhy.translation = [x, 402]
+    m.heroWhy.width = 1100
+    m.heroBlurb = makeLabel(tx, "", 24, "regular", t.soft)
+    m.heroBlurb.translation = [x, 438]
+    m.heroBlurb.width = 760
     m.heroBlurb.wrap = true
     m.heroBlurb.maxLines = 2
-    m.heroBlurb.lineSpacing = 8
+    m.heroBlurb.lineSpacing = 6
 
     m.btnPlay = makeBtn(tx, { kind: "primary", icon: "play", text: "Play", padX: 40 })
     m.btnDetails = makeBtn(tx, { kind: "secondary", icon: "info", text: "Details" })
     m.buttons = [m.btnPlay, m.btnDetails]
-    rowBtns(m.buttons, x, 516, 20)
+    rowBtns(m.buttons, x, t.spotBtnY, 20)
+    ' One dot per pick after the buttons; the current one is a longer bar.
+    m.dots = tx.CreateChild("Group")
     m.heroItem = invalid
 end sub
 
-' Show Up Next (or, with nothing to suggest, the first Card).
-sub heroShow(c as object)
+' Show pick i of the Spotlight.
+sub showSpot(i as integer)
+    if m.spots.Count() = 0 then return
+    if i < 0 then i = m.spots.Count() - 1
+    if i >= m.spots.Count() then i = 0
+    m.spotIndex = i
     trailerStop()
-    m.heroItem = c
+    m.heroItem = m.spots[i].card
     applyHero()
 end sub
 
 sub applyHero()
     c = m.heroItem
     if c = invalid then return
+    sp = m.spots[m.spotIndex]
     m.heroText.visible = true
-    m.heroEyebrow.text = UCase("Up next for " + m.global.userName)
+    m.heroEyebrow.text = UCase(sp.eyebrow)
     title = c.heading
     size = 104
     maxW = m.heroTitle.width
@@ -146,15 +181,62 @@ sub applyHero()
         m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score)
     end if
     drawHeroMeta()
+    m.heroWhy.text = sp.why
     m.heroBlurb.text = c.description
 
     heroButtonsFor(c)
-    ' Up Next's trailer and Auto-play wait for its buttons.
+    drawDots()
+    ' The Spotlight's trailer and Auto-play wait for its buttons.
     if m.zone = "buttons" then heroArm(c)
     if c.backdropUrl <> m.heroArt.uri
         m.heroArt.opacity = 0
         m.heroArt.uri = c.backdropUrl
     end if
+    restartSpotTimer()
+end sub
+
+sub drawDots()
+    t = th()
+    g = m.dots
+    g.removeChildrenIndex(g.getChildCount(), 0)
+    n = m.spots.Count()
+    g.visible = n > 1
+    if n < 2 then return
+    last = m.buttons[m.buttons.Count() - 1]
+    x = 0
+    for i = 0 to n - 1
+        w = 10
+        if i = m.spotIndex then w = 40
+        op = 0.35
+        if i = m.spotIndex then op = 1.0
+        makeBox(g, w, 10, 5, t.white, op).translation = [x, 0]
+        x = x + w + 10
+    end for
+    g.translation = [last.group.translation[0] + last.w + 44, t.spotBtnY + (last.h - 10) \ 2]
+end sub
+
+' The Spotlight moves on by itself while its buttons are Focused, except
+' during a Trailer Preview, with Reduce motion, or with Auto-play on (which
+' would start a title the Viewer never chose).
+sub restartSpotTimer()
+    m.spotTimer.control = "stop"
+    if m.spots.Count() > 1 and not m.spotManual and not th().reduceMotion and not autoPlayOn() then m.spotTimer.control = "start"
+end sub
+
+sub onSpotTimer()
+    if m.zone <> "buttons" or not m.top.visible or menuIsOpen() or optionsOpen() then return
+    if m.trailerPlaying then return
+    m.autoFrom = m.spotIndex
+    showSpot(m.spotIndex + 1)
+    m.autoMoved = CreateObject("roTimespan")
+end sub
+
+' OK or Play just after the Spotlight moved on by itself was meant for the
+' pick before: show that one again, so the press acts on it.
+sub spotKeyFor()
+    if m.autoMoved = invalid then return
+    if m.autoMoved.TotalMilliseconds() < 1000 then showSpot(m.autoFrom)
+    m.autoMoved = invalid
 end sub
 
 ' Count down to the Hero's Trailer Preview and Auto-play. A title the
@@ -165,7 +247,7 @@ sub heroArm(c as object)
     if c.watching or c.itemType = "BoxSet"
         trailerSchedule(invalid)
         m.autoSeconds = th().autoResumeSeconds
-    else if trailersOn()
+    else if trailersOn() and not isSeerrCard(c)
         trailerSchedule(c)
     end if
     if heroPlayable(c) then autoPlayArm()
@@ -207,16 +289,17 @@ function isSeerrCard(c as object) as boolean
     return Left(c.itemType, 6) = "seerr-"
 end function
 
-' Titles the Hero can play: not Seerr titles or collections.
+' Titles the Spotlight or Play can play: not Seerr titles, collections or
+' moods.
 function heroPlayable(c as object) as boolean
     k = c.itemType
-    return k <> "BoxSet" and not isSeerrCard(c)
+    return k <> "BoxSet" and k <> "mood" and not isSeerrCard(c)
 end function
 
-' Up Next's buttons: Play (Resume, or "Play episode 10" for a new episode)
-' and Details (Episodes for a Show). Without an Up Next the first Card
-' shows there: Request (until it's requested) and Details for a Seerr
-' title, Details alone for a collection. The Watchlist is in Title Options.
+' The Spotlight's buttons: Play (Resume, or "Play episode 10" for a new
+' episode) and Details (Episodes for a Show); Request (until it's
+' requested) and Details for a Seerr title; Details alone for a
+' collection. The Watchlist is in Title Options.
 sub heroButtonsFor(c as object)
     t = th()
     showPlay = true
@@ -250,7 +333,7 @@ sub heroButtonsFor(c as object)
     m.buttons.Push(m.btnDetails)
     m.heroActions.Push("details")
     if m.btnIndex > m.buttons.Count() - 1 then m.btnIndex = m.buttons.Count() - 1
-    rowBtns(m.buttons, t.leftPad, 516, 20)
+    rowBtns(m.buttons, t.leftPad, t.spotBtnY, 20)
     focusIndex = -1
     if m.zone = "buttons" then focusIndex = m.btnIndex
     paintBtns([m.btnPlay, m.btnDetails], -1)
@@ -269,6 +352,78 @@ function trailersOn() as boolean
     p = m.global.prefs
     if p = invalid then return true
     return p.trailers <> false
+end function
+
+' The Spotlight's picks from what has loaded so far, in order: Up Next,
+' Picked for you, Just arrived, a Hidden gem and a Trending title that
+' isn't here yet. Each says why it's there. A title shows only once.
+function spotPicks() as object
+    picks = []
+    used = {}
+    if m.upNext <> invalid
+        c = m.upNext
+        why = "Not watched yet"
+        if c.resumeSeconds > 0
+            why = "Pick up where you left off"
+        else if c.itemType = "Episode"
+            why = "The next episode"
+        end if
+        addSpot(picks, used, c, "Up next for " + m.global.userName, why)
+    end if
+    c = firstNew(spotSource("picked"), used)
+    if c <> invalid then addSpot(picks, used, c, "Picked for you", scoreWhy(c, "not watched yet"))
+    c = firstNew(spotSource("arrived"), used)
+    if c <> invalid
+        why = "New on your server"
+        if c.subtitle = "You asked for it" then why = "You asked for it"
+        addSpot(picks, used, c, "Just arrived", why)
+    end if
+    c = firstNew(spotSource("gems"), used)
+    if c <> invalid then addSpot(picks, used, c, "Hidden gem on your server", scoreWhy(c, "you haven" + Chr(8217) + "t watched it"))
+    for each tc in spotSource("trending")
+        st = titleState(tc)
+        if (st = "requestable" or st = "arriving") and not used.DoesExist(spotKey(tc))
+            why = "Popular everywhere right now " + Chr(183) + " not on your server yet"
+            if st = "arriving" then why = "Popular everywhere right now " + Chr(183) + " on its way"
+            addSpot(picks, used, tc, "Trending this week", why)
+            exit for
+        end if
+    end for
+    return picks
+end function
+
+sub addSpot(picks as object, used as object, c as object, eyebrow as string, why as string)
+    picks.Push({ card: c, eyebrow: eyebrow, why: why })
+    used[spotKey(c)] = true
+end sub
+
+function spotKey(c as object) as string
+    if isSeerrCard(c) then return c.itemType + ":" + c.tmdbId
+    if c.itemType = "Episode" and c.seriesId <> "" then return normId(c.seriesId)
+    return normId(c.itemId)
+end function
+
+function firstNew(list as object, used as object) as dynamic
+    for each c in list
+        if heroPlayable(c) and not used.DoesExist(spotKey(c)) then return c
+    end for
+    return invalid
+end function
+
+' The Cards so far of the def with this kind ("picked" also takes the
+' hidden one fetched just for the Spotlight).
+function spotSource(kind as string) as object
+    for i = 0 to m.nextDef - 1
+        k = m.rowDefs[i].kind
+        if k = kind or (kind = "picked" and k = "spotPicked") then return m.defCards[i]
+    end for
+    return []
+end function
+
+' "Rated 8.2 · not watched yet", or the second part alone.
+function scoreWhy(c as object, tail as string) as string
+    if c.score > 0 then return "Rated " + oneDecimal(c.score) + " " + Chr(183) + " " + tail
+    return UCase(Left(tail, 1)) + Mid(tail, 2)
 end function
 
 ' ---------- Rows ----------
@@ -317,57 +472,73 @@ function baseQuery(extra as object) as object
     return q
 end function
 
-' Home's Rows in the Viewer's order (HomeRows.bs), skipping hidden ones.
-' The Activity queue Rows keep their place after Continue watching, even
-' when that Row is hidden. On its way needs Seerr signed in. Just arrived
-' is two lists: the Viewer's own Requests that arrived ("ready", shown
-' first) and everything added since they last opened Matinee. Two more
-' lists are fetched but not shown, for Up Next when the Rows have nothing
-' better: Jellyfin's next episode and an unwatched title (pickUpNext()).
+' Home's Rows in the Viewer's order (HomeRows.bs), skipping hidden ones,
+' after the lists the Spotlight needs first: what the Viewer is in the
+' middle of, Jellyfin's next episode, an unwatched title, and (with the
+' Picked for you Row hidden) Jellyfin's suggestions. The Activity queue
+' Rows keep their place after Continue watching, even when that Row is
+' hidden. Rows from Seerr need it signed in. Just arrived is two lists: the
+' Viewer's own Requests that arrived ("ready", shown first) and everything
+' added since they last opened Matinee.
 sub loadHome()
     land = not th().portraitPosters
     seerrOn = m.global.seerrState = "ready"
     m.seenRows = homeRowsKey()
     defs = []
+    defs.Push({ title: "", path: "/UserItems/Resume", landscape: true, kind: "resumeSpot", hidden: true, query: baseQuery({ "MediaTypes": "Video", "Limit": "4" }) })
+    defs.Push({ title: "", path: "/Shows/NextUp", landscape: true, kind: "upNextEpisode", hidden: true, query: baseQuery({ "Limit": "1" }) })
+    defs.Push({ title: "", path: "/Items", landscape: true, kind: "upNextAny", hidden: true, query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random", "Limit": "1", "Filters": "IsUnplayed" }) })
+    if not homeRowOn(m.global.prefs, "picked")
+        defs.Push({ title: "", path: "/Items/Suggestions", landscape: true, kind: "spotPicked", hidden: true, query: baseQuery({ "type": "Movie,Series", "Limit": "6" }) })
+    end if
     for each r in homeRowsFor(m.global.prefs)
         rid = r.id
         if not r.on
             ' Hidden.
         else if rid = "resume"
-            defs.Push({ title: r.label, path: "/UserItems/Resume", landscape: true, kind: "resume", action: "play", query: baseQuery({ "MediaTypes": "Video" }) })
+            defs.Push({ title: r.label, path: "/UserItems/Resume", landscape: true, kind: "resume", query: baseQuery({ "MediaTypes": "Video" }) })
+        else if rid = "because"
+            defs.Push({ title: r.label, landscape: true, kind: "because" })
+        else if rid = "trending" and seerrOn
+            defs.Push({ title: r.label, landscape: true, kind: "trending" })
         else if rid = "arrived"
-            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "ready", hidden: true, action: "details", query: baseQuery({}) })
-            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "arrived", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Episode", "SortBy": "DateCreated", "SortOrder": "Descending", "Limit": "60", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount,DateCreated" }) })
+            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "ready", hidden: true, query: baseQuery({}) })
+            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "arrived", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Episode", "SortBy": "DateCreated", "SortOrder": "Descending", "Limit": "60", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount,DateCreated" }) })
+        else if rid = "gems"
+            defs.Push({ title: r.label, path: "/Items", landscape: true, kind: "gems", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "MinCommunityRating": "7.5", "SortBy": "CommunityRating", "SortOrder": "Descending", "Limit": "60", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount,DateCreated" }) })
+        else if rid = "moods"
+            defs.Push({ title: r.label, landscape: true, kind: "moods" })
+        else if rid = "soon" and seerrOn
+            defs.Push({ title: r.label, landscape: true, kind: "soon" })
         else if rid = "onitsway" and seerrOn
-            defs.Push({ title: r.label, kind: "onitsway", landscape: true, action: "details" })
+            defs.Push({ title: r.label, kind: "onitsway", landscape: true })
         else if rid = "watchlist"
             ' The Seerr half goes first so the Watchlist Row can add it.
             if seerrListOn() then defs.Push({ title: "", kind: "seerrlist", hidden: true, landscape: land })
-            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "watchlist", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Filters": "IsFavorite", "SortBy": "SortName" }) })
+            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "watchlist", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Filters": "IsFavorite", "SortBy": "SortName" }) })
         else if rid = "nextup"
-            defs.Push({ title: r.label, path: "/Shows/NextUp", landscape: true, kind: "", action: "play", query: baseQuery({}) })
+            defs.Push({ title: r.label, path: "/Shows/NextUp", landscape: true, kind: "", query: baseQuery({}) })
         else if rid = "collections"
-            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "collections", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "BoxSet", "SortBy": "SortName" }) })
+            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "collections", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "BoxSet", "SortBy": "SortName" }) })
         else if rid = "picked"
-            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random" }) })
+            defs.Push({ title: r.label, path: "/Items/Suggestions", landscape: land, kind: "picked", query: baseQuery({ "type": "Movie,Series" }) })
         else if rid = "rated"
-            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "", action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "CommunityRating", "SortOrder": "Descending" }) })
+            defs.Push({ title: r.label, path: "/Items", landscape: land, kind: "", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "CommunityRating", "SortOrder": "Descending" }) })
         end if
     end for
-    defs.Push({ title: "", path: "/Shows/NextUp", landscape: true, kind: "upNextEpisode", hidden: true, action: "play", query: baseQuery({ "Limit": "1" }) })
-    defs.Push({ title: "", path: "/Items", landscape: true, kind: "upNextAny", hidden: true, action: "details", query: baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Series", "SortBy": "Random", "Limit": "1", "Filters": "IsUnplayed" }) })
     fetchRows(defs)
 end sub
 
-' The Rows Home shows now, in order. On its way counts only while Seerr is
+' The Rows Home shows now, in order. Seerr's Rows count only while Seerr is
 ' signed in.
 function homeRowsKey() as string
     seerrOn = m.global.seerrState = "ready"
     ids = []
     for each r in homeRowsFor(m.global.prefs)
         if r.on and (seerrOn or not homeRowNeedsSeerr(r.id)) then ids.Push(r.id)
-        ' The Watchlist Row gains the Seerr Watchlist once Seerr signs in.
-        if r.on and r.id = "watchlist" and seerrOn then ids.Push("seerrlist")
+        ' The Watchlist Row gains the Seerr Watchlist, and Because you
+        ' watched Seerr's recommendations, once Seerr signs in.
+        if r.on and (r.id = "watchlist" or r.id = "because") and seerrOn then ids.Push(r.id + "+seerr")
     end for
     return ids.Join(",")
 end function
@@ -446,41 +617,115 @@ sub onWaysChanged()
     if m.global.seerrState = "ready" and homeRowOn(m.global.prefs, "onitsway") then homeChanged()
 end sub
 
+' ---------- Fetching, a few at a time ----------
+' Every request for Home's Rows goes through homeGet, which keeps at most
+' homeFetchMax in flight and starts them in the order asked (top Rows
+' first). Each answer's handler calls homeGot first.
+
+sub homeGet(isSeerr as boolean, path as string, query as object, callback as string, tag as object)
+    tag.gen = m.gen
+    m.queue.Push({ seerr: isSeerr, path: path, query: query, callback: callback, tag: tag })
+    pumpQueue()
+end sub
+
+sub pumpQueue()
+    while m.inFlight < th().homeFetchMax and m.queuePos < m.queue.Count()
+        r = m.queue[m.queuePos]
+        m.queuePos = m.queuePos + 1
+        m.inFlight = m.inFlight + 1
+        if r.seerr
+            seerrRequest(r.path, r.query, r.callback, "GET", invalid, r.tag)
+        else
+            apiRequest(r.path, r.query, r.callback, "GET", invalid, r.tag)
+        end if
+    end while
+end sub
+
+' An answer came in: true when it's for this load of Home (older ones are
+' ignored).
+function homeGot(tag as dynamic) as boolean
+    if tag = invalid then return false
+    if type(tag) <> "roAssociativeArray" then return false
+    if tag.gen <> m.gen then return false
+    m.inFlight = m.inFlight - 1
+    pumpQueue()
+    return true
+end function
+
 sub fetchRows(defs as object)
     m.gen = m.gen + 1
     m.rowDefs = defs
     m.rowResults = []
+    m.defCards = []
+    m.defDone = []
     for i = 0 to defs.Count() - 1
         m.rowResults.Push(invalid)
+        m.defCards.Push([])
+        m.defDone.Push(false)
     end for
-    m.pending = defs.Count()
+    m.queue = []
+    m.queuePos = 0
+    m.inFlight = 0
+    m.nextDef = 0
+    m.shownDefs = 0
+    m.built = false
+    m.readyCards = []
+    m.listCards = []
+    m.upNext = invalid
+    m.root = invalid
+    m.sizes = []
+    m.heights = []
     for i = 0 to defs.Count() - 1
-        d = defs[i]
-        if d.kind = "ready"
-            ids = homeReadyIds()
-            m.seenReady = ids.Join(",")
-            if ids.Count() = 0
-                ' Nothing ready: an empty Row, which buildRows leaves out.
-                m.rowResults[i] = []
-                m.pending = m.pending - 1
-            else
-                d.query["Ids"] = m.seenReady
-                apiRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
-            end if
-        else if d.kind = "onitsway"
-            fetchWays(i)
-        else if d.kind = "seerrlist"
-            seerrListFetch({ gen: m.gen, row: i })
-        else if isTrue(d.seerr)
-            seerrRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
-        else
-            path = d.path
-            if d.kind = "resume" then path = resumePath()
-            apiRequest(path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
-        end if
+        startDef(i)
     end for
-    ' Every Row hidden or empty without asking.
-    if m.pending <= 0 then buildRows()
+    advance()
+end sub
+
+sub startDef(i as integer)
+    d = m.rowDefs[i]
+    k = d.kind
+    if k = "ready"
+        ids = homeReadyIds()
+        m.seenReady = ids.Join(",")
+        if ids.Count() = 0
+            ' Nothing ready: an empty Row, which is left out.
+            defDone(i, [])
+        else
+            d.query["Ids"] = m.seenReady
+            homeGet(false, d.path, d.query, "onRowData", { row: i })
+        end if
+    else if k = "onitsway"
+        fetchWays(i)
+    else if k = "seerrlist"
+        seerrListFetch({ gen: m.gen, row: i })
+    else if k = "because"
+        q = baseQuery({ "Recursive": "true", "IncludeItemTypes": "Movie,Episode", "Filters": "IsPlayed", "SortBy": "DatePlayed", "SortOrder": "Descending", "Limit": "1" })
+        homeGet(false, "/Items", q, "onBecauseLast", { row: i })
+    else if k = "trending"
+        homeGet(true, "/discover/trending", { "page": "1" }, "onTrending", { row: i })
+    else if k = "soon"
+        m.soon = { row: i, movie: invalid, tv: invalid }
+        homeGet(true, "/discover/movies/upcoming", { "page": "1" }, "onSoon", { row: i, mt: "movie" })
+        homeGet(true, "/discover/tv/upcoming", { "page": "1" }, "onSoon", { row: i, mt: "tv" })
+    else if k = "moods"
+        ' How many titles each mood has, so empty ones are left out.
+        m.moodCounts = { row: i, left: moodCatalog().Count() }
+        for each md in moodCatalog()
+            q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Genres": md.genres, "Limit": "0", "EnableTotalRecordCount": "true" }
+            homeGet(false, "/Items", q, "onMoodCount", { row: i, id: md.id })
+        end for
+    else
+        path = d.path
+        if k = "resume" or k = "resumeSpot" then path = resumePath()
+        homeGet(false, path, d.query, "onRowData", { row: i })
+    end if
+end sub
+
+' One def's Cards are in: show what's ready, in order.
+sub defDone(i as integer, cards as object)
+    m.rowResults[i] = cards
+    m.defDone[i] = true
+    advance()
 end sub
 
 ' On its way: each Request's title and artwork from Seerr, at most 12.
@@ -492,22 +737,20 @@ sub fetchWays(i as integer)
     m.wayCards = []
     m.wayLeft = n
     if n = 0
-        m.rowResults[i] = []
-        m.pending = m.pending - 1
+        defDone(i, [])
         return
     end if
     for j = 0 to n - 1
         m.wayCards.Push(invalid)
         w = ways[j]
-        seerrRequest("/" + w.mediaType + "/" + w.tmdbId.ToStr(), {}, "onWayDetail", "GET", invalid, { gen: m.gen, row: i, j: j, way: w })
+        homeGet(true, "/" + w.mediaType + "/" + w.tmdbId.ToStr(), {}, "onWayDetail", { row: i, j: j, way: w })
     end for
 end sub
 
 sub onWayDetail(event as object)
     res = event.getData()
     tag = res.tag
-    if tag = invalid then return
-    if tag.gen <> m.gen then return
+    if not homeGot(tag) then return
     if res.ok and isValid(res.data)
         r = res.data
         r.mediaType = tag.way.mediaType
@@ -523,10 +766,235 @@ sub onWayDetail(event as object)
     for each c in m.wayCards
         if c <> invalid then cards.Push(c)
     end for
-    m.rowResults[tag.row] = cards
-    m.pending = m.pending - 1
-    if m.pending <= 0 then buildRows()
+    defDone(tag.row, cards)
 end sub
+
+' ---------- Because you watched ----------
+' The title the Viewer finished most recently (a Show for an episode):
+' Jellyfin's Similar titles on the Home Server, then Seerr's
+' recommendations for it that aren't there yet.
+
+sub onBecauseLast(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    i = tag.row
+    it = invalid
+    if res.ok and isValid(res.data)
+        if isValid(res.data.Items)
+            if res.data.Items.Count() > 0 then it = res.data.Items[0]
+        end if
+    end if
+    if it = invalid
+        defDone(i, [])
+        return
+    end if
+    baseId = safeStr(it.Id)
+    name = safeStr(it.Name)
+    isShow = safeStr(it.Type) = "Episode" and isValid(it.SeriesId)
+    if isShow
+        baseId = safeStr(it.SeriesId)
+        name = safeStr(it.SeriesName)
+    end if
+    m.rowDefs[i].title = "Because you watched " + name
+    m.because = { row: i, left: 1, jf: [], seerr: [] }
+    homeGet(false, "/Items/" + baseId + "/Similar", baseQuery({ "Limit": "12" }), "onBecauseSimilar", { row: i })
+    if m.global.seerrState <> "ready" then return
+    m.because.left = 2
+    if isShow
+        ' An episode's TMDB id isn't its Show's: ask for the Show's.
+        homeGet(false, "/Items/" + baseId, { "userId": m.global.userId, "Fields": "ProviderIds" }, "onBecauseShow", { row: i })
+    else
+        becauseRecs(i, "movie", tmdbOf(it))
+    end if
+end sub
+
+function tmdbOf(it as object) as string
+    if not isValid(it.ProviderIds) then return ""
+    return safeStr(it.ProviderIds.Tmdb)
+end function
+
+sub onBecauseShow(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    tmdb = ""
+    if res.ok and isValid(res.data) then tmdb = tmdbOf(res.data)
+    becauseRecs(tag.row, "tv", tmdb)
+end sub
+
+sub becauseRecs(i as integer, mediaType as string, tmdb as string)
+    if tmdb = ""
+        becausePart()
+        return
+    end if
+    homeGet(true, "/" + mediaType + "/" + tmdb + "/recommendations", { "page": "1" }, "onBecauseRecs", { row: i, mt: mediaType })
+end sub
+
+sub onBecauseSimilar(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    if res.ok and isValid(res.data)
+        if isValid(res.data.Items)
+            for each it in res.data.Items
+                m.because.jf.Push(itemToContent(it, true))
+            end for
+        end if
+    end if
+    becausePart()
+end sub
+
+sub onBecauseRecs(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    if res.ok and isValid(res.data)
+        if isValid(res.data.results)
+            for each r in seerrRowItems(res.data.results, tag.mt)
+                if m.because.seerr.Count() < 8 then m.because.seerr.Push(stateCard(r))
+            end for
+        end if
+    else
+        print "[Matinee] because you watched: Seerr recommendations failed, HTTP "; res.code
+    end if
+    becausePart()
+end sub
+
+sub becausePart()
+    m.because.left = m.because.left - 1
+    if m.because.left > 0 then return
+    cards = m.because.jf
+    cards.Append(m.because.seerr)
+    defDone(m.because.row, cards)
+end sub
+
+' A Seerr title as a backdrop Card with its Title State as the badge:
+' "Requestable", "Arriving" or none when it's on the Home Server.
+function stateCard(r as object) as object
+    c = seerrCardFor(r)
+    st = titleState(c)
+    c.badge = ""
+    if st = "requestable" then c.badge = "Requestable"
+    if st = "arriving" then c.badge = "Arriving"
+    return c
+end function
+
+' ---------- Trending this week and Coming soon (Seerr) ----------
+
+' Trending: the ones on the Home Server first, then the rest to request.
+sub onTrending(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    here = []
+    rest = []
+    if res.ok and isValid(res.data)
+        if isValid(res.data.results)
+            for each r in res.data.results
+                mt = safeStr(r.mediaType)
+                if mt = "movie" or mt = "tv"
+                    c = stateCard(r)
+                    if titleState(c) = "available"
+                        here.Push(c)
+                    else if titleState(c) <> "unavailable"
+                        rest.Push(c)
+                    end if
+                end if
+            end for
+        end if
+    else
+        print "[Matinee] trending: Seerr failed, HTTP "; res.code
+    end if
+    here.Append(rest)
+    defDone(tag.row, here)
+end sub
+
+' Coming soon: upcoming films and shows, taking turns, each marked with
+' the day it comes out (request it now and it arrives then).
+sub onSoon(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    list = []
+    if res.ok and isValid(res.data)
+        if isValid(res.data.results) then list = seerrRowItems(res.data.results, tag.mt)
+    end if
+    m.soon[tag.mt] = list
+    if m.soon.movie = invalid or m.soon.tv = invalid then return
+    cards = []
+    n = m.soon.movie.Count()
+    if m.soon.tv.Count() > n then n = m.soon.tv.Count()
+    for j = 0 to n - 1
+        for each part in [m.soon.movie, m.soon.tv]
+            if j < part.Count() and cards.Count() < 20
+                r = part[j]
+                c = stateCard(r)
+                day = releaseDay(r)
+                if c.badge = "Requestable" and day <> "" then c.badge = day
+                cards.Push(c)
+            end if
+        end for
+    end for
+    defDone(m.soon.row, cards)
+end sub
+
+' "Out Dec 12" from a Seerr result's release or first air date.
+function releaseDay(r as object) as string
+    s = safeStr(r.releaseDate)
+    if s = "" then s = safeStr(r.firstAirDate)
+    if Len(s) < 10 then return ""
+    months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    mo = Val(Mid(s, 6, 2))
+    dy = Val(Mid(s, 9, 2))
+    if mo < 1 or mo > 12 or dy < 1 then return ""
+    return "Out " + months[mo - 1] + " " + dy.ToStr()
+end function
+
+' ---------- Browse by mood ----------
+
+sub onMoodCount(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    n = 1
+    if res.ok and isValid(res.data) then n = safeInt(res.data.TotalRecordCount)
+    m.moodCounts[tag.id] = n
+    m.moodCounts.left = m.moodCounts.left - 1
+    if m.moodCounts.left > 0 then return
+    defDone(m.moodCounts.row, moodCards())
+end sub
+
+' The moods the Home Server has titles for (a failed count keeps it).
+function moodCards() as object
+    t = th()
+    out = []
+    for each md in moodCatalog()
+        n = m.moodCounts[md.id]
+        if n = invalid then n = 1
+        if n > 0
+            c = newContent()
+            c.itemType = "mood"
+            c.itemId = md.id
+            c.heading = md.name
+            c.title = md.name
+            c.description = md.blurb
+            c.cardW = t.moodW
+            c.cardH = t.moodH
+            out.Push(c)
+        end if
+    end for
+    return out
+end function
+
+function moodFor(id as string) as dynamic
+    for each md in moodCatalog()
+        if md.id = id then return md
+    end for
+    return invalid
+end function
+
+' ---------- The Seerr Watchlist ----------
 
 ' The Seerr Watchlist came in (WatchlistFetch.bs): ask Seerr about each
 ' Title, a few at a time, for its Card.
@@ -549,9 +1017,7 @@ sub seerrListArrived(ok as boolean, entries as object, tag as dynamic)
     m.slLeft = queue.Count()
     m.slRow = i
     if m.slLeft = 0
-        m.rowResults[i] = []
-        m.pending = m.pending - 1
-        if m.pending <= 0 then buildRows()
+        defDone(i, [])
         return
     end if
     for n = 1 to th().seerrListBatch
@@ -598,9 +1064,7 @@ sub onSeerrListTitle(event as object)
     for each c in m.slCards
         if c <> invalid then cards.Push(c)
     end for
-    m.rowResults[m.slRow] = cards
-    m.pending = m.pending - 1
-    if m.pending <= 0 then buildRows()
+    defDone(m.slRow, cards)
 end sub
 
 ' Favorite it in Jellyfin first; only once that's saved, take it off the
@@ -632,6 +1096,8 @@ sub onLeftSeerrList(event as object)
     seerrListUndo(res)
 end sub
 
+' ---------- Jellyfin Rows ----------
+
 ' Just arrived: what was added after the Viewer last opened Matinee, one
 ' Card per title, so a Show with three new episodes shows its newest.
 ' Jellyfin's dates are ISO strings in UTC, so they compare as text.
@@ -655,19 +1121,48 @@ function arrivedItems(items as object) as object
     return out
 end function
 
+' Hidden gems: highly rated titles the Viewer hasn't started, added over a
+' month ago (so not just new arrivals). With fewer than four of those, any
+' age will do.
+function gemItems(items as object) as object
+    cutoff = CreateObject("roDateTime")
+    cutoff.FromSeconds(cutoff.AsSeconds() - 30 * 86400)
+    since = Left(cutoff.ToISOString(), 19)
+    fresh = []
+    old = []
+    for each it in items
+        ud = it.UserData
+        untouched = true
+        if isValid(ud)
+            if isTrue(ud.Played) then untouched = false
+            if isValid(ud.PlayedPercentage) and ud.PlayedPercentage > 0 then untouched = false
+            if isValid(ud.PlaybackPositionTicks) and ud.PlaybackPositionTicks > 0 then untouched = false
+        end if
+        if untouched
+            fresh.Push(it)
+            if Left(safeStr(it.DateCreated), 19) < since then old.Push(it)
+        end if
+    end for
+    if old.Count() >= 4 then return old
+    return fresh
+end function
+
 sub onRowData(event as object)
     res = event.getData()
     tag = res.tag
-    if tag \ 1000 <> m.gen then return
-    i = tag mod 1000
-    if m.rowDefs[i].kind = "resume" and m.global.resumeVia = ""
+    if not homeGot(tag) then return
+    i = tag.row
+    k = m.rowDefs[i].kind
+    if k = "resume" or k = "resumeSpot"
         if res.ok
-            m.global.resumeVia = "plugin"
-        else if res.code <> 401
+            if m.global.resumeVia = "" then m.global.resumeVia = "plugin"
+        else if res.code <> 401 and not isTrue(tag.retried) and m.global.resumeVia <> "plugin"
             ' No DiscontinueWatching plugin: ask for the plain list instead.
+            ' Both resume lists may have asked before the first answer, so
+            ' each retries once.
             print "[Matinee] continue watching: no DiscontinueWatching plugin (HTTP "; res.code; ")"
             m.global.resumeVia = "plain"
-            apiRequest(resumePath(), m.rowDefs[i].query, "onRowData", "GET", invalid, tag)
+            homeGet(false, resumePath(), m.rowDefs[i].query, "onRowData", { row: i, retried: true })
             return
         end if
     end if
@@ -677,140 +1172,201 @@ sub onRowData(event as object)
             items = res.data
         else if isValid(res.data.Items)
             items = res.data.Items
-        else if isValid(res.data.records)
-            items = res.data.records
-        else if isValid(res.data.results)
-            items = seerrRowItems(res.data.results, safeStr(m.rowDefs[i].mediaType))
         end if
-        if m.rowDefs[i].kind = "ready" then items = orderReady(items)
-        if m.rowDefs[i].kind = "arrived" then items = arrivedItems(items)
+        if k = "ready" then items = orderReady(items)
+        if k = "arrived" then items = arrivedItems(items)
+        if k = "gems" then items = gemItems(items)
     end if
-    if not res.ok then print "[Matinee] row "; m.rowDefs[i].title; " failed, HTTP "; res.code
-    m.rowResults[i] = items
-    m.pending = m.pending - 1
-    if m.pending <= 0 then buildRows()
+    if not res.ok then print "[Matinee] row "; m.rowDefs[i].title; " ("; k; ") failed, HTTP "; res.code
+    defDone(i, items)
 end sub
 
-sub buildRows()
+' ---------- Building Home as it loads ----------
+
+' Take each finished def in order into Home: its Cards, its Row and the
+' Spotlight's picks. The screen first shows once the Spotlight's lists and
+' the first homeFirstRows Rows are in.
+sub advance()
+    added = false
+    while m.nextDef < m.rowDefs.Count() and m.defDone[m.nextDef]
+        i = m.nextDef
+        m.defCards[i] = cardsFor(i)
+        m.nextDef = i + 1
+        if not isTrue(m.rowDefs[i].hidden)
+            m.shownDefs = m.shownDefs + 1
+            if m.built and appendRow(i) then added = true
+        end if
+        if m.upNext = invalid and i + 1 < m.rowDefs.Count() and not isTrue(m.rowDefs[i + 1].hidden)
+            ' The Spotlight's own lists come first.
+            m.upNext = pickUpNext()
+        end if
+    end while
+    allIn = m.nextDef >= m.rowDefs.Count()
+    if allIn and m.upNext = invalid then m.upNext = pickUpNext()
+    if not m.built
+        if m.shownDefs >= th().homeFirstRows or allIn then buildHome()
+    else
+        if added then sizeRows()
+        refreshSpots()
+    end if
+    if allIn then finishHome()
+end sub
+
+sub buildHome()
     launchComplete()
-    root = CreateObject("roSGNode", "ContentNode")
-    sizes = []
-    heights = []
-    m.rowActions = []
+    m.built = true
     m.touched = false
     m.homeDirty = false
-    cards = rowCards()
-    upNext = pickUpNext(cards)
-    m.upNext = upNext
-    for i = 0 to m.rowDefs.Count() - 1
-        d = m.rowDefs[i]
-        list = cards[i]
-        if not isTrue(d.hidden) and list.Count() > 0
-            row = CreateObject("roSGNode", "ContentNode")
-            row.title = d.title
-            for each c in list
-                ' Up Next isn't repeated in Continue watching.
-                skip = upNext <> invalid and d.kind = "resume" and c.itemId = upNext.itemId
-                if not skip
-                    c.rowTitle = d.title
-                    row.appendChild(c)
-                end if
-            end for
-            if row.getChildCount() > 0
-                root.appendChild(row)
-                cell = cellSize(d.landscape)
-                sizes.Push(cell)
-                heights.Push(cell[1] + 56)
-                m.rowActions.Push(d.action)
-            end if
+    m.root = CreateObject("roSGNode", "ContentNode")
+    m.sizes = []
+    m.heights = []
+    for i = 0 to m.nextDef - 1
+        if not isTrue(m.rowDefs[i].hidden) then appendRow(i)
+    end for
+    m.status.visible = false
+    sizeRows()
+    m.rows.content = m.root
+    m.rows.visible = m.root.getChildCount() > 0
+    if not m.rows.visible and m.zone = "rows" then m.zone = "buttons"
+    if m.top.isInFocusChain() and not menuIsOpen() then setZone(m.zone)
+    m.spots = []
+    refreshSpots()
+    if m.rows.visible then savePreview(m.root)
+end sub
+
+' Def i's Row at the bottom of Home, when it has Cards. True when added.
+function appendRow(i as integer) as boolean
+    d = m.rowDefs[i]
+    list = m.defCards[i]
+    if list.Count() = 0 then return false
+    row = CreateObject("roSGNode", "ContentNode")
+    row.title = d.title
+    for each c in list
+        ' Up Next isn't repeated in Continue watching.
+        skip = m.upNext <> invalid and d.kind = "resume" and c.itemId = m.upNext.itemId
+        if not skip
+            c.rowTitle = d.title
+            row.appendChild(c)
         end if
     end for
+    if row.getChildCount() = 0 then return false
+    cell = cellSize(d.landscape)
+    if d.kind = "moods" then cell = [th().moodW + th().cellPadX * 2, th().moodH + th().cellPadY * 2]
+    m.sizes.Push(cell)
+    m.heights.Push(cell[1] + 56)
+    m.root.appendChild(row)
+    if m.rows.content <> invalid and not m.rows.visible
+        m.rows.visible = true
+        savePreview(m.root)
+    end if
+    return true
+end function
 
-    if root.getChildCount() = 0 and upNext = invalid
+sub sizeRows()
+    m.rows.rowItemSize = m.sizes
+    m.rows.rowHeights = m.heights
+end sub
+
+' Redraw the Spotlight's dots as picks come in, keeping the one showing.
+sub refreshSpots()
+    picks = spotPicks()
+    if picks.Count() = 0 then return
+    if m.spots.Count() = 0 or m.heroItem = invalid
+        m.spots = picks
+        showSpot(0)
+        return
+    end if
+    if picks.Count() = m.spots.Count() then return
+    cur = spotKey(m.heroItem)
+    m.spots = picks
+    found = -1
+    for i = 0 to picks.Count() - 1
+        if spotKey(picks[i].card) = cur then found = i
+    end for
+    if found < 0
+        showSpot(0)
+        return
+    end if
+    m.spotIndex = found
+    drawDots()
+    restartSpotTimer()
+end sub
+
+' Everything is in: with no Spotlight pick, the first Card stands in.
+sub finishHome()
+    if m.spots.Count() = 0 and m.root <> invalid
+        if m.root.getChildCount() > 0
+            first = m.root.getChild(0)
+            m.spots = [{ card: first.getChild(0), eyebrow: first.title, why: "" }]
+            showSpot(0)
+        end if
+    end if
+    if m.spots.Count() = 0 and (m.root = invalid or m.root.getChildCount() = 0)
         m.status.text = "Nothing here yet. Once Jellyfin has some films or shows, they'll show up here."
         m.status.visible = true
         m.rows.visible = false
-        return
+        m.heroText.visible = false
     end if
-
-    m.status.visible = false
-    m.rows.rowItemSize = sizes
-    m.rows.rowHeights = heights
-    m.rows.content = root
-    m.rows.visible = root.getChildCount() > 0
-    if not m.rows.visible and m.zone = "rows" then m.zone = "buttons"
-    if m.top.isInFocusChain() and not menuIsOpen() then setZone(m.zone)
-    if upNext <> invalid
-        heroShow(upNext)
-    else
-        heroShow(root.getChild(0).getChild(0))
-    end if
-    if m.rows.visible then savePreview(root)
 end sub
 
-' Each def's Cards, in order. Just arrived starts with the Viewer's own
-' arrived Requests ("You asked for it"), then the rest without repeats.
-function rowCards() as object
-    out = []
-    readyCards = []
-    listCards = []
-    for i = 0 to m.rowDefs.Count() - 1
-        d = m.rowDefs[i]
-        items = m.rowResults[i]
-        list = []
-        if items <> invalid
-            for each it in items
-                if d.kind = "onitsway" or d.kind = "seerrlist"
-                    c = it
-                else if isTrue(d.seerr)
-                    c = seerrCardFor(it)
-                else
-                    c = itemToContent(it, d.landscape, d.kind)
-                    if c.itemType = "BoxSet" then c.length = titlesText(safeInt(it.ChildCount))
-                end if
-                list.Push(c)
-            end for
-        end if
-        if d.kind = "ready"
-            for each c in list
-                c.subtitle = "You asked for it"
-            end for
-            readyCards = list
-        else if d.kind = "arrived"
-            seen = {}
-            merged = []
-            for each c in readyCards
-                seen[normId(c.itemId)] = true
+' Def i's Cards. Just arrived starts with the Viewer's own arrived Requests
+' ("You asked for it"), then the rest without repeats; the Watchlist adds
+' the Seerr Watchlist after the Favorites.
+function cardsFor(i as integer) as object
+    d = m.rowDefs[i]
+    items = m.rowResults[i]
+    list = []
+    precarded = d.kind = "onitsway" or d.kind = "seerrlist" or d.kind = "because" or d.kind = "trending" or d.kind = "soon" or d.kind = "moods"
+    if items <> invalid
+        for each it in items
+            if precarded
+                c = it
+            else
+                c = itemToContent(it, d.landscape, d.kind)
+                if c.itemType = "BoxSet" then c.length = titlesText(safeInt(it.ChildCount))
+                if d.kind = "gems" and c.score > 0 then c.badge = "Rated " + oneDecimal(c.score)
+            end if
+            list.Push(c)
+        end for
+    end if
+    if d.kind = "ready"
+        for each c in list
+            c.subtitle = "You asked for it"
+        end for
+        m.readyCards = list
+    else if d.kind = "arrived"
+        seen = {}
+        merged = []
+        for each c in m.readyCards
+            seen[normId(c.itemId)] = true
+            merged.Push(c)
+        end for
+        for each c in list
+            key = normId(c.itemId)
+            if c.seriesId <> "" then key = normId(c.seriesId)
+            if not seen.DoesExist(key)
+                seen[key] = true
                 merged.Push(c)
-            end for
-            for each c in list
-                key = normId(c.itemId)
-                if c.seriesId <> "" then key = normId(c.seriesId)
-                if not seen.DoesExist(key)
-                    seen[key] = true
-                    merged.Push(c)
-                end if
-            end for
-            list = merged
-        else if d.kind = "seerrlist"
-            listCards = list
-        else if d.kind = "watchlist"
-            ' Favorites first, then the Seerr Watchlist without repeats.
-            seen = {}
-            for each c in list
-                seen[seerrListKey(c.tmdbId, seerrMediaType(c.itemType))] = true
-            end for
-            for each c in listCards
-                key = seerrListKey(c.tmdbId, seerrMediaType(c.itemType))
-                if not seen.DoesExist(key)
-                    seen[key] = true
-                    list.Push(c)
-                end if
-            end for
-        end if
-        out.Push(list)
-    end for
-    return out
+            end if
+        end for
+        list = merged
+    else if d.kind = "seerrlist"
+        m.listCards = list
+    else if d.kind = "watchlist"
+        ' Favorites first, then the Seerr Watchlist without repeats.
+        seen = {}
+        for each c in list
+            seen[seerrListKey(c.tmdbId, seerrMediaType(c.itemType))] = true
+        end for
+        for each c in m.listCards
+            key = seerrListKey(c.tmdbId, seerrMediaType(c.itemType))
+            if not seen.DoesExist(key)
+                seen[key] = true
+                list.Push(c)
+            end if
+        end for
+    end if
+    return list
 end function
 
 function normId(id as string) as string
@@ -818,14 +1374,14 @@ function normId(id as string) as string
 end function
 
 ' Up Next: what the Viewer was in the middle of, else the next episode of a
-' Show they follow, else something that just arrived, else something on
-' their Watchlist, else an unwatched title from the library.
-function pickUpNext(cards as object) as dynamic
-    for each want in ["resume", "upNextEpisode", "arrived", "watchlist", "upNextAny"]
-        for i = 0 to m.rowDefs.Count() - 1
-            if m.rowDefs[i].kind = want and cards[i].Count() > 0
-                c = cards[i][0]
-                if heroPlayable(c) or c.itemType = "Series" then return c
+' Show they follow, else an unwatched title from the library.
+function pickUpNext() as dynamic
+    for each want in ["resumeSpot", "upNextEpisode", "upNextAny"]
+        for i = 0 to m.nextDef - 1
+            if m.rowDefs[i].kind = want
+                for each c in m.defCards[i]
+                    if heroPlayable(c) or c.itemType = "Series" then return c
+                end for
             end if
         end for
     end for
@@ -836,6 +1392,7 @@ end function
 sub savePreview(root as object)
     preview = []
     row = root.getChild(0)
+    if row = invalid then return
     for i = 0 to row.getChildCount() - 1
         if preview.Count() < 6
             c = row.getChild(i)
@@ -854,7 +1411,7 @@ sub onItemFocused(event as object)
     if row = invalid then return
     c = row.getChild(idx[1])
     if c = invalid then return
-    ' Up Next stays put.
+    ' The Spotlight stays put.
     m.focused = c
 end sub
 
@@ -868,10 +1425,13 @@ sub onItemSelected(event as object)
 end sub
 
 ' OK opens Details from every Row, so it's never out of reach; Play on the
-' remote plays or resumes the Focused title.
-' Holding OK opens Title Options instead.
+' remote plays or resumes the Focused title. A mood opens its Films and
+' Shows. Holding OK opens Title Options instead.
 sub cardTapped(c as object)
-    if isSeerrCard(c)
+    if c.itemType = "mood"
+        md = moodFor(c.itemId)
+        if md <> invalid then m.top.navigate = { action: "mood", mood: md }
+    else if isSeerrCard(c)
         m.top.navigate = seerrNav(c)
     else
         openItem(c, "details")
@@ -960,11 +1520,12 @@ sub setZone(zone as string)
     if zone = "buttons" then focusIndex = m.btnIndex
     paintBtns(m.buttons, focusIndex)
     if m.heroItem <> invalid
-        ' Up Next's trailer and Auto-play belong to its buttons.
+        ' The Spotlight's trailer and Auto-play belong to its buttons.
         if zone <> "buttons" and was = "buttons"
             trailerStop()
         else if zone = "buttons" and was <> "buttons"
             heroArm(m.heroItem)
+            restartSpotTimer()
         end if
     end if
     if zone = "rows"
@@ -975,7 +1536,7 @@ sub setZone(zone as string)
 end sub
 
 ' Up to the Header menu, which brings the header back over a trailer. That
-' stops Up Next's trailer; it counts down again on return.
+' stops the Spotlight's trailer; it counts down again on return.
 sub openHeader(backExits = false as boolean)
     if m.zone <> "header" then m.zoneBeforeHeader = m.zone
     if m.zone = "buttons" then trailerStop()
@@ -1032,8 +1593,8 @@ sub onRefresh()
     end if
 end sub
 
-' Auto-play's time is up: start Up Next, unless anything but its buttons
-' has focus.
+' Auto-play's time is up: start the Spotlight's title, unless anything but
+' its buttons has focus.
 sub autoPlayStart()
     c = m.heroItem
     if c = invalid or menuIsOpen() or optionsOpen() or m.zone <> "buttons" then return
@@ -1051,7 +1612,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press or menuIsOpen() then return false
     if key = "play"
         if toggleTrailerSound() then return true
-        ' In the Rows the Focused Card plays, not Up Next.
+        ' In the Rows the Focused Card plays, not the Spotlight.
         if m.zone = "rows" and m.focused <> invalid
             if heroPlayable(m.focused)
                 openItem(m.focused, "play")
@@ -1060,6 +1621,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             end if
             return true
         end if
+        spotKeyFor()
         heroButton(0)
         return true
     end if
@@ -1079,7 +1641,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                     return true
                 end if
             end if
-            ' At the start of the first Row: back up to Up Next.
+            ' At the start of the first Row: back up to the Spotlight.
             setZone("buttons")
             return true
         end if
@@ -1089,10 +1651,22 @@ function onKeyEvent(key as string, press as boolean) as boolean
             if m.btnIndex > 0
                 m.btnIndex = m.btnIndex - 1
                 paintBtns(m.buttons, m.btnIndex)
+            else if m.spots.Count() > 1
+                ' Left past the first button: the Spotlight's previous pick.
+                m.spotManual = true
+                showSpot(m.spotIndex - 1)
             end if
         else if key = "right"
-            if m.btnIndex < m.buttons.Count() - 1 then m.btnIndex = m.btnIndex + 1
-            paintBtns(m.buttons, m.btnIndex)
+            if m.btnIndex < m.buttons.Count() - 1
+                m.btnIndex = m.btnIndex + 1
+                paintBtns(m.buttons, m.btnIndex)
+            else if m.spots.Count() > 1
+                ' Right past the last button: the next pick.
+                m.spotManual = true
+                showSpot(m.spotIndex + 1)
+                m.btnIndex = m.buttons.Count() - 1
+                paintBtns(m.buttons, m.btnIndex)
+            end if
         else if key = "down"
             if m.rows.visible then setZone("rows")
         else if key = "back"
@@ -1101,6 +1675,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "up"
             openHeader()
         else if key = "OK"
+            spotKeyFor()
             heroButton(m.btnIndex)
         else if key = "options"
             openOptions(m.heroItem, "row")

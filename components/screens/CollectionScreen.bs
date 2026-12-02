@@ -1,6 +1,8 @@
 ' A collection, laid out like Detail: the back pill, an eyebrow, the
 ' collection's name (or Logo), its years and size, its overview, and its
-' films and shows as a Row of Cards, oldest first. OK on a Card opens its
+' films and shows as a Row of Cards, oldest first. A Browse by mood chip
+' (mood) opens here too: the mood's name, its genres, and the Films and
+' Shows in any of them, best rated first. OK on a Card opens its
 ' Detail; holding OK or * opens Title Options. Focus zones: back, cards.
 
 sub init()
@@ -62,11 +64,26 @@ sub onBackLabel()
 end sub
 
 sub load()
+    if m.top.mood <> invalid
+        loadMood(m.top.mood)
+        return
+    end if
     id = m.top.itemId
     if id = "" then return
     m.gen = m.gen + 1
     apiRequest("/Items/" + id, { "userId": m.global.userId, "Fields": "Overview,ChildCount" }, "onItem", "GET", invalid, m.gen)
     q = { "userId": m.global.userId, "ParentId": id, "SortBy": "ProductionYear,SortName", "SortOrder": "Ascending", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount", "EnableTotalRecordCount": "false" }
+    apiRequest("/Items", q, "onChildren", "GET", invalid, m.gen)
+end sub
+
+sub loadMood(md as object)
+    m.gen = m.gen + 1
+    m.status.visible = false
+    m.title.font = makeFont(96, "display")
+    m.title.text = safeStr(md.name)
+    m.blurb.text = safeStr(md.blurb)
+    m.rowLabel.text = "Films and Shows"
+    q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Genres": safeStr(md.genres), "SortBy": "CommunityRating,SortName", "SortOrder": "Descending", "Limit": "40", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount", "EnableTotalRecordCount": "false" }
     apiRequest("/Items", q, "onChildren", "GET", invalid, m.gen)
 end sub
 
@@ -106,6 +123,7 @@ end sub
 sub drawMeta()
     n = m.children.Count()
     eyebrow = "Collection"
+    if m.top.mood <> invalid then eyebrow = "Browse by mood"
     if n = 1 then eyebrow = eyebrow + " " + Chr(183) + " 1 title"
     if n > 1 then eyebrow = eyebrow + " " + Chr(183) + " " + n.ToStr() + " titles"
     m.eyebrow.text = UCase(eyebrow)
@@ -121,6 +139,8 @@ sub drawMeta()
     years = ""
     if first > 0 then years = first.ToStr()
     if last > first then years = years + " " + Chr(8211) + " " + last.ToStr()
+    ' A mood shows its genres instead.
+    if m.top.mood <> invalid then years = safeStr(m.top.mood.genres).Replace("|", " " + Chr(183) + " ")
     m.metaHost.removeChildrenIndex(m.metaHost.getChildCount(), 0)
     makeMeta(m.metaHost, [years], 22)
 end sub
@@ -169,7 +189,11 @@ sub onChildren(event as object)
     else
         m.zone = "back"
         paintBtn(m.back, true)
-        if m.item <> invalid and m.status.visible = false
+        if m.top.mood <> invalid
+            m.status.text = "Nothing for this mood on your server yet."
+            m.status.translation = [m.x, 686]
+            m.status.visible = true
+        else if m.item <> invalid and m.status.visible = false
             m.status.text = "Nothing in this collection yet."
             m.status.translation = [m.x, 686]
             m.status.visible = true
@@ -267,7 +291,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return key <> "back"
     else if m.zone = "cards"
-        if key = "up"
+        if key = "play"
+            ' Play plays the Focused film; a Show opens its Detail.
+            c = focusedCard()
+            if c <> invalid
+                if c.itemType = "Series"
+                    m.top.navigate = { action: "details", itemId: c.itemId }
+                else
+                    m.top.navigate = { action: "play", itemId: c.itemId, startSeconds: c.resumeSeconds }
+                end if
+            end if
+            return true
+        else if key = "up"
             setZone("back")
             return true
         else if key = "options"

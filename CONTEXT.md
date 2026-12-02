@@ -137,16 +137,28 @@ _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 The Card, menu item or control the remote's highlight is on. A Focused button is the only solid one, so it's always clear what OK will press.
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
+**Spotlight**:
+The large area at the top of Home that takes turns showing up to five picks, each with an eyebrow saying why it's there and a reason line: Up Next, one Picked for you, one Just arrived, one Hidden gem and one Trending Title that is Requestable. Left and Right past its buttons, or every 10 seconds on its own, move to the next pick. It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
+_Avoid_: Hero (on Home), featured, carousel, billboard
+
 **Up Next**:
-The one Title, or episode of a Show, a Viewer is most likely to want to play right now, shown large at the top of Home with its artwork, details and actions (Resume, Play episode 10, See episodes). It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
-_Avoid_: Hero (on Home), featured, spotlight
+The one Title, or episode of a Show, a Viewer is most likely to want to play right now: the Spotlight's first pick, with Resume or Play episode 10.
+_Avoid_: Featured
+
+**Hidden Gem**:
+A highly rated Title on the Home Server (7.5 or more) that the Viewer hasn't started, added over a month ago.
+_Avoid_: Underrated, recommended
+
+**Mood**:
+A chip on Home (Feel-good, Edge of your seat...) standing for a fixed set of genres; it opens the Films and Shows in any of them.
+_Avoid_: Category (that's Discover), genre (one genre)
 
 **Hero**:
-The large area at the top of a Discover category showing the Focused Title's artwork, name, details and actions. Home shows Up Next there instead, and Films and Shows are poster grids without one.
+The large area at the top of a Discover category showing the Focused Title's artwork, name, details and actions. Home shows the Spotlight there instead, and Films and Shows are poster grids without one.
 _Avoid_: Banner, billboard, spotlight
 
 **Logo**:
-A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in Up Next, the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
+A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
 _Avoid_: Title art, clear logo, wordmark
 
 **Row**:
@@ -176,11 +188,11 @@ A Title's IMDb and Rotten Tomatoes scores in its meta line, with TMDB's score wh
 _Avoid_: Reviews, stars
 
 **Auto-play**:
-Off unless "Start a title you stay on" is turned on in Playback & Home. On Home it applies only to Up Next. Staying on a Title in Up Next or the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A Title the Viewer is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
+Off unless "Start a title you stay on" is turned on in Playback & Home. On Home it applies only to the Spotlight (which then stops moving on by itself). Staying on a Title in the Spotlight or the Hero until its Trailer Preview ends, or for 12 seconds when it has none, opens the player and starts it. A Title the Viewer is Watching skips its Trailer Preview: after 12 seconds it resumes, or starts the next episode. The last 5 seconds show the Auto-play Countdown. Any key press restarts the wait (during a Trailer Preview's Countdown, it waits the full time again after the trailer ends).
 _Avoid_: Autoplay next (that's the next episode, in the player)
 
 **Auto-play Countdown**:
-The "Starting in 5" pill at the bottom right of Up Next or the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a Title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
+The "Starting in 5" pill at the bottom right of the Spotlight or the Hero, with an Accent bar filling under the number, over the last 5 seconds before Auto-play starts a Title, including the end of a Trailer Preview. It takes the place of the trailer sound hint.
 _Avoid_: Up Next Prompt (that's in the player)
 
 **Watching**:
@@ -188,7 +200,7 @@ A Title the Viewer is partway through: a Film or episode with a resume point, an
 _Avoid_: In progress, started
 
 **Trailer Preview**:
-A Title's trailer, stored on the Home Server, playing large behind the Up Next or Hero text, shifted right so more of it shows, with its edges fading into the screen, after its buttons or Card have been Focused for 5 seconds. On Home it plays only for Up Next, not for Cards in the Rows. It has sound unless Trailer sound is off, and the header fades out while it plays.
+A Title's trailer, stored on the Home Server, playing large behind the Spotlight or Hero text, shifted right so more of it shows, with its edges fading into the screen, after its buttons or Card have been Focused for 5 seconds. On Home it plays only for Up Next, not for Cards in the Rows. It has sound unless Trailer sound is off, and the header fades out while it plays.
 _Avoid_: Autoplay, preview video
 
 **Continue Watching**:
@@ -230,28 +242,32 @@ The question the Player asks instead of starting the next episode after three ep
 _Avoid_: Are you still there, idle prompt
 
 **Player OSD**:
-Matinee's own on-screen playback controls: the title, seek bar, buttons and Up Next Card. Back hides it and playback carries on; Back with it hidden leaves the player.
+Matinee's own on-screen playback controls, in three rows the Viewer moves between with Up and Down: the title with the Subtitles, Audio, Chapters and Stream info chips; the seek bar (Focused when it opens); and the back, play/pause, forward and Next episode buttons with the chapter's name. It shows no key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
 _Avoid_: Trickplay bar, HUD, player UI
 
 **Skip Intro**:
-The button that shows while playback is inside a Title's Intro, as marked by the Home Server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden, so OK jumps past the Intro.
+The button that shows while playback is inside a Title's Intro, as marked by the Home Server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden or on the seek bar, so OK jumps past the Intro.
 _Avoid_: Skip opening, skip credits
 
 **Scrubbing**:
 Moving through a Title fast in the Player OSD, with the picture paused: Fast-forward or Rewind starts it and pressing again goes faster (three speeds); holding Left or Right does it until let go, speeding up the longer it's held (2x after 2 seconds, 3x after 5). A Trickplay Preview shows where it will land. Letting go, OK or Play jumps to the spot; Back cancels.
-_Avoid_: Trickplay, seeking (one 10-second jump)
+_Avoid_: Trickplay, seeking (one jump by the Skip Length)
+
+**Skip Length**:
+How far one press of Left or Right, the back and forward buttons, or Instant Replay jumps in the Player: 10, 15 or 30 seconds, per Viewer, in Playback & Home › Playback & quality.
+_Avoid_: Seek length, skip interval
 
 **Trickplay Preview**:
 The small picture over the seek bar while seeking or Scrubbing, from the thumbnails Jellyfin makes when trickplay image extraction is on for a library.
 _Avoid_: Thumbnail scrubbing, BIF
 
 **Track Picker**:
-The panel during playback for choosing subtitles or the audio track.
+The panel during playback for choosing subtitles, the audio track or a chapter, and for Stream info. * or holding OK on a Roku TV opens it at Options; a Player OSD chip opens its own list. A track choice is remembered for the Show (or Film) per Viewer.
 _Avoid_: Language menu, options menu
 
-**Up Next Card**:
-The part of the Player OSD that names the following episode. It shows only while the Next episode button is Focused.
-_Avoid_: Next Up
+**Chapters List**:
+The Track Picker's list of a Title's chapters (from the chapters Jellyfin reads from the file), each with its start time, the one playing ticked. Picking one jumps to its start. Offered only when the Title has chapters; the seek bar has no marks for them.
+_Avoid_: Chapter marks, chapter menu, bookmarks
 
 **Up Next Prompt**:
 A small card at the bottom right that offers to play the following episode: its picture with the countdown as a bar filling along the bottom, then its name. It comes up when the end credits (the Outro segment) start, or 25 seconds before the end when the Home Server doesn't know where they are.

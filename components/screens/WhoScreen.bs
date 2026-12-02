@@ -71,11 +71,38 @@ sub onUsers(event as object)
         end if
     end if
 
+    ' A Viewer hidden from the server's public list has no picture here
+    ' unless this TV saved one. Ask for it with their own saved sign-in.
+    sessions = readSessions()
+    for each u in users
+        s = sessions[u.id]
+        if u.imageTag = "" and s <> invalid
+            if safeStr(s.token) <> ""
+                q = Chr(34)
+                startRequest(m.global.serverUrl, "/Users/" + u.id, {}, "onViewerInfo", "GET", invalid, u.id, clientHeader() + ", Token=" + q + safeStr(s.token) + q, {})
+            end if
+        end if
+    end for
+
     ' Start on the person who used the TV last.
     last = readSetting("lastUserId")
     m.index = 0
     for i = 0 to users.Count() - 1
         if users[i].id = last and last <> "" then m.index = i
+    end for
+    render()
+end sub
+
+' A Viewer's picture came in: save it everywhere and redraw.
+sub onViewerInfo(event as object)
+    res = event.getData()
+    if not res.ok or not isValid(res.data) then return
+    id = safeStr(res.tag)
+    tag = safeStr(res.data.PrimaryImageTag)
+    if tag = "" then return
+    refreshViewerImage(id, tag)
+    for each u in m.users
+        if u.id = id then u.imageTag = tag
     end for
     render()
 end sub

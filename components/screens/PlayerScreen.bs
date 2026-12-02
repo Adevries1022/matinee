@@ -1,11 +1,20 @@
 ' Plays a title and reports progress to Jellyfin. The Player OSD (from the
-' Player board) replaces Roku's trickplay bar: a header with the title, a
-' pause badge, the Up next card, the seek bar, and a row of controls with
-' -10 s, play/pause, +10 s, Subtitles, Audio and Next episode.
-' Keys: OK or Play/Pause toggles; Left/Right seek 10 s on the seek bar
-' (presses add up before the jump), as does Instant Replay (back 10 s);
-' Rewind/Fast-forward scrub at 2x, 4x, 15x and 60x;
-' Up/Down move between the header, seek bar and controls; * opens subtitles.
+' Watch board, reworked on the Player controls board) replaces Roku's
+' trickplay bar. It has three rows, each a focus zone:
+'   header: the title, and the Subtitles, Audio, Chapters (only when the
+'     title has chapters) and Stream info chips; OK opens that list in the
+'     Track Picker
+'   seek: the seek bar, Focused when the OSD shows
+'   controls: back, play/pause, forward (by the Skip length) and Next
+'     episode, then the chapter's name. No key hints: the rows speak for
+'     themselves
+' Up and Down move between the rows (with the OSD hidden they only show it);
+' Left and Right move along a row, or on the seek bar jump by the Skip length
+' (10, 15 or 30 s; presses add up before the jump), as does Instant Replay.
+' Holding Left/Right or Rewind/Fast-forward scrubs at 2x, 4x, 15x and 60x.
+' * or holding OK opens the Track Picker (subtitles, audio, chapters and
+' stream info). Roku TVs keep * for their own menu during video, so the
+' first video on one says to hold OK.
 ' Back hides the OSD and keeps playing; with it hidden, Back leaves.
 ' Skip intro shows during the Intro segment; OK on it jumps past it, and the
 ' autoSkipIntro setting skips it on its own from the second title on.
@@ -60,6 +69,8 @@ sub init()
     m.top.observeField("focusedChild", "onFocusChanged")
 
     m.di = CreateObject("roDeviceInfo")
+    m.streamMs = invalid
+    m.nextName = ""
     m.started = false
     m.stopped = false
     m.nextEp = invalid
@@ -82,9 +93,30 @@ sub init()
     m.mediaSourceId = ""
     m.playSessionId = ""
     m.item = invalid
-    m.zone = "seek"
-    m.ctlIndex = 1
     m.seekTarget = -1
+    ' Where a jump that restarted the transcode lands: the bar shows it until
+    ' the new stream plays (its position reads 0 while it loads).
+    m.holdPos = -1
+    ' The OSD's focus zone ("header", "seek" or "controls") and the Focused
+    ' chip or control in it. The OSD opens on the seek bar.
+    m.zone = "seek"
+    m.headerIndex = 0
+    m.ctlIndex = 1
+    m.headerBtns = []
+    m.headerKeys = []
+    m.ctlBtns = []
+    m.ctlKeys = []
+    ' The Track Picker list Back closes from: "menu", or the chip's list.
+    m.pickerRoot = "menu"
+    ' Chapters from Jellyfin: [{ at: seconds, name }], only when 2 or more.
+    m.chapters = []
+    ' Holding OK opens the Track Picker; a short press plays or pauses.
+    m.okHold = m.top.CreateChild("Timer")
+    m.okHold.duration = th().holdSeconds
+    m.okHold.repeat = false
+    m.okHold.observeField("fire", "onOkHold")
+    m.okDown = false
+    m.isTv = (m.di.GetModelType() = "TV")
     ' Titles started in this Player: the first never skips its intro on its own.
     m.titlesStarted = 0
     ' Episodes in a row that ended with no key press, for Still watching?.
@@ -204,6 +236,8 @@ sub start()
         m.titlesStarted = m.titlesStarted + 1
         m.keyThisEp = false
         m.subOffset = 0.0
+        m.chapters = []
+            m.holdPos = -1
     end if
     closeStillWatching()
     m.upNextShown = false
@@ -221,7 +255,7 @@ sub start()
         requestPlayback()
     else
         m.trick = invalid
-        apiRequest("/Items/" + m.itemId, { "userId": m.global.userId, "Fields": "Trickplay" }, "onItem")
+        apiRequest("/Items/" + m.itemId, { "userId": m.global.userId, "Fields": "Trickplay,Chapters" }, "onItem")
     end if
 end sub
 
@@ -233,6 +267,7 @@ sub onItem(event as object)
     end if
     m.item = res.data
     readTrickplay(m.item)
+    readChapters(m.item)
     setHeader()
     refreshNextUi()
     ' Intro and Outro times, from Jellyfin's media segments (Intro Skipper).
@@ -292,6 +327,7 @@ sub onNextEp(event as object)
         if safeStr(items[i].Id) = m.itemId then m.nextEp = items[i + 1]
     end for
     refreshNextUi()
+    layoutControls()
 end sub
 
 ' Jellyfin's trickplay images (10.9 and newer, when the library has them):
@@ -319,6 +355,60 @@ sub readTrickplay(item as object)
         end if
     end for
 end sub
+
+' Jellyfin's Chapters field: each chapter's start (StartPositionTicks) and
+' name. A file with no chapters has none, or just one at the start.
+sub readChapters(item as object)
+    m.chapters = []
+    list = item.Chapters
+    if isValid(list) and type(list) = "roArray"
+        for each c in list
+            m.chapters.Push({ at: ticksToSeconds(c.StartPositionTicks), name: safeStr(c.Name) })
+        end for
+    end if
+    if m.chapters.Count() < 2 then m.chapters = []
+    print "[Matinee] player: "; m.chapters.Count(); " chapters"
+end sub
+
+' The chapter playing at seconds (-1 before the first). A chapter counts
+' from 3 s before its start: a jump through the server lands on the
+' stream's segment boundary, a second or two early.
+function chapterAt(seconds as float) as integer
+    found = -1
+    for i = 0 to m.chapters.Count() - 1
+        if m.chapters[i].at <= seconds + 3 then found = i
+    end for
+    return found
+end function
+
+' "Chapter 4 · The inquiry", or just "Chapter 4" when the file's own name
+' for it is only its number.
+function chapterText(index as integer) as string
+    if index < 0 then return ""
+    num = "Chapter " + (index + 1).ToStr()
+    name = m.chapters[index].name.Trim()
+    if name = "" or CreateObject("roRegex", "^(chapter|kapitel|chapitre|cap[ií]tulo)?\s*\d+$", "i").IsMatch(name) then return num
+    return num + " " + Chr(183) + " " + name
+end function
+
+' A chapter picked in the Track Picker's Chapters list: jump to its start.
+sub jumpToChapter(index as integer)
+    if not m.started or index < 0 or index >= m.chapters.Count() then return
+    target = m.chapters[index].at * 1.0
+    print "[Matinee] player: chapter "; index + 1; " picked at "; Int(target); " s (from "; Int(m.video.position); " s)"
+    dur = m.video.duration
+    if dur > 0 and target > dur - 2 then return
+    m.seekTimer.control = "stop"
+    m.seekTarget = target
+    m.zone = "seek"
+    showOsd()
+    applySeek()
+end sub
+
+' The Viewer's Skip length in seconds (10, 15 or 30).
+function skipLength() as integer
+    return skipLengthOf(m.global.prefs)
+end function
 
 ' The picture at seconds, above the seek bar at x.
 sub paintTrick(seconds as float, x as integer)
@@ -553,6 +643,7 @@ sub onPlaybackInfo(event as object)
     end if
 
     ms = data.MediaSources[0]
+    m.streamMs = ms
     readStreams(ms)
 
     ' First time through: pick tracks from the User's settings, or from
@@ -659,6 +750,8 @@ sub beginVideo()
     refreshTrackPills()
     m.status.visible = false
     m.started = true
+    ' The Skip length may have changed since the last title.
+    layoutControls()
     if m.top.isInFocusChain() and not m.pickerOpen then m.sink.setFocus(true)
     apiRequest("/Sessions/Playing", {}, "onIgnore", "POST", progressBody(false))
     showOsd()
@@ -725,11 +818,19 @@ sub readStreams(ms as object)
         forced = isTrue(s.IsForced)
         ' Forced subtitles only translate the odd foreign line, so say so.
         if kind = "Subtitle" and forced then short = short + " (Forced)"
-        info = { index: safeInt(s.Index), lang: lang, title: title, short: short, isText: isTrue(s.IsTextSubtitleStream), forced: forced }
+        info = { index: safeInt(s.Index), lang: lang, title: title, short: short, isText: isTrue(s.IsTextSubtitleStream), forced: forced, codec: codecName(safeStr(s.Codec)) }
         if kind = "Audio" then m.audioStreams.Push(info)
         if kind = "Subtitle" then m.subStreams.Push(info)
     end for
 end sub
+
+' A codec as people know it: "PGS", "SRT", "FLAC".
+function codecName(codec as string) as string
+    names = { pgssub: "PGS", subrip: "SRT", dvdsub: "VobSub", dvd_subtitle: "VobSub", webvtt: "WebVTT", mov_text: "Text" }
+    lc = LCase(codec)
+    if names.DoesExist(lc) then return names[lc]
+    return UCase(codec)
+end function
 
 function isImageSub(index as dynamic) as boolean
     if index = invalid then return false
@@ -747,7 +848,60 @@ function findStream(list as object, index as dynamic) as object
     return invalid
 end function
 
-' Server defaults, then the Subtitles settings, then what was chosen earlier.
+' ---------- Tracks remembered for each Show ----------
+' The subtitles and audio chosen in the Player, kept for each Show (or Film)
+' per Viewer, in "tracks_<userId>": [{ k, a, s, o, f }], newest first.
+' k is the Show's (or Film's) id, a the audio language, s the subtitle
+' language, o true for subtitles off, f true for forced ones. Only the 25
+' newest are kept, since the registry is small.
+
+function trackKey() as string
+    it = m.item
+    if it = invalid then return m.itemId
+    if safeStr(it.Type) = "Episode" and isValid(it.SeriesId) then return safeStr(it.SeriesId)
+    return safeStr(it.Id)
+end function
+
+function readTrackMemory() as object
+    reg = CreateObject("roRegistrySection", "Marquee")
+    key = "tracks_" + m.global.userId
+    if reg.Exists(key)
+        list = ParseJson(reg.Read(key))
+        if type(list) = "roArray" then return list
+    end if
+    return []
+end function
+
+' This Show's remembered choice, or invalid.
+function showTracks() as object
+    k = trackKey()
+    for each e in readTrackMemory()
+        if safeStr(e.k) = k then return e
+    end for
+    return invalid
+end function
+
+' Remember a change for this Show; fields not given keep what was there.
+sub rememberTracks(change as object)
+    k = trackKey()
+    entry = { k: k, a: "", s: "", o: false, f: false }
+    kept = []
+    for each e in readTrackMemory()
+        if safeStr(e.k) = k
+            entry.Append(e)
+        else if kept.Count() < 24
+            kept.Push(e)
+        end if
+    end for
+    entry.Append(change)
+    kept.Unshift(entry)
+    reg = CreateObject("roRegistrySection", "Marquee")
+    reg.Write("tracks_" + m.global.userId, FormatJson(kept))
+    reg.Flush()
+end sub
+
+' Server defaults, then the Subtitles settings, then what was chosen for
+' this Show.
 sub chooseTracks(ms as object)
     m.audioIndex = -1
     if isValid(ms.DefaultAudioStreamIndex) then m.audioIndex = safeInt(ms.DefaultAudioStreamIndex)
@@ -764,24 +918,24 @@ sub chooseTracks(ms as object)
         tvSub = bestSub(lang, false)
         if not isImageSub(tvSub) then m.subIndex = tvSub
     end if
-    tp = m.global.trackPrefs
-    if tp = invalid or not isTrue(tp.set)
+    tp = showTracks()
+    if tp = invalid
         forcedFallback(mode)
         return
     end if
-    if safeStr(tp.audioLang) <> ""
+    if safeStr(tp.a) <> ""
         for each s in m.audioStreams
-            if s.lang = tp.audioLang
+            if s.lang = tp.a
                 m.audioIndex = s.index
                 exit for
             end if
         end for
     end if
-    if isTrue(tp.subOff)
+    if isTrue(tp.o)
         ' Off was chosen in the Player: not even forced subtitles.
         m.subIndex = -1
-    else if safeStr(tp.subLang) <> ""
-        m.subIndex = bestSub(tp.subLang, isTrue(tp.subForced))
+    else if safeStr(tp.s) <> ""
+        m.subIndex = bestSub(tp.s, isTrue(tp.f))
     else
         forcedFallback(mode)
     end if
@@ -882,7 +1036,53 @@ sub selectRokuAudio()
     end if
 end sub
 
+' The lines in Stream info: how it's playing, the picture, the sound, the
+' file and the subtitles.
+function streamInfo() as object
+    lines = []
+    if m.playMethod = "DirectPlay"
+        lines.Push("Direct play")
+    else if isImageSub(m.subIndex)
+        lines.Push("Converted by your Home Server, to show these subtitles")
+    else
+        lines.Push("Converted by your Home Server")
+    end if
+    ms = m.streamMs
+    if ms = invalid then return lines
+    if isValid(ms.MediaStreams)
+        for each s in ms.MediaStreams
+            if safeStr(s.Type) = "Video"
+                parts = [UCase(safeStr(s.Codec))]
+                h = safeInt(s.Height)
+                if h > 0 then parts.Push(h.ToStr() + "p")
+                vrange = safeStr(s.VideoRangeType)
+                if vrange <> "" and vrange <> "SDR" then parts.Push(vrange)
+                lines.Push("Picture " + Chr(183) + " " + parts.Join(" "))
+                exit for
+            end if
+        end for
+    end if
+    a = findStream(m.audioStreams, m.audioIndex)
+    if a <> invalid then lines.Push("Sound " + Chr(183) + " " + withCodec(a))
+    s = findStream(m.subStreams, m.subIndex)
+    if s <> invalid then lines.Push("Subtitles " + Chr(183) + " " + withCodec(s))
+    fileParts = []
+    if safeStr(ms.Container) <> "" then fileParts.Push(UCase(safeStr(ms.Container)))
+    kbps = safeInt(ms.Bitrate) \ 1000
+    if kbps > 0 then fileParts.Push(Str(Int(kbps / 100) / 10.0).Trim() + " Mbps")
+    if fileParts.Count() > 0 then lines.Push("File " + Chr(183) + " " + fileParts.Join(" " + Chr(183) + " "))
+    return lines
+end function
+
+' "French Stereo (FLAC)".
+function withCodec(s as object) as string
+    if s.codec = "" then return s.short
+    return s.short + " (" + s.codec + ")"
+end function
+
 ' ---------- The OSD ----------
+' Laid out from the Watch board: 96 px margins, the header at the top, and
+' at the bottom the seek row over the controls and the chapter's name.
 
 sub buildOsd()
     t = th()
@@ -892,70 +1092,50 @@ sub buildOsd()
     bottom = makeFadeUp(o, 1920, 420, t.black, 0.88)
     bottom.translation = [0, 660]
 
-    ' Header: round back button, title and episode.
-    m.backBtn = makeBtn(o, { kind: "round", icon: "back", h: 64, iconSize: 28 })
-    m.backBtn.group.translation = [80, 56]
-    m.hTitle = makeLabel(o, "", 32, "display", t.text)
-    m.hTitle.translation = [172, 54]
-    m.hTitle.height = 40
+    ' Header: the title (or its Logo) and the episode line on the left; the
+    ' subtitle and audio chips, and when it ends, on the right.
+    m.hTitle = makeLabel(o, "", 34, "display", t.text)
+    m.hTitle.translation = [96, 52]
+    m.hTitle.width = 1000
+    m.hTitle.height = 44
     m.hTitle.vertAlign = "center"
-    m.hSub = makeLabel(o, "", 20, "regular", t.meta)
-    m.hSub.translation = [172, 96]
-    ' The title's Logo in place of its name, as in the Hero, with the
-    ' episode line below it.
-    m.hLogoBox = [172, 28, t.playerLogoW, t.playerLogoH]
+    m.hSub = makeLabel(o, "", 22, "regular", t.meta)
+    m.hSub.translation = [96, 102]
+    m.hSub.width = 1000
+    ' The title's Logo in place of its name, as in the Hero.
+    m.hLogoBox = [96, 36, t.playerLogoW, t.playerLogoH]
     m.hLogo = makeLogo(o)
     m.hLogo.observeField("loadStatus", "onHeaderLogo")
+    ' The header zone's chips (see paintChips).
+    m.chips = o.CreateChild("Group")
+    ' "Ends at 10:42 PM" under the chips, in the TV's clock format.
+    m.endsAt = makeLabel(o, "", 19, "regular", t.muted)
+    m.endsAt.translation = [1824 - 900, 124]
+    m.endsAt.width = 900
+    m.endsAt.horizAlign = "right"
 
     ' Pause badge in the middle.
     m.pauseBadge = o.CreateChild("Group")
     m.pauseBadge.translation = [860, 440]
-    makeShape(m.pauseBadge, "pkg:/images/circle.png", 200, 200, t.black, 0.45)
+    makeShape(m.pauseBadge, "pkg:/images/circle.png", 200, 200, t.black, 0.5)
     ic = makeIcon(m.pauseBadge, "play", 84, t.text)
     ic.translation = [62, 58]
 
-    ' Up next card.
-    m.nextCard = o.CreateChild("Group")
-    m.nextCard.translation = [1920 - 80 - 440, 1080 - 236 - 122]
-    makeBox(m.nextCard, 440, 122, 18, t.nextCard, 0.85)
-    m.nextThumb = m.nextCard.CreateChild("Poster")
-    m.nextThumb.translation = [16, 16]
-    m.nextThumb.width = 160
-    m.nextThumb.height = 90
-    m.nextThumb.loadWidth = 160
-    m.nextThumb.loadHeight = 90
-    m.nextThumb.loadDisplayMode = "scaleToZoom"
-    corners = makeShape(m.nextCard, "pkg:/images/corners_r10.9.png", 160, 90, t.nextCard)
-    corners.translation = [16, 16]
-    lbl = makeLabel(m.nextCard, "UP NEXT", 15, "semibold", t.accent)
-    lbl.translation = [194, 22]
-    m.nextTitle = makeLabel(m.nextCard, "", 20, "semibold", t.text)
-    m.nextTitle.translation = [194, 46]
-    m.nextTitle.width = 230
-    m.nextInfo = makeLabel(m.nextCard, "", 16, "regular", t.muted)
-    m.nextInfo.translation = [194, 76]
-    m.nextInfo.width = 230
-    m.nextCard.visible = false
-
-    ' Seek bar row: elapsed, bar with Accent fill and white thumb, remaining.
-    m.barX = 80 + 84
-    m.barW = 1920 - 80 - 96 - m.barX
-    barY = 874
-    m.elapsed = makeLabel(o, "0:00", 20, "regular", t.heading)
-    m.elapsed.translation = [80, barY - 15]
-    m.elapsed.height = 30
+    ' Seek row: elapsed, the bar with Accent fill and a white thumb, then the
+    ' title's length.
+    barY = 890
+    m.barX = 96 + 104
+    m.barW = 1824 - 104 - m.barX
+    m.elapsed = makeLabel(o, "0:00", 22, "regular", t.heading)
+    m.elapsed.translation = [96, barY - 16]
+    m.elapsed.height = 32
     m.elapsed.vertAlign = "center"
-    m.remaining = makeLabel(o, "", 20, "regular", t.muted)
-    m.remaining.translation = [1920 - 80 - 84, barY - 15]
-    m.remaining.width = 84
-    m.remaining.height = 30
-    m.remaining.horizAlign = "right"
-    m.remaining.vertAlign = "center"
-    ' "Ends at 10:42 PM" under the remaining time, in the TV's clock format.
-    m.endsAt = makeLabel(o, "", 18, "regular", t.muted)
-    m.endsAt.translation = [1920 - 80 - 320, barY + 18]
-    m.endsAt.width = 320
-    m.endsAt.horizAlign = "right"
+    m.total = makeLabel(o, "", 22, "regular", t.muted)
+    m.total.translation = [1824 - 96, barY - 16]
+    m.total.width = 96
+    m.total.height = 32
+    m.total.horizAlign = "right"
+    m.total.vertAlign = "center"
     m.barBg = o.CreateChild("Rectangle")
     m.barBg.translation = [m.barX, barY - 4]
     m.barBg.width = m.barW
@@ -979,67 +1159,165 @@ sub buildOsd()
     m.trickGroup = m.trickWrap.CreateChild("Group")
     m.trickSheet = m.trickGroup.CreateChild("Poster")
     m.trickSheet.loadDisplayMode = "scaleToFill"
-    m.thumbRing = makeShape(o, "pkg:/images/circle.png", 40, 40, t.accent)
+    ' The thumb, with an Accent ring while the seek bar is Focused.
+    m.thumbRing = makeRing(o, 36, 36, 18, t.accent)
+    m.thumbRing.visible = false
     m.thumb = makeShape(o, "pkg:/images/circle.png", 28, 28, t.white)
     m.barY = barY
 
-    ' Controls: -10, play/pause, +10 on the left; pills on the right.
-    m.btnBack10 = makeBtn(o, { kind: "round", icon: "rewind10", h: 72, iconSize: 32 })
-    m.btnBack10.group.translation = [80, 932]
-    m.btnPlay = makeBtn(o, { kind: "round", icon: "pause", h: 96, iconSize: 40 })
+    ' Controls: back, play/pause, forward and Next episode, then the
+    ' chapter's name.
+    m.ctlRow = o.CreateChild("Group")
+    m.ctlRow.translation = [96, 928]
+    m.btnBack = makeBtn(m.ctlRow, { kind: "round", icon: "rewind10", h: 80, iconSize: 44 })
+    m.btnPlay = makeBtn(m.ctlRow, { kind: "round", icon: "pause", h: 80, iconSize: 34 })
     m.btnPlay.kind = "primary"
-    m.btnPlay.group.translation = [172, 920]
-    m.btnFwd10 = makeBtn(o, { kind: "round", icon: "forward10", h: 72, iconSize: 32 })
-    m.btnFwd10.group.translation = [288, 932]
-    m.btnSubs = makeBtn(o, { kind: "pill", icon: "subtitles", text: "Subtitles", h: 64, size: 20, style: "medium", padX: 24 })
-    m.btnAudio = makeBtn(o, { kind: "pill", icon: "audio", text: "Audio", h: 64, size: 20, style: "medium", padX: 24 })
-    m.btnNext = makeBtn(o, { kind: "pill", icon: "next", text: "Next episode", h: 64, size: 20, padX: 28, iconSize: 24, iconAfter: true })
-    m.btnNext.kind = "primary"
-    m.controls = [m.btnBack10, m.btnPlay, m.btnFwd10, m.btnSubs, m.btnAudio, m.btnNext]
+    m.btnFwd = makeBtn(m.ctlRow, { kind: "round", icon: "forward10", h: 80, iconSize: 44 })
+    m.btnNext = makeBtn(m.ctlRow, { kind: "pill", icon: "next", text: "Next episode", h: 80, size: 22, padX: 30, iconSize: 24, iconAfter: true })
+    m.chapterLabel = makeLabel(o, "", 22, "regular", t.heading)
+    m.chapterLabel.height = 80
+    m.chapterLabel.vertAlign = "center"
+    layoutControls()
 
     ' Skip intro: on its own layer, so it shows without the OSD.
-    m.btnSkip = makeBtn(m.skipLayer, { kind: "pill", icon: "next", text: "Skip intro", h: 64, size: 22, padX: 30, iconSize: 24, iconAfter: true })
-    layoutPills()
+    m.btnSkip = makeBtn(m.skipLayer, { kind: "pill", icon: "next", text: "Skip intro", h: 76, size: 26, padX: 36, iconSize: 24, iconAfter: true })
     paintOsd()
 end sub
 
-' Skip intro shows while the position is inside the Intro. With the OSD
-' hidden it is Focused, so OK skips; with the OSD up it sits above the seek
-' bar and is reached with Up.
-sub paintSkip()
-    show = m.inIntro and not m.skipDismissed and not m.pickerOpen and not m.upNext.visible and not m.nextCard.visible
-    if not show and m.zone = "skip" then m.zone = "seek"
-    m.skipLayer.visible = show
-    if not show then return
-    x = 1920 - 80 - m.btnSkip.w
-    if m.osd.visible
-        m.btnSkip.group.translation = [x, 770]
-        paintBtn(m.btnSkip, m.zone = "skip")
-    else
-        m.btnSkip.group.translation = [x, 1080 - 80 - 64]
-        paintBtn(m.btnSkip, true)
+
+' The chapter's name fills the row after the buttons.
+sub fitChapterLabel()
+    m.chapterLabel.width = 1824 - m.chapterLabel.translation[0]
+end sub
+
+' The controls row: back and forward show the Skip length, and Next episode
+' only when there is one.
+sub layoutControls()
+    if m.btnPlay = invalid then return
+    n = skipLength().ToStr()
+    setBtnIcon(m.btnBack, "rewind" + n)
+    setBtnIcon(m.btnFwd, "forward" + n)
+    m.ctlBtns = [m.btnBack, m.btnPlay, m.btnFwd]
+    m.ctlKeys = ["back", "play", "fwd"]
+    m.btnNext.group.visible = (m.nextEp <> invalid)
+    if m.btnNext.group.visible
+        m.ctlBtns.Push(m.btnNext)
+        m.ctlKeys.Push("next")
+    end if
+    if m.ctlIndex > m.ctlBtns.Count() - 1 then m.ctlIndex = 1
+    endX = rowBtns(m.ctlBtns, 0, 0, 20)
+    m.chapterLabel.translation = [96 + endX + 28, 928]
+    fitChapterLabel()
+    paintControls()
+end sub
+
+' The header zone's chips at the top right: Subtitles, Audio, Chapters (when
+' the title has them) and Stream info, each opening its Track Picker list.
+sub paintChips()
+    g = m.chips
+    g.removeChildrenIndex(g.getChildCount(), 0)
+    m.headerBtns = []
+    m.headerKeys = []
+    subText = "Off"
+    s = findStream(m.subStreams, m.subIndex)
+    if s <> invalid then subText = s.short
+    sep = " " + Chr(183) + " "
+    labels = [["sub", "Subtitles" + sep + subText]]
+    a = findStream(m.audioStreams, m.audioIndex)
+    if a <> invalid then labels.Push(["audio", "Audio" + sep + a.short])
+    if m.chapters.Count() > 0 then labels.Push(["chapters", "Chapters"])
+    labels.Push(["info", "Stream info"])
+    for each l in labels
+        m.headerBtns.Push(makeBtn(g, { kind: "pill", text: l[1], h: 56, size: 20, style: "medium", padX: 22 }))
+        m.headerKeys.Push(l[0])
+    end for
+    if m.headerIndex > m.headerBtns.Count() - 1 then m.headerIndex = 0
+    w = rowBtns(m.headerBtns, 0, 0, 12)
+    g.translation = [1824 - w, 48]
+    ' The title's name gives way to the chips.
+    room = 1824 - w - 40 - 96
+    if room < 400 then room = 400
+    m.hTitle.width = room
+    m.hSub.width = room
+    paintHeader()
+end sub
+
+sub paintHeader()
+    for i = 0 to m.headerBtns.Count() - 1
+        paintBtn(m.headerBtns[i], m.osd.visible and not m.pickerOpen and m.zone = "header" and i = m.headerIndex)
+    end for
+end sub
+
+sub paintControls()
+    for i = 0 to m.ctlBtns.Count() - 1
+        paintBtn(m.ctlBtns[i], m.osd.visible and m.zone = "controls" and i = m.ctlIndex)
+    end for
+end sub
+
+' Up/Down moved the focus to another row.
+sub setZone(zone as string)
+    if zone = "controls" and m.zone <> "controls" then m.ctlIndex = 1
+    m.zone = zone
+    paintOsd()
+    restartHideTimer()
+end sub
+
+' Left/Right along the header or controls row.
+sub moveInZone(dirn as integer)
+    if m.zone = "header"
+        i = m.headerIndex + dirn
+        if i >= 0 and i < m.headerBtns.Count() then m.headerIndex = i
+    else if m.zone = "controls"
+        i = m.ctlIndex + dirn
+        if i >= 0 and i < m.ctlBtns.Count() then m.ctlIndex = i
+    end if
+    paintOsd()
+    restartHideTimer()
+end sub
+
+' OK on a header chip: its list in the Track Picker, which Back then closes.
+sub openChip()
+    if m.headerIndex > m.headerKeys.Count() - 1 then return
+    m.pickerRoot = m.headerKeys[m.headerIndex]
+    openPicker(m.pickerRoot)
+end sub
+
+' OK on a control.
+sub doControl()
+    if m.ctlIndex > m.ctlKeys.Count() - 1 then return
+    k = m.ctlKeys[m.ctlIndex]
+    if k = "back"
+        seekBy(-skipLength())
+    else if k = "fwd"
+        seekBy(skipLength())
+    else if k = "play"
+        togglePause()
+    else if k = "next"
+        playNext()
     end if
 end sub
+
+' Skip intro shows while the position is inside the Intro, above the seek
+' bar at the right. It's Focused (OK skips) unless the header or controls
+' row has the focus.
+sub paintSkip()
+    show = m.inIntro and not m.skipDismissed and not m.pickerOpen and not m.upNext.visible
+    m.skipLayer.visible = show
+    if not show then return
+    m.btnSkip.group.translation = [1824 - m.btnSkip.w, 1080 - 236 - 76]
+    paintBtn(m.btnSkip, skipFocused())
+end sub
+
+function skipFocused() as boolean
+    return m.skipLayer.visible and not (m.osd.visible and m.zone <> "seek")
+end function
 
 sub skipIntro()
     if m.introEnd <= 0 then return
     seekTo(m.introEnd)
     m.skipDismissed = true
-    m.zone = "seek"
     paintSkip()
     if m.osd.visible then paintOsd()
-end sub
-
-sub layoutPills()
-    x = 1920 - 80
-    for i = m.controls.Count() - 1 to 3 step -1
-        b = m.controls[i]
-        if b.group.visible
-            x = x - b.w
-            b.group.translation = [x, 936]
-            x = x - 20
-        end if
-    end for
 end sub
 
 sub setHeader()
@@ -1071,40 +1349,24 @@ end sub
 ' The episode line sits under the Logo when there is one, else under the name.
 sub placeHeaderSub()
     if m.hLogo.visible
-        m.hSub.translation = [172, m.hLogoBox[1] + m.hLogoBox[3] + 12]
+        m.hSub.translation = [96, m.hLogoBox[1] + m.hLogoBox[3] + 12]
     else
-        m.hSub.translation = [172, 96]
+        m.hSub.translation = [96, 102]
     end if
 end sub
 
+' The next episode's name, for the Up next prompt and Still watching?.
 sub refreshNextUi()
-    has = m.nextEp <> invalid
-    m.btnNext.group.visible = has
-    if has
-        ep = m.nextEp
-        code = ""
-        if isValid(ep.IndexNumber) then code = "E" + ep.IndexNumber.ToStr() + " " + Chr(183) + " "
-        m.nextTitle.text = code + safeStr(ep.Name)
-        m.nextInfo.text = formatRuntime(ep.RunTimeTicks)
-        m.nextThumb.uri = imageUrl(safeStr(ep.Id), "Primary", 320)
-    end if
-    if not has and m.ctlIndex = 5 then m.ctlIndex = 1
-    layoutPills()
+    m.nextName = ""
+    ep = m.nextEp
+    if ep = invalid then return
+    code = ""
+    if isValid(ep.IndexNumber) then code = "E" + ep.IndexNumber.ToStr() + " " + Chr(183) + " "
+    m.nextName = code + safeStr(ep.Name)
 end sub
 
 sub refreshTrackPills()
-    subText = "Subtitles " + Chr(183) + " Off"
-    s = findStream(m.subStreams, m.subIndex)
-    if s <> invalid then subText = "Subtitles " + Chr(183) + " " + s.short
-    setBtnText(m.btnSubs, subText)
-    a = findStream(m.audioStreams, m.audioIndex)
-    audioText = "Audio"
-    if a <> invalid then audioText = "Audio " + Chr(183) + " " + a.short
-    setBtnText(m.btnAudio, audioText)
-    m.btnSubs.group.visible = m.subStreams.Count() > 0
-    m.btnAudio.group.visible = m.audioStreams.Count() > 1
-    if not m.controls[m.ctlIndex].group.visible then m.ctlIndex = 1
-    layoutPills()
+    paintChips()
     paintOsd()
 end sub
 
@@ -1117,20 +1379,19 @@ sub paintOsd()
     else
         setBtnIcon(m.btnPlay, "pause")
     end if
-    focus = -1
-    if m.zone = "controls" then focus = m.ctlIndex
-    paintBtns(m.controls, focus)
-    paintBtn(m.backBtn, m.zone = "header")
-    ' The Up next card shows only while Next episode is Focused.
-    m.nextCard.visible = (m.nextEp <> invalid and focus = 5)
-    m.thumbRing.visible = (m.zone = "seek")
     updateBar()
     paintSkip()
+    ' The Focused row: the thumb's ring on the seek bar (unless Skip intro
+    ' has OK), or a chip or control.
+    m.thumbRing.visible = m.zone = "seek" and not skipFocused()
+    paintHeader()
+    paintControls()
 end sub
 
 sub updateBar()
     dur = m.video.duration
     curPos = m.video.position
+    if m.holdPos >= 0 then curPos = m.holdPos
     if m.seekTarget >= 0 then curPos = m.seekTarget
     if dur <= 0
         dur = 0
@@ -1143,12 +1404,14 @@ sub updateBar()
     m.barFill.width = Int(m.barW * frac)
     tx = m.barX + Int(m.barW * frac)
     m.thumb.translation = [tx - 14, m.barY - 14]
-    m.thumbRing.translation = [tx - 20, m.barY - 20]
+    m.thumbRing.translation = [tx - 18 - 4, m.barY - 18 - 4]
     paintTrick(curPos, tx)
     m.elapsed.text = formatClock(Int(curPos))
+    m.total.text = ""
+    if dur > 0 then m.total.text = formatClock(Int(dur))
+    m.chapterLabel.text = chapterText(chapterAt(curPos))
     remain = Int(dur - curPos)
     if remain < 0 then remain = 0
-    m.remaining.text = Chr(8722) + formatClock(remain)
     m.endsAt.text = endsAtText(remain, dur > 0)
 end sub
 
@@ -1193,7 +1456,10 @@ sub closeOsd()
     m.hideTimer.control = "stop"
     m.clockTimer.control = "stop"
     m.osd.visible = false
-    m.zone = "seek"
+    ' It opens on the seek bar again next time.
+    if m.zone <> "seek"
+        m.zone = "seek"
+    end if
     paintSkip()
 end sub
 
@@ -1331,39 +1597,34 @@ sub paintScrub()
     m.scrubLabel.text = word + " " + scrubSpeeds()[m.scrubLevel - 1].ToStr() + Chr(215)
 end sub
 
-sub doControl(index as integer)
-    if index = 0
-        seekBy(-10)
-    else if index = 1
-        togglePause()
-    else if index = 2
-        seekBy(10)
-    else if index = 3
-        openPicker("sub")
-    else if index = 4
-        openPicker("audio")
-    else if index = 5
-        if m.nextEp <> invalid then playNext()
-    end if
-end sub
-
-sub moveControl(dirn as integer)
-    i = m.ctlIndex + dirn
-    while i >= 0 and i < m.controls.Count()
-        if m.controls[i].group.visible then exit while
-        i = i + dirn
-    end while
-    if i >= 0 and i < m.controls.Count() then m.ctlIndex = i
-    paintOsd()
-end sub
-
 ' ---------- Track picker ----------
 
 sub openPicker(kind as string)
     if not m.started then return
     m.pickKind = kind
     m.pickerRows = []
-    if kind = "audio"
+    if kind = "menu"
+        ' The first panel: Subtitles, Audio (with more than one track) and
+        ' Stream info, each saying what's chosen.
+        s = findStream(m.subStreams, m.subIndex)
+        subText = "Off"
+        if s <> invalid then subText = s.short
+        if m.subStreams.Count() = 0 then subText = "None"
+        m.pickerRows.Push({ kind: "toSub", index: -5, label: "Subtitles " + Chr(183) + " " + subText })
+        a = findStream(m.audioStreams, m.audioIndex)
+        if m.audioStreams.Count() > 1 and a <> invalid then m.pickerRows.Push({ kind: "toAudio", index: -6, label: "Audio " + Chr(183) + " " + a.short })
+        if m.chapters.Count() > 0 then m.pickerRows.Push({ kind: "toChapters", index: -9, label: "Chapters " + Chr(183) + " " + (chapterAt(barPosition()) + 1).ToStr() + " of " + m.chapters.Count().ToStr() })
+        m.pickerRows.Push({ kind: "toInfo", index: -7, label: "Stream info" })
+    else if kind = "chapters"
+        ' Each chapter with its start time; the one playing is ticked.
+        for i = 0 to m.chapters.Count() - 1
+            m.pickerRows.Push({ kind: "chapter", index: i, label: chapterText(i), time: formatClock(Int(m.chapters[i].at)) })
+        end for
+    else if kind = "info"
+        for each line in streamInfo()
+            m.pickerRows.Push({ kind: "info", index: -8, label: line })
+        end for
+    else if kind = "audio"
         for each s in m.audioStreams
             m.pickerRows.Push({ kind: "audio", index: s.index, label: s.title })
         end for
@@ -1382,11 +1643,12 @@ sub openPicker(kind as string)
         m.pickerRows.Push({ kind: "find", index: -2, label: "Find " + languageName(lang) + " subtitles" + Chr(8230) })
     end if
     m.pickIndex = 0
+    m.chapterNow = chapterAt(barPosition())
     for i = 0 to m.pickerRows.Count() - 1
-        r = m.pickerRows[i]
-        if (r.kind = "audio" and r.index = m.audioIndex) or (r.kind = "sub" and r.index = m.subIndex) then m.pickIndex = i
+        if isCurrentRow(m.pickerRows[i]) then m.pickIndex = i
     end for
     m.pickerOpen = true
+    paintHeader()
     m.hideTimer.control = "stop"
     paintSkip()
     drawPicker()
@@ -1396,32 +1658,54 @@ end sub
 
 sub closePicker()
     m.pickerOpen = false
+    paintHeader()
     m.picker.visible = false
     restartHideTimer()
     paintSkip()
 end sub
+
+' The ticked row: the audio or subtitle track playing, or the chapter.
+function isCurrentRow(r as object) as boolean
+    if r.kind = "audio" then return r.index = m.audioIndex
+    if r.kind = "sub" then return r.index = m.subIndex
+    if r.kind = "chapter" then return r.index = m.chapterNow
+    return false
+end function
+
+' Where the seek bar is: a pending jump, a restart's landing spot, or the
+' video's position.
+function barPosition() as float
+    if m.seekTarget >= 0 then return m.seekTarget
+    if m.holdPos >= 0 then return m.holdPos
+    return m.video.position
+end function
 
 sub drawPicker()
     t = th()
     p = m.picker
     p.removeChildrenIndex(p.getChildCount(), 0)
     px = 1920 - 80 - 560
-    makeBox(p, 560, 840, 24, t.panel, 0.96).translation = [px, 80]
+    ' Below the header chips, which stay in view.
+    makeBox(p, 560, 840, 24, t.panel, 0.96).translation = [px, 160]
     head = "Subtitles"
+    if m.pickKind = "menu" then head = "Options"
+    if m.pickKind = "info" then head = "Stream info"
     if m.pickKind = "audio" then head = "Audio"
+    if m.pickKind = "chapters" then head = "Chapters"
     if m.pickKind = "find" then head = "Find " + languageName(m.findLang) + " subtitles"
     if m.pickKind = "timing" then head = "Subtitle timing"
-    makeTitle(p, head, 34).translation = [px + 40, 120]
+    makeTitle(p, head, 34).translation = [px + 40, 200]
     maxRows = 9
     first = 0
     if m.pickIndex > maxRows - 1 then first = m.pickIndex - (maxRows - 1)
-    y = 200
+    y = 280
     for i = first to m.pickerRows.Count() - 1
-        if y < 860
+        if y < 940
             r = m.pickerRows[i]
-            focused = (i = m.pickIndex)
+            ' Stream info is only to read: nothing is Focused.
+            focused = (i = m.pickIndex) and r.kind <> "info"
             if focused then makeBox(p, 500, 64, 14, t.solid).translation = [px + 30, y]
-            current = (r.kind = "audio" and r.index = m.audioIndex) or (r.kind = "sub" and r.index = m.subIndex)
+            current = isCurrentRow(r)
             color = t.text
             if focused then color = t.onSolid
             if current
@@ -1436,6 +1720,16 @@ sub drawPicker()
             lbl.width = 420
             lbl.height = 64
             lbl.vertAlign = "center"
+            if r.time <> invalid
+                ' A chapter's start time at the right of its row.
+                lbl.width = 300
+                tm = makeLabel(p, r.time, 20, "regular", color)
+                tm.translation = [px + 400, y]
+                tm.width = 110
+                tm.height = 64
+                tm.horizAlign = "right"
+                tm.vertAlign = "center"
+            end if
             y = y + 72
         end if
     end for
@@ -1443,7 +1737,25 @@ end sub
 
 sub pickerChoose()
     r = m.pickerRows[m.pickIndex]
-    if r.kind = "find"
+    if r.kind = "toSub"
+        openPicker("sub")
+        return
+    else if r.kind = "toAudio"
+        openPicker("audio")
+        return
+    else if r.kind = "toInfo"
+        openPicker("info")
+        return
+    else if r.kind = "toChapters"
+        openPicker("chapters")
+        return
+    else if r.kind = "chapter"
+        closePicker()
+        jumpToChapter(r.index)
+        return
+    else if r.kind = "info"
+        return
+    else if r.kind = "find"
         findSubtitles()
         return
     else if r.kind = "timing"
@@ -1459,14 +1771,10 @@ sub pickerChoose()
         if not m.subBusy then openPicker("sub")
         return
     end if
-    tp = m.global.trackPrefs
-    if tp = invalid then tp = {}
-    tp.set = true
     if r.kind = "audio"
         m.audioIndex = r.index
         s = findStream(m.audioStreams, r.index)
-        if s <> invalid then tp.audioLang = s.lang
-        m.global.trackPrefs = tp
+        if s <> invalid then rememberTracks({ a: s.lang })
         if m.playMethod = "DirectPlay"
             selectRokuAudio()
         else
@@ -1477,17 +1785,11 @@ sub pickerChoose()
         wasBurned = isImageSub(m.subIndex)
         m.subIndex = r.index
         if r.index = -1
-            tp.subOff = true
-            tp.subLang = ""
+            rememberTracks({ o: true, s: "" })
         else
-            tp.subOff = false
             s = findStream(m.subStreams, r.index)
-            if s <> invalid
-                tp.subLang = s.lang
-                tp.subForced = s.forced
-            end if
+            if s <> invalid then rememberTracks({ o: false, s: s.lang, f: s.forced })
         end if
-        m.global.trackPrefs = tp
         ' Burned-in subtitles need the server to make a new stream.
         if isImageSub(r.index) or wasBurned
             restartWithTracks()
@@ -1505,6 +1807,9 @@ end sub
 
 ' Plays this title again from startAt, with the same tracks.
 sub restartAt(startAt as integer)
+    m.holdPos = startAt
+    ' The spinner shows while it loads, not the pause badge.
+    m.pauseBadge.visible = false
     reportStopped()
     m.video.control = "stop"
     closePicker()
@@ -1670,13 +1975,7 @@ sub onSubPoll(event as object)
         end for
     end if
     if n > m.subsBefore
-        tp = m.global.trackPrefs
-        if tp = invalid then tp = {}
-        tp.set = true
-        tp.subOff = false
-        tp.subLang = m.findLang
-        tp.subForced = false
-        m.global.trackPrefs = tp
+        rememberTracks({ o: false, s: m.findLang, f: false })
         m.subBusy = false
         ' Jellyfin lists downloaded subtitles first, which renumbers every
         ' other track, so the audio is found again by its language.
@@ -1725,6 +2024,8 @@ end function
 sub onPosition()
     if not m.started then return
     curPos = m.video.position
+    ' A restarted stream reports its real position once it plays.
+    if m.holdPos >= 0 and curPos > 1 then m.holdPos = -1
     if m.osd.visible then updateBar()
     if curPos > m.highWater then m.highWater = curPos
     if Abs(curPos - m.lastReport) >= 10
@@ -1870,7 +2171,7 @@ sub subtitlesTip()
     if readSetting("subtitlesTipShown") <> "" then return
     if CreateObject("roDeviceInfo").GetModelType() <> "TV" then return
     writeSetting("subtitlesTipShown", "true")
-    showToast("For subtitles, press Down twice, then choose Subtitles", "subtitles", th().tipSeconds, "top")
+    showToast("For subtitles and audio, hold OK", "subtitles", th().tipSeconds, "top")
 end sub
 
 sub reportStopped()
@@ -1920,7 +2221,7 @@ sub showUpNext()
     fill.color = t.accent
     makeShape(g, "pkg:/images/corners_r10.9.png", picW, picH, t.panel, 0.94).translation = [pad, pad]
     y = pad + picH + 14
-    title = makeLabel(g, "Up next " + Chr(183) + " " + m.nextTitle.text, 20, "semibold", t.text)
+    title = makeLabel(g, "Up next " + Chr(183) + " " + m.nextName, 20, "semibold", t.text)
     title.translation = [pad + 4, y]
     title.width = picW - 8
     hint = makeLabel(g, "OK plays now " + Chr(183) + " Back keeps watching", 16, "regular", t.muted)
@@ -1974,7 +2275,7 @@ sub showStillWatching()
     g.removeChildrenIndex(g.getChildCount(), 0)
     md = makeModal(g, t.stillW, t.stillH)
     makeTitle(md.body, "Still watching?", 36).translation = [48, 44]
-    l = makeLabel(md.body, "Up next: " + m.nextTitle.text, 22, "regular", t.muted)
+    l = makeLabel(md.body, "Up next: " + m.nextName, 22, "regular", t.muted)
     l.translation = [48, 104]
     l.width = t.stillW - 96
     l.wrap = true
@@ -2034,6 +2335,13 @@ function onKeyEvent(key as string, press as boolean) as boolean
         m.keyThisEp = true
     end if
     if not press
+        ' Letting go of OK before the hold time is a press.
+        if key = "OK" and m.okDown
+            m.okDown = false
+            m.okHold.control = "stop"
+            okTap()
+            return true
+        end if
         ' Letting go of a held Left or Right ends its scrub there.
         if key = m.holdKey
             held = m.scrubLevel > 0
@@ -2058,6 +2366,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
     end if
     ' A held key repeats its press; the hold (and its scrub) carries on.
     if (key = "left" or key = "right") and key = m.holdKey and not m.pickerOpen then return true
+    if key = "OK" and m.okDown then return true
     if m.scrubLevel > 0 and not m.pickerOpen
         if key = "fastforward"
             startScrub(1)
@@ -2088,6 +2397,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
             ' Back from a search returns to the Subtitles list.
             m.subBusy = false
             openPicker("sub")
+        else if (key = "back" or key = "left") and m.pickKind <> m.pickerRoot
+            ' Back from a list opened from the first panel returns to it.
+            openPicker("menu")
         else if key = "back" or key = "options" or key = "left"
             closePicker()
         end if
@@ -2102,9 +2414,9 @@ function onKeyEvent(key as string, press as boolean) as boolean
             return true
         end if
     end if
-    ' Instant Replay: back 10 seconds (presses add up, as with Left).
+    ' Instant Replay: back by the Skip length (presses add up, as with Left).
     if key = "replay"
-        seekBy(-10)
+        seekBy(-skipLength())
         return true
     end if
     if key = "back"
@@ -2120,12 +2432,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return false
     end if
-    if key = "OK" and not m.osd.visible and m.skipLayer.visible
-        skipIntro()
+    if key = "OK"
+        ' Held, it opens the Track Picker (see onOkHold); let go, okTap.
+        m.okDown = true
+        m.okHold.control = "stop"
+        m.okHold.control = "start"
         return true
-    end if
-    if key = "options"
-        openPicker("sub")
+    else if key = "options"
+        m.pickerRoot = "menu"
+        openPicker("menu")
         return true
     else if key = "play"
         togglePause()
@@ -2136,76 +2451,68 @@ function onKeyEvent(key as string, press as boolean) as boolean
     else if key = "fastforward"
         startScrub(1)
         return true
-    end if
-    ' Holding Left or Right on the seek bar (or with no OSD) scrubs.
-    if (key = "left" or key = "right") and (not m.osd.visible or m.zone = "seek")
+    else if key = "up" or key = "down"
+        ' With the OSD hidden, Up and Down only bring it up (on the seek bar).
+        if not m.osd.visible
+            showOsd()
+        else if key = "up" and m.zone = "seek"
+            setZone("header")
+        else if key = "up" and m.zone = "controls"
+            setZone("seek")
+        else if key = "down" and m.zone = "header"
+            setZone("seek")
+        else if key = "down" and m.zone = "seek"
+            setZone("controls")
+        else
+            restartHideTimer()
+        end if
+        return true
+    else if (key = "left" or key = "right") and m.osd.visible and m.zone <> "seek"
+        if key = "left" then moveInZone(-1) else moveInZone(1)
+        return true
+    else if key = "left" or key = "right"
+        ' On the seek bar (or with the OSD hidden) they jump by the Skip
+        ' length; held, they scrub (see onHold).
         m.holdKey = key
         m.holdTimer.control = "stop"
         m.holdTimer.control = "start"
-    end if
-    if not m.osd.visible
-        ' The first press only brings up the OSD, except for seeking.
-        if key = "left"
-            seekBy(-10)
-        else if key = "right"
-            seekBy(10)
-        else
-            showOsd()
-        end if
-        return true
-    end if
-    restartHideTimer()
-    if m.zone = "header"
-        if key = "OK"
-            m.top.navigate = { action: "back" }
-        else if key = "down"
-            m.zone = "seek"
-            if m.skipLayer.visible then m.zone = "skip"
-            paintOsd()
-        end if
-        return true
-    else if m.zone = "seek"
-        if key = "left"
-            seekBy(-10)
-        else if key = "right"
-            seekBy(10)
-        else if key = "OK"
-            togglePause()
-        else if key = "up"
-            m.zone = "header"
-            if m.skipLayer.visible then m.zone = "skip"
-            paintOsd()
-        else if key = "down"
-            m.zone = "controls"
-            paintOsd()
-        end if
-        return true
-    else if m.zone = "skip"
-        if key = "OK"
-            skipIntro()
-        else if key = "up"
-            m.zone = "header"
-            paintOsd()
-        else if key = "down"
-            m.zone = "seek"
-            paintOsd()
-        end if
-        return true
-    else if m.zone = "controls"
-        if key = "left"
-            moveControl(-1)
-        else if key = "right"
-            moveControl(1)
-        else if key = "OK"
-            doControl(m.ctlIndex)
-        else if key = "up"
-            m.zone = "seek"
-            paintOsd()
-        end if
+        if key = "left" then seekBy(-skipLength())
+        if key = "right" then seekBy(skipLength())
         return true
     end if
     return false
 end function
+
+' OK pressed and let go: with the OSD hidden, Skip intro when it's up, else
+' bring up the OSD. With it up, OK acts on the Focused row: a chip opens its
+' list, a control does its job, and on the seek bar it plays or pauses (or
+' skips the intro when that's up).
+sub okTap()
+    if m.pickerOpen or m.stillOpen then return
+    if not m.osd.visible
+        if m.skipLayer.visible
+            skipIntro()
+        else
+            showOsd()
+        end if
+    else if m.zone = "header"
+        openChip()
+    else if m.zone = "controls"
+        doControl()
+    else if m.skipLayer.visible
+        skipIntro()
+    else
+        togglePause()
+    end if
+end sub
+
+' OK held: the Track Picker.
+sub onOkHold()
+    if not m.okDown then return
+    m.okDown = false
+    m.pickerRoot = "menu"
+    openPicker("menu")
+end sub
 
 sub onClosed()
     if not m.top.closed then return

@@ -1,11 +1,17 @@
-' Connect a server (the Connect board), step 1 of setup. On the left, three
-' ways in: servers found on this network, typing an address, or Quick
-' Connect from a phone. The panel on the right follows the Focused method;
-' Right moves into it. Nothing about the current server changes until one
-' is chosen, so Back can cancel.
+' Setup steps 1 and 2 (the Setup board), also used to change server from
+' inside the app. The step list is on the left and the big panel on the
+' right shows one stage at a time:
+'   "server": Find your Home Server. Servers found on this network, then
+'             "Type its address instead".
+'   "typing": the address, Allow self-signed certificates, an away address,
+'             and Connect or Test connection.
+'   "quick":  Sign in with your phone. A Quick Connect code for the chosen
+'             server, how long it works, Get a new code, and Sign in with a
+'             password instead (the old sign-in, on SignInScreen).
+' Nothing about the current server changes until someone signs in or picks
+' the password sign-in, so Back can cancel.
 
 sub init()
-    t = th()
     launchComplete()
     m.layer = m.top.findNode("layer")
     m.panelLayer = m.top.findNode("panelLayer")
@@ -13,112 +19,47 @@ sub init()
     m.clock = m.top.findNode("clock")
     m.poll.observeField("fire", "onPoll")
     m.clock.observeField("fire", "onClock")
-
-    makeWordmark(m.layer).translation = [160, 64]
-    makeSteps(m.layer, 1, 1760, 70)
-    title = makeTitle(m.layer, "Connect to Jellyfin", 72)
-    title.translation = [160, 200]
-    title.width = 600
-    title.wrap = true
-    title.lineSpacing = -14
-    titleH = Int(title.boundingRect().height)
-    intro = makeLabel(m.layer, "Pick a server on your network, type its address, or sign in with a code from your phone.", 24, "regular", t.meta)
-    intro.translation = [160, 200 + titleH + 20]
-    intro.width = 600
-    intro.wrap = true
-    intro.lineSpacing = 10
-    m.status = makeLabel(m.layer, "", 20, "regular", t.muted)
-    m.status.translation = [160, 880]
-    m.status.width = 600
-    m.status.wrap = true
-
-    m.methods = []
-    defs = [["Found on your network", "Looking for servers"], ["Enter address", "For remote or reverse-proxied servers"], ["Quick Connect", "Sign in from another device"]]
-    top = 200 + titleH + 20 + Int(intro.boundingRect().height) + 40
-    for i = 0 to 2
-        m.methods.Push(makeMethod(defs[i][0], defs[i][1], top + i * 100))
-    end for
-
     m.top.observeField("focusedChild", "onFocusChanged")
-    m.method = 0
-    m.zone = "methods"
+
+    m.stage = "server"
     m.item = 0
+    m.col = 0
     m.panel = invalid
     m.busy = false
     m.found = []
     m.versions = {}
+    m.scanDone = false
     m.address = readSetting("server", "")
     if m.address = "" then m.address = "http://"
     m.away = readAway(normalizeUrl(m.address))
     m.awayOn = m.away <> ""
     m.awayTyped = false
     m.selfSignedSaved = readSetting("allowSelfSigned")
-    m.chosen = false
-    m.qcPick = ""
-    m.qcUrl = ""
     m.selfSigned = readSetting("allowSelfSigned", "true") = "true"
+    m.chosen = false
+    m.qcUrl = ""
+    m.qcName = ""
     m.secret = ""
     m.qcDone = false
     m.message = ""
+    m.messageColor = invalid
+    m.note = "Setting up this TV " + Chr(183) + " done once, by the Admin"
     scan()
-    paintMethods()
-    renderPanel()
-end sub
-
-function makeMethod(label as string, hint as string, y as integer) as object
-    t = th()
-    g = m.layer.CreateChild("Group")
-    g.translation = [160, y]
-    bg = makeBox(g, 600, 88, 16, t.panel)
-    ring = makeFocusRing(g, 600, 88, 16)
-    l = makeLabel(g, label, 24, "semibold", t.text)
-    l.translation = [28, 14]
-    h = makeLabel(g, hint, 18, "regular", t.muted)
-    h.translation = [28, 50]
-    h.width = 550
-    return { bg: bg, ring: ring, label: l, hint: h }
-end function
-
-sub paintMethods()
-    t = th()
-    for i = 0 to m.methods.Count() - 1
-        mt = m.methods[i]
-        on = (i = m.method)
-        if on
-            mt.bg.blendColor = t.solid
-            mt.label.color = t.onSolid
-            mt.hint.color = t.onSolidMuted
-        else
-            mt.bg.blendColor = t.panel
-            mt.label.color = t.text
-            mt.hint.color = t.muted
-        end if
-        mt.ring.visible = on and m.zone = "methods"
-    end for
-    n = m.found.Count()
-    hint = "Looking for servers"
-    if m.scanDone = true
-        if n = 0
-            hint = "None found yet"
-        else if n = 1
-            hint = "1 server nearby"
-        else
-            hint = n.ToStr() + " servers nearby"
-        end if
-    end if
-    m.methods[0].hint.text = hint
+    render()
 end sub
 
 sub onMessage()
     if m.top.message <> ""
-        m.status.text = m.top.message
-        m.status.color = th().error
+        m.message = m.top.message
+        m.messageColor = th().error
+        render()
     end if
 end sub
 
 sub onCanCancel()
     if not m.top.canCancel then return
-    m.status.text = "Press Back to keep your current server."
+    m.note = "Changing server " + Chr(183) + " Back keeps the one you have"
+    render()
 end sub
 
 ' ---------- Finding servers ----------
@@ -145,13 +86,12 @@ sub onServers()
         for each f in m.found
             if f.url = saved then known = true
         end for
-        if not known then m.found.Push({ name: readSetting("serverName", "Last used server"), url: saved })
+        if not known then m.found.Push({ name: readSetting("serverName", "Last used server"), url: saved, last: true })
     end if
     for i = 0 to m.found.Count() - 1
         startRequest(m.found[i].url, "/System/Info/Public", {}, "onVersion", "GET", invalid, m.found[i].url, "", {})
     end for
-    paintMethods()
-    if m.method = 0 then renderPanel()
+    if m.stage = "server" then render()
 end sub
 
 sub onVersion(event as object)
@@ -160,142 +100,192 @@ sub onVersion(event as object)
         v = safeStr(res.data.Version)
         parts = v.Split(".")
         if parts.Count() >= 2 then v = parts[0] + "." + parts[1]
-        m.versions[safeStr(res.tag)] = "v" + v
-        if m.method = 0 then renderPanel()
+        m.versions[safeStr(res.tag)] = "Jellyfin " + v
+        if m.stage = "server" then render()
     end if
 end sub
 
-' ---------- The panel ----------
+' ---------- Drawing ----------
 
-sub renderPanel()
-    t = th()
+sub render()
     p = m.panelLayer
     p.removeChildrenIndex(p.getChildCount(), 0)
-    makePanel(p, 880, 760, 24).translation = [880, 200]
+    m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
+    active = 1
+    if m.stage = "quick" then active = 2
+    makeSetupFrame(m.layer, active, m.note)
     m.items = []
-    x = 936
-    if m.method = 0
-        h = makeLabel(p, "Servers on this network", 30, "semibold", t.text)
-        h.translation = [x, 256]
-        if not m.scanDone
-            sc = makeIcon(p, "scan", 24, t.muted)
-            sc.translation = [1580, 264]
-            sl = makeLabel(p, "Scanning", 18, "regular", t.muted)
-            sl.translation = [1614, 262]
-        end if
-        y = 320
-        for i = 0 to m.found.Count() - 1
-            if y < 760
-                f = m.found[i]
-                g = p.CreateChild("Group")
-                g.translation = [x, y]
-                makeBox(g, 768, 112, 16, t.raised)
-                ring = makeFocusRing(g, 768, 112, 16)
-                makeBox(g, 64, 64, 14, t.bg).translation = [28, 24]
-                makeIcon(g, "server", 36, t.accent).translation = [42, 38]
-                makeLabel(g, f.name, 26, "semibold", t.text).translation = [116, 24]
-                makeLabel(g, Mid(f.url, Instr(1, f.url, "//") + 2), 18, "regular", t.muted).translation = [116, 62]
-                ver = m.versions[f.url]
-                if ver <> invalid
-                    vl = makeLabel(p, ver, 18, "regular", t.muted)
-                    vl.translation = [x + 600, y + 44]
-                    vl.width = 140
-                    vl.horizAlign = "right"
-                end if
-                m.items.Push({ kind: "server", ring: ring, url: f.url, name: f.name })
-                y = y + 128
-            end if
-        end for
-        note = makeLabel(p, "Don" + Chr(8217) + "t see yours? Make sure the Roku and the server are on the same network, or enter the address manually.", 18, "regular", t.muted)
-        note.translation = [x, y + 8]
-        note.width = 768
-        note.wrap = true
-        note.lineSpacing = 8
-    else if m.method = 1
-        makeLabel(p, "Server address", 30, "semibold", t.text).translation = [x, 256]
-        makeLabel(p, "Address, including port or https", 18, "regular", t.muted).translation = [x, 316]
-        f = makeField(p, 768, 80, { r: 14, size: 26, text: m.address })
-        f.group.translation = [x, 350]
-        m.items.Push({ kind: "field", field: f, key: "address" })
-        c1 = makeCheck(p, "Allow self-signed certificates")
-        c1.group.translation = [x, 466]
-        setCheck(c1, m.selfSigned)
-        m.items.Push({ kind: "check", check: c1, key: "self" })
-        c2 = makeCheck(p, "Use a different address when away from home")
-        c2.group.translation = [x, 516]
-        setCheck(c2, m.awayOn)
-        m.items.Push({ kind: "check", check: c2, key: "away" })
-        y = 576
-        if m.awayOn
-            f2 = makeField(p, 768, 68, { size: 22, text: m.away, placeholder: "Away address, e.g. https://jellyfin.example.com" })
-            f2.group.translation = [x, y]
-            m.items.Push({ kind: "field", field: f2, key: "awayAddress" })
-            y = y + 92
-        end if
-        b1 = makeBtn(p, { kind: "primary", text: "Connect", padX: 40 })
-        b2 = makeBtn(p, { kind: "secondary", text: "Test connection", size: 22, padX: 32 })
-        rowBtns([b1, b2], x, y + 12, 16)
-        m.items.Push({ kind: "buttons", buttons: [b1, b2], col: 0 })
-        m.msg = makeLabel(p, m.message, 20, "regular", t.muted)
-        m.msg.translation = [x, y + 108]
-        m.msg.width = 768
-        m.msg.wrap = true
-        if m.messageColor <> invalid then m.msg.color = m.messageColor
-        note = makeLabel(p, "Self-signed certificates work for browsing; video playback still needs a certificate the Roku trusts.", 16, "regular", t.faint)
-        note.translation = [x, 900]
-        note.width = 768
-        note.wrap = true
+    if m.stage = "server"
+        renderServers(p)
+    else if m.stage = "typing"
+        renderTyping(p)
     else
-        makeLabel(p, "Quick Connect", 30, "semibold", t.text).translation = [x, 256]
-        intro = makeLabel(p, "On your phone or computer, open Jellyfin, go to Quick Connect in your user menu and enter:", 22, "regular", t.meta)
-        intro.translation = [x, 312]
-        intro.width = 768
-        intro.wrap = true
-        intro.lineSpacing = 10
-        code = m.qcCode
-        if code = invalid then code = ""
-        for i = 0 to 5
-            g = p.CreateChild("Group")
-            g.translation = [x + i * 110, 420]
-            makeBox(g, 96, 120, 16, t.bg)
-            makeOutline(g, 96, 120, 16, t.line)
-            d = makeLabel(g, Mid(code, i + 1, 1), 64, "display", t.text)
-            d.width = 96
-            d.height = 120
-            d.horizAlign = "center"
-            d.vertAlign = "center"
-        end for
-        sg = p.CreateChild("Group")
-        sg.translation = [x, 576]
-        makeShape(sg, "pkg:/images/circle.png", 10, 10, t.accent).translation = [0, 11]
-        m.qcStatus = makeLabel(sg, qcStatusText(), 20, "regular", t.muted)
-        m.qcStatus.translation = [22, 0]
-        m.qcStatus.width = 740
-        footText = "Quick Connect must be turned on in the server" + Chr(8217) + "s dashboard."
-        if m.qcUrl <> "" then footText = "Signing in to " + m.qcUrl + ". " + footText
-        foot = makeLabel(p, footText, 18, "regular", t.muted)
-        foot.translation = [x, 630]
-        foot.width = 768
-        foot.wrap = true
+        renderQuick(p)
     end if
+    m.msg = makeLabel(p, m.message, 22, "regular", th().muted)
+    m.msg.translation = [setupX(), 892]
+    m.msg.width = 1040
+    if m.messageColor <> invalid then m.msg.color = m.messageColor
     if m.item >= m.items.Count() then m.item = 0
-    paintPanel()
+    paint()
 end sub
 
-sub paintPanel()
+sub renderServers(p as object)
+    t = th()
+    x = setupX()
+    w = 1040
+    y = setupHeading(p, "Find your Home Server", "We looked on this network and found these. Pick yours, or type its address if it isn" + Chr(8217) + "t here.")
+    if not m.scanDone
+        makeIcon(p, "scan", 26, t.muted).translation = [x, y + 10]
+        sl = makeLabel(p, "Looking on this network" + Chr(8230), 24, "regular", t.muted)
+        sl.translation = [x + 40, y + 6]
+        y = y + 64
+    end if
+    for i = 0 to m.found.Count() - 1
+        if y + 104 + 14 + 104 <= 880
+            f = m.found[i]
+            g = p.CreateChild("Group")
+            g.translation = [x, y]
+            bg = makeBox(g, w, 104, 18, t.raised)
+            ring = makeFocusRing(g, w, 104, 18)
+            makeIcon(g, "server", 36, t.accent).translation = [32, 34]
+            makeLabel(g, f.name, 28, "semibold", t.text).translation = [92, 18]
+            makeLabel(g, Mid(f.url, Instr(1, f.url, "//") + 2), 22, "regular", t.muted).translation = [92, 58]
+            note = "Found just now"
+            if isTrue(f.last) then note = "Used last"
+            ver = m.versions[f.url]
+            if ver <> invalid then note = note + " " + Chr(183) + " " + ver
+            nw = measureText(note, 22, "regular")
+            nl = makeLabel(g, note, 22, "regular", t.muted)
+            nl.translation = [w - 32 - nw, 0]
+            nl.width = nw + 4
+            nl.height = 104
+            nl.vertAlign = "center"
+            m.items.Push({ kind: "server", bg: bg, ring: ring, url: f.url, name: f.name })
+            y = y + 118
+        end if
+    end for
+    g = p.CreateChild("Group")
+    g.translation = [x, y]
+    makeOutline(g, w, 104, 18, t.outline)
+    ring = makeFocusRing(g, w, 104, 18)
+    makeIcon(g, "more", 36, t.text).translation = [32, 34]
+    tl = makeLabel(g, "Type its address instead", 26, "semibold", t.text)
+    tl.translation = [92, 0]
+    tl.height = 104
+    tl.vertAlign = "center"
+    m.items.Push({ kind: "type", ring: ring })
+end sub
+
+sub renderTyping(p as object)
+    t = th()
+    x = setupX()
+    y = setupHeading(p, "Type its address", "Include the port, or https. For example: http://192.168.1.20:8096")
+    al = makeLabel(p, "Address", 24, "regular", t.meta)
+    al.translation = [x, y]
+    al.height = 72
+    al.vertAlign = "center"
+    f = makeField(p, 900, 72, { r: 14, size: 26, text: m.address })
+    f.group.translation = [x + 140, y]
+    m.items.Push({ kind: "field", field: f, key: "address" })
+    y = y + 100
+    c1 = makeCheck(p, "Allow self-signed certificates")
+    c1.group.translation = [x + 140, y]
+    setCheck(c1, m.selfSigned)
+    m.items.Push({ kind: "check", check: c1, key: "self" })
+    y = y + 50
+    c2 = makeCheck(p, "Use a different address when away from home")
+    c2.group.translation = [x + 140, y]
+    setCheck(c2, m.awayOn)
+    m.items.Push({ kind: "check", check: c2, key: "away" })
+    y = y + 56
+    if m.awayOn
+        f2 = makeField(p, 900, 64, { size: 22, text: m.away, placeholder: "Away address, e.g. https://jellyfin.example.com" })
+        f2.group.translation = [x + 140, y]
+        m.items.Push({ kind: "field", field: f2, key: "awayAddress" })
+        y = y + 84
+    end if
+    b1 = makeBtn(p, { kind: "primary", text: "Connect", h: 72, size: 24, padX: 32 })
+    b2 = makeBtn(p, { kind: "secondary", text: "Test connection", h: 72, size: 22, padX: 28 })
+    rowBtns([b1, b2], x + 140, y + 8, 16)
+    m.items.Push({ kind: "buttons", buttons: [b1, b2] })
+end sub
+
+sub renderQuick(p as object)
+    t = th()
+    x = setupX()
+    y = setupHeading(p, "Sign in with your phone", "No typing a password with the remote. On your phone, open your Home Server, choose Quick Connect, and enter this code.")
+    code = m.qcCode
+    if code = invalid then code = ""
+    dx = x
+    for i = 0 to 5
+        g = p.CreateChild("Group")
+        g.translation = [dx, y]
+        makeBox(g, 104, 140, 18, t.raised)
+        d = makeLabel(g, Mid(code, i + 1, 1), 84, "display", t.text)
+        d.width = 104
+        d.height = 140
+        d.horizAlign = "center"
+        d.vertAlign = "center"
+        dx = dx + 118
+        if i = 2 then dx = dx + 28
+    end for
+    y = y + 140 + 40
+    sg = p.CreateChild("Group")
+    sg.translation = [x, y]
+    color = t.accent
+    text = "Waiting for your phone"
+    if m.qcError <> invalid
+        color = t.error
+        text = m.qcError
+    else if code = ""
+        text = "Getting a code" + Chr(8230)
+    end if
+    makeIcon(sg, "scan", 28, color).translation = [0, 22]
+    m.qcStatus = makeLabel(sg, text, 26, "regular", color)
+    m.qcStatus.translation = [42, 0]
+    m.qcStatus.height = 72
+    m.qcStatus.vertAlign = "center"
+    m.qcStatus.width = 540
+    m.qcLeftLabel = makeLabel(sg, qcLeftText(), 24, "regular", t.muted)
+    m.qcLeftLabel.translation = [42 + measureText(text, 26, "regular") + 28, 0]
+    m.qcLeftLabel.height = 72
+    m.qcLeftLabel.vertAlign = "center"
+    if m.qcError <> invalid then m.qcLeftLabel.visible = false
+    b1 = makeBtn(p, { kind: "secondary", text: "Get a new code", h: 72, size: 24, padX: 32 })
+    b2 = makeBtn(p, { kind: "secondary", text: "Sign in with a password instead", h: 72, size: 24, padX: 32 })
+    rowBtns([b1, b2], x, y + 100, 16)
+    m.items.Push({ kind: "buttons", buttons: [b1, b2] })
+    if m.qcError <> invalid then m.col = 1
+    foot = "Signing in to " + m.qcName + " at " + Mid(m.qcUrl, Instr(1, m.qcUrl, "//") + 2) + ". Quick Connect must be on in its dashboard."
+    fl = makeLabel(p, foot, 20, "regular", t.muted)
+    fl.translation = [x, y + 196]
+    fl.width = 1040
+end sub
+
+sub paint()
+    t = th()
     for i = 0 to m.items.Count() - 1
         it = m.items[i]
-        focused = (m.zone = "panel" and i = m.item)
+        focused = (i = m.item)
         if it.kind = "server"
             it.ring.visible = focused
-            if focused then m.qcPick = it.url
+            if focused
+                it.bg.blendColor = t.raised
+                it.bg.opacity = 1.0
+            else
+                it.bg.blendColor = t.white
+                it.bg.opacity = 0.04
+            end if
+        else if it.kind = "type"
+            it.ring.visible = focused
         else if it.kind = "field"
             paintField(it.field, focused)
         else if it.kind = "check"
             it.check.ring.visible = focused
         else if it.kind = "buttons"
             fi = -1
-            if focused then fi = it.col
+            if focused then fi = m.col
             paintBtns(it.buttons, fi)
         end if
     end for
@@ -304,7 +294,7 @@ end sub
 sub setMessage(text as string, color as string)
     m.message = text
     m.messageColor = color
-    if m.msg <> invalid and m.method = 1
+    if m.msg <> invalid
         m.msg.text = text
         m.msg.color = color
     end if
@@ -317,14 +307,14 @@ sub connect(url as string, name as string, testOnly = false as boolean)
     m.busy = true
     m.pendingUrl = url
     m.pendingName = name
-    ' The away address only belongs to an address typed on "Enter address".
+    ' The away address only belongs to a typed address.
     m.pendingAway = invalid
-    if m.method = 1
+    if m.stage = "typing"
         m.pendingAway = ""
         if m.awayOn then m.pendingAway = m.away
     end if
     m.testOnly = testOnly
-    setMessage("Connecting to " + url + "...", th().muted)
+    setMessage("Connecting to " + url + Chr(8230), th().muted)
     startRequest(url, "/System/Info/Public", {}, "onInfo", "GET", invalid, invalid, "", {})
 end sub
 
@@ -340,51 +330,46 @@ sub onInfo(event as object)
             setMessage("Connected " + Chr(183) + " " + name + ", Jellyfin " + safeStr(res.data.Version), t.ok)
             return
         end if
-        m.chosen = true
-        m.top.navigate = { action: "serverChosen", url: m.pendingUrl, name: name, away: m.pendingAway }
+        ' Step 2: sign in to it with Quick Connect.
+        m.qcUrl = m.pendingUrl
+        m.qcName = name
+        m.qcAway = m.pendingAway
+        m.stage = "quick"
+        m.item = 0
+        m.col = 0
+        setMessage("", t.muted)
+        startQuickConnect()
     else
-        setMessage("Couldn" + Chr(8217) + "t reach the server " + Chr(8212) + " check the address", t.error)
-        if m.method = 0
-            m.status.text = "Couldn" + Chr(8217) + "t connect to " + m.pendingUrl + ". Check that Jellyfin is running."
-            m.status.color = t.error
-        end if
+        setMessage("Couldn" + Chr(8217) + "t reach " + m.pendingUrl + ". Check that Jellyfin is running and the address is right.", t.error)
     end if
+end sub
+
+' The old way in: SignInScreen, with a name and password.
+sub usePassword()
+    m.chosen = true
+    stopQuickConnect()
+    m.top.navigate = { action: "serverChosen", url: m.qcUrl, name: m.qcName, away: m.qcAway }
 end sub
 
 ' ---------- Quick Connect ----------
 
-' Quick Connect's server: the one last highlighted or typed, else the first found.
-function qcServer() as string
-    if m.qcPick <> "" then return m.qcPick
-    if m.found.Count() > 0 then return m.found[0].url
-    a = normalizeUrl(m.address)
-    if a <> "" and a <> "http:" then return a
-    return ""
+function qcLeftText() as string
+    if m.qcLeft = invalid or m.qcCode = invalid or m.qcCode = "" then return ""
+    return "Code works for " + formatClock(m.qcLeft) + " more"
 end function
 
-function qcStatusText() as string
-    if m.qcError <> invalid then return m.qcError
-    if m.qcCode = invalid or m.qcCode = "" then return "Getting a code..."
-    secs = m.qcLeft
-    if secs = invalid then secs = 300
-    return "Waiting for approval " + Chr(183) + " code refreshes in " + formatClock(secs)
-end function
+sub stopQuickConnect()
+    m.poll.control = "stop"
+    m.clock.control = "stop"
+end sub
 
 sub startQuickConnect()
     m.qcError = invalid
     m.qcCode = ""
     m.secret = ""
-    m.poll.control = "stop"
-    m.clock.control = "stop"
-    url = qcServer()
-    if url = ""
-        m.qcError = "Find your server first: pick it on the network or enter its address."
-        renderPanel()
-        return
-    end if
-    m.qcUrl = url
-    renderPanel()
-    qcRequest("/QuickConnect/Initiate", {}, "onInitiate", "POST", invalid, url)
+    stopQuickConnect()
+    render()
+    qcRequest("/QuickConnect/Initiate", {}, "onInitiate", "POST", invalid, m.qcUrl)
 end sub
 
 ' To the server being connected to, without the current server's token.
@@ -394,7 +379,7 @@ end sub
 
 sub onInitiate(event as object)
     res = event.getData()
-    if m.top.closed or safeStr(res.tag) <> m.qcUrl then return
+    if m.top.closed or safeStr(res.tag) <> m.qcUrl or m.stage <> "quick" then return
     if res.ok and isValid(res.data)
         if isValid(res.data.Code) and isValid(res.data.Secret)
             m.secret = safeStr(res.data.Secret)
@@ -402,12 +387,12 @@ sub onInitiate(event as object)
             m.qcLeft = 300
             m.poll.control = "start"
             m.clock.control = "start"
-            if m.method = 2 then renderPanel()
+            render()
             return
         end if
     end if
-    m.qcError = "Quick Connect isn" + Chr(8217) + "t available on " + m.qcUrl + ". Turn it on in the dashboard, or enter the address."
-    if m.method = 2 then renderPanel()
+    m.qcError = "Quick Connect is off on this server. Sign in with a password instead."
+    render()
 end sub
 
 sub onClock()
@@ -417,7 +402,7 @@ sub onClock()
         startQuickConnect()
         return
     end if
-    if m.method = 2 and m.qcStatus <> invalid then m.qcStatus.text = qcStatusText()
+    if m.stage = "quick" and m.qcLeftLabel <> invalid then m.qcLeftLabel.text = qcLeftText()
 end sub
 
 sub onPoll()
@@ -431,8 +416,7 @@ sub onPollResult(event as object)
     if safeStr(res.tag) <> m.secret then return
     if res.ok and isValid(res.data)
         if isTrue(res.data.Authenticated)
-            m.poll.control = "stop"
-            m.clock.control = "stop"
+            stopQuickConnect()
             qcRequest("/Users/AuthenticateWithQuickConnect", {}, "onQcAuth", "POST", { "Secret": m.secret }, m.secret)
         end if
     end if
@@ -448,14 +432,12 @@ sub onQcAuth(event as object)
             usr = res.data.User
             admin = false
             if isValid(usr.Policy) then admin = isTrue(usr.Policy.IsAdministrator)
-            name = ""
-            if isValid(res.data.SessionInfo) then name = safeStr(res.data.SessionInfo.ServerName)
-            m.top.navigate = { action: "quickConnected", url: m.qcUrl, name: name, token: safeStr(res.data.AccessToken), userId: safeStr(usr.Id), userName: safeStr(usr.Name), imageTag: safeStr(usr.PrimaryImageTag), isAdmin: admin }
+            m.top.navigate = { action: "quickConnected", url: m.qcUrl, name: m.qcName, away: m.qcAway, token: safeStr(res.data.AccessToken), userId: safeStr(usr.Id), userName: safeStr(usr.Name), imageTag: safeStr(usr.PrimaryImageTag), isAdmin: admin }
             return
         end if
     end if
-    m.qcError = "Sign-in failed (error " + res.code.ToStr() + "). Try again."
-    if m.method = 2 then renderPanel()
+    m.qcError = "Sign-in failed (error " + res.code.ToStr() + "). Get a new code and try again."
+    render()
 end sub
 
 ' ---------- Typing ----------
@@ -485,11 +467,9 @@ sub onEntry()
     text = m.panel.submitted.Trim()
     if m.entryKey = "address"
         m.address = text
-        url = normalizeUrl(text)
-        if url <> "" and url <> "http:" and url <> "https:" then m.qcPick = url
         ' Another server has its own away address.
         if not m.awayTyped
-            m.away = readAway(url)
+            m.away = readAway(normalizeUrl(text))
             m.awayOn = m.away <> ""
         end if
     else
@@ -497,7 +477,7 @@ sub onEntry()
         m.awayTyped = true
     end if
     closeEntry()
-    renderPanel()
+    render()
 end sub
 
 sub closeEntry()
@@ -507,11 +487,17 @@ sub closeEntry()
     m.top.setFocus(true)
 end sub
 
-sub panelOk()
+sub itemOk()
     if m.items.Count() = 0 then return
     it = m.items[m.item]
     if it.kind = "server"
         connect(it.url, it.name)
+    else if it.kind = "type"
+        m.stage = "typing"
+        m.item = 0
+        m.col = 0
+        setMessage("", th().muted)
+        render()
     else if it.kind = "field"
         openEntry(it.key)
     else if it.kind = "check"
@@ -525,22 +511,20 @@ sub panelOk()
         else
             m.awayOn = not m.awayOn
         end if
-        renderPanel()
+        render()
     else if it.kind = "buttons"
+        if m.stage = "quick"
+            if m.col = 0
+                startQuickConnect()
+            else
+                usePassword()
+            end if
+            return
+        end if
         url = normalizeUrl(m.address)
-        if url = "" or url = "http:" then return
-        connect(url, url, it.col = 1)
+        if url = "" or url = "http:" or url = "https:" then return
+        connect(url, url, m.col = 1)
     end if
-end sub
-
-sub selectMethod(i as integer)
-    if i = m.method then return
-    m.method = i
-    m.item = 0
-    paintMethods()
-    renderPanel()
-    if i <> 2 then return
-    if m.secret = "" or qcServer() <> m.qcUrl then startQuickConnect()
 end sub
 
 ' ---------- Focus, keys, closing ----------
@@ -554,59 +538,39 @@ sub onClosed()
         ' Cancelled: put back the one setting that applies while testing.
         if not m.chosen then writeSetting("allowSelfSigned", m.selfSignedSaved)
         m.qcDone = true
-        m.poll.control = "stop"
-        m.clock.control = "stop"
+        stopQuickConnect()
     end if
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press or m.panel <> invalid then return false
-    if m.zone = "methods"
-        if key = "up"
-            if m.method > 0 then selectMethod(m.method - 1)
-        else if key = "down"
-            if m.method < 2 then selectMethod(m.method + 1)
-        else if key = "right" or key = "OK"
-            if m.items.Count() > 0
-                m.zone = "panel"
-                paintMethods()
-                paintPanel()
-            else if key = "OK" and m.method = 2
-                startQuickConnect()
-            end if
-        else
-            return false
-        end if
-        return true
-    end if
-    ' In the panel
+    if m.items.Count() = 0 then return key <> "back"
     it = m.items[m.item]
     if key = "up"
         if m.item > 0 then m.item = m.item - 1
-        paintPanel()
+        paint()
     else if key = "down"
         if m.item < m.items.Count() - 1 then m.item = m.item + 1
-        paintPanel()
+        paint()
     else if key = "left"
-        if it.kind = "buttons" and it.col > 0
-            it.col = it.col - 1
-            paintPanel()
-        else
-            m.zone = "methods"
-            paintMethods()
-            paintPanel()
-        end if
+        if it.kind = "buttons" and m.col > 0 then m.col = m.col - 1
+        paint()
     else if key = "right"
-        if it.kind = "buttons" and it.col < it.buttons.Count() - 1
-            it.col = it.col + 1
-            paintPanel()
-        end if
+        if it.kind = "buttons" and m.col < it.buttons.Count() - 1 then m.col = m.col + 1
+        paint()
     else if key = "OK"
-        panelOk()
+        itemOk()
     else if key = "back"
-        m.zone = "methods"
-        paintMethods()
-        paintPanel()
+        ' Back steps out of typing or Quick Connect to the list of servers.
+        if m.stage = "server" then return false
+        stopQuickConnect()
+        m.stage = "server"
+        m.item = 0
+        m.col = 0
+        setMessage("", th().muted)
+        render()
+    else
+        return false
     end if
     return true
 end function

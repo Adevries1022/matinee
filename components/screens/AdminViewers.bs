@@ -25,6 +25,7 @@ sub onVwUsers(event as object)
             disabled = false
             if isValid(u.Policy) then disabled = isTrue(u.Policy.IsDisabled)
             if not disabled then users.Push({ id: safeStr(u.Id), name: safeStr(u.Name), imageTag: safeStr(u.PrimaryImageTag) })
+            refreshViewerImage(safeStr(u.Id), safeStr(u.PrimaryImageTag))
         end for
     end if
     m.vwUsers = users

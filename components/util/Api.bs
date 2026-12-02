@@ -202,9 +202,19 @@ function defaultPrefs() as object
         ' Player: skip the Intro without a press, and ask Still watching?
         autoSkipIntro: false,
         stillWatching: true,
+        ' Player: how far Left/Right, the skip buttons and Instant Replay jump (10, 15 or 30 s).
+        skipLength: 10,
         ' Home's Rows, see HomeRows.bs. Empty means the defaults.
         homeRows: []
     }
+end function
+
+' The Viewer's Skip length in seconds: 10, 15 or 30 (10 for anything else).
+function skipLengthOf(prefs as object) as integer
+    n = 10
+    if prefs <> invalid then n = safeInt(prefs.skipLength)
+    if n = 15 or n = 30 then return n
+    return 10
 end function
 
 ' Every color, shape and size the screens use comes from here.
@@ -247,8 +257,6 @@ function themeTokens(prefs as object) as object
     t.onSolid = t.bg
     t.primaryFill = 0.24
     t.selectedFill = 0.30
-    ' The Player's Up next card.
-    t.nextCard = t.panel
     ' The Player's Still watching? prompt.
     t.stillW = 760
     t.stillH = 300
@@ -267,10 +275,35 @@ function themeTokens(prefs as object) as object
     t.toastSeconds = 2.4
     t.tipSeconds = 6
 
-    t.largerText = isTrue(prefs.largerText)
+    ' Accessibility, each Viewer's own: Text size (0 Default, 1 Large,
+    ' 2 Largest; v2.6 and earlier saved Larger text as largerText), Reduce
+    ' motion (no Focus zoom) and High contrast (black, white and yellow
+    ' over any Theme).
+    t.textSize = textSizeOf(prefs)
+    t.largerText = t.textSize > 0
     t.portraitPosters = isTrue(prefs.portraitPosters)
-    t.textScale = 1.0
-    if t.largerText then t.textScale = 1.15
+    t.textScale = [1.0, 1.15, 1.3][t.textSize]
+    t.reduceMotion = isTrue(prefs.reduceMotion)
+    if t.reduceMotion then t.focusScale = 1.0
+    t.highContrast = isTrue(prefs.highContrast)
+    if t.highContrast
+        t.bg = "0x000000FF"
+        t.panel = "0x1A1A1AFF"
+        t.raised = "0x262626FF"
+        t.card = "0x1A1A1AFF"
+        t.text = "0xFFFFFFFF"
+        t.muted = "0xE6E6E6FF"
+        t.meta = "0xF2F2F2FF"
+        t.soft = "0xF2F2F2FF"
+        t.heading = "0xFFFFFFFF"
+        t.idle = "0xE6E6E6FF"
+        t.hint = "0xE6E6E6FF"
+        t.faint = "0xBFBFBFFF"
+        t.accent = "0xFFE14DFF"
+        t.onAccent = t.bg
+        t.solid = t.text
+        t.onSolid = t.bg
+    end if
 
     ' Layout
     t.leftPad = 160
@@ -378,6 +411,19 @@ function themeTokens(prefs as object) as object
     t.profileMenuW = 640
     t.profileRowH = 88
     t.rowsTop = 640
+    ' Home's Spotlight: where its buttons sit, and how long each pick stays
+    ' before the next (it holds still during a Trailer Preview, with Reduce
+    ' motion, and while Auto-play is on).
+    t.spotBtnY = 528
+    t.spotlightSeconds = 10
+    ' Home asks for this many Rows' data at once, top Rows first, so an
+    ' entry-level Roku isn't swamped; the screen shows once the Spotlight
+    ' and the first homeFirstRows Rows are in, and the rest fill in below.
+    t.homeFetchMax = 3
+    t.homeFirstRows = 2
+    ' Browse by mood chips: short Cards with the mood's name.
+    t.moodW = 300
+    t.moodH = 96
     t.landW = 352
     t.landH = 198
     t.posterW = 220
@@ -459,7 +505,19 @@ end sub
 function lookKey() as string
     p = m.global.prefs
     if p = invalid then return ""
-    return FormatJson([safeStr(p.theme), safeStr(p.accent), isTrue(p.largerText), isTrue(p.portraitPosters)])
+    return FormatJson([safeStr(p.theme), safeStr(p.accent), textSizeOf(p), isTrue(p.portraitPosters), isTrue(p.reduceMotion), isTrue(p.highContrast)])
+end function
+
+' Text size 0, 1 or 2. Before 2.7 there was only "Larger text".
+function textSizeOf(prefs as object) as integer
+    if prefs.textSize <> invalid
+        n = safeInt(prefs.textSize)
+        if n < 0 then n = 0
+        if n > 2 then n = 2
+        return n
+    end if
+    if isTrue(prefs.largerText) then return 1
+    return 0
 end function
 
 ' Change one preference for the signed-in User, save it and apply it.

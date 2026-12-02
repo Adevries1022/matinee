@@ -30,6 +30,10 @@ sub init()
     m.placeholder.blendColor = t.raised
     m.fallback.font = makeFont(22, "display")
     m.fallback.color = t.muted
+    m.mutedColor = t.muted
+    m.textColor = t.text
+    m.fallbackFont = m.fallback.font
+    m.moodFont = makeFont(24, "semibold")
     m.caption.font = makeFont(24, "display")
     m.caption.color = t.text
     m.captionSub.font = makeFont(16)
@@ -75,6 +79,14 @@ sub showContent()
         m.poster.uri = c.HDPosterUrl
     end if
     m.fallback.text = c.heading
+    ' A Browse by mood chip is its name alone, in full-strength text.
+    if c.itemType = "mood"
+        m.fallback.color = m.textColor
+        m.fallback.font = m.moodFont
+    else
+        m.fallback.color = m.mutedColor
+        m.fallback.font = m.fallbackFont
+    end if
     m.caption.text = c.heading
     m.captionSub.text = c.subtitle
     m.badgeText.text = c.badge
@@ -117,7 +129,8 @@ sub layout()
         m.belowText.translation = [0, 40]
         m.belowText.width = w
     end if
-    showCap = landscape and c.heading <> "" and not c.textBelow
+    ' A mood chip has no artwork: its name is the centred fallback label.
+    showCap = landscape and c.heading <> "" and not c.textBelow and c.itemType <> "mood"
     ' Episode Cards show watched episodes as a full bar, like the board.
     fullBar = c.textBelow and c.played
     showTrack = (c.progress > 0.01 and c.progress < 0.97) or fullBar

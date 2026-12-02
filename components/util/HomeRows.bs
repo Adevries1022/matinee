@@ -1,16 +1,23 @@
-' Home's Rows under Up Next, which each Viewer can show, hide and reorder
-' in Playback & Home. The saved pref "homeRows" is an array of { id, on }
-' in the Viewer's order; an empty or missing value means the defaults
-' below. Rows added in a later version and missing from a saved list are
-' appended with their default. A list saved before the Redesign (it has
-' no Just arrived) starts again from the defaults, since its Rows (Ready
-' to watch, Recently added, the Seerr Rows) are gone. The Activity queue
-' Row is separate ("Show queue on Home").
+' Home's Rows under the Spotlight, which each Viewer can show, hide and
+' reorder in Playback & Home. The saved pref "homeRows" is an array of
+' { id, on } in the Viewer's order; an empty or missing value means the
+' defaults below. A Row added in a later version and missing from a saved
+' list goes in after the Row before it in the catalog (so the discovery
+' Rows from 2.7 land near the top, not after Collections), with its
+' default. A list saved before the Redesign (it has no Just arrived)
+' starts again from the defaults, since its Rows (Ready to watch, Recently
+' added, the Seerr Rows) are gone. The Activity queue Row is separate
+' ("Show queue on Home").
 
 function homeRowCatalog() as object
     return [
         { id: "resume", label: "Continue watching", on: true },
+        { id: "because", label: "Because you watched", on: true },
+        { id: "trending", label: "Trending this week", on: true },
         { id: "arrived", label: "Just arrived", on: true },
+        { id: "gems", label: "Hidden gems on your server", on: true },
+        { id: "moods", label: "Browse by mood", on: true },
+        { id: "soon", label: "Coming soon", on: true },
         { id: "onitsway", label: "On its way", on: true },
         { id: "watchlist", label: "Watchlist", on: true },
         { id: "nextup", label: "Next up", on: false },
@@ -22,7 +29,7 @@ end function
 
 ' Rows that need Seerr signed in.
 function homeRowNeedsSeerr(id as string) as boolean
-    return id = "onitsway"
+    return id = "onitsway" or id = "trending" or id = "soon"
 end function
 
 ' The Viewer's Rows in order, as { id, label, on }, including hidden ones.
@@ -46,9 +53,40 @@ function homeRowsFor(prefs as object) as object
             end if
         end for
     end if
-    for each r in catalog
-        if not seen.DoesExist(r.id) then out.Push({ id: r.id, label: r.label, on: r.on })
+    ' Rows the saved list doesn't know yet go in after the catalog's Row
+    ' before them (or first when there is none).
+    for i = 0 to catalog.Count() - 1
+        r = catalog[i]
+        if not seen.DoesExist(r.id)
+            at = 0
+            for j = i - 1 to 0 step -1
+                k = rowIndexIn(out, catalog[j].id)
+                if k >= 0
+                    at = k + 1
+                    exit for
+                end if
+            end for
+            out = insertAt(out, at, { id: r.id, label: r.label, on: r.on })
+            seen[r.id] = true
+        end if
     end for
+    return out
+end function
+
+function rowIndexIn(list as object, id as string) as integer
+    for i = 0 to list.Count() - 1
+        if list[i].id = id then return i
+    end for
+    return -1
+end function
+
+function insertAt(list as object, at as integer, entry as object) as object
+    out = []
+    for i = 0 to list.Count() - 1
+        if i = at then out.Push(entry)
+        out.Push(list[i])
+    end for
+    if at >= list.Count() then out.Push(entry)
     return out
 end function
 
@@ -65,4 +103,19 @@ function homeRowOn(prefs as object, id as string) as boolean
         if r.id = id then return r.on
     end for
     return false
+end function
+
+' Browse by mood: each chip is a fixed set of genres (Jellyfin's genre
+' names, which come from TMDB), opening a grid of Films and Shows. Home
+' leaves out a mood the Home Server has nothing for. Animation isn't a
+' mood on its own: it's as often anime thrillers as family films.
+function moodCatalog() as object
+    return [
+        { id: "edge", name: "Edge of your seat", genres: "Thriller|Horror|Crime|Mystery", blurb: "Thrillers, horror, crime and mysteries." },
+        { id: "feelgood", name: "Feel-good", genres: "Comedy|Family|Romance", blurb: "Comedies, romances and family favourites." },
+        { id: "mind", name: "Mind-bending", genres: "Science Fiction|Sci-Fi & Fantasy|Fantasy", blurb: "Science fiction and fantasy." },
+        { id: "true", name: "True stories", genres: "Documentary|History|War", blurb: "Documentaries, history and war." },
+        { id: "adventure", name: "Big adventures", genres: "Action|Adventure|Action & Adventure", blurb: "Action and adventure." },
+        { id: "family", name: "Family night", genres: "Family|Kids", blurb: "Films and shows for the whole family." }
+    ]
 end function

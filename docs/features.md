@@ -7,22 +7,24 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 ### Watching
 - **Header menu:** the row at the top of Home, Search, Films and Shows: the Matinee mark, then Home, Search, Films and Shows, with your profile button at the right. Up from the top of a screen moves into it. For this TV's Admin, the profile button shows how many Requests wait for Approval.
 - **Profile Menu:** the profile button opens it: Theme & accessibility, Playback & Home, On its way (your own Requests; while Seerr is set up), Admin Area (for this TV's Admin only, with the number of Requests waiting for Approval) and Switch Viewer. The Watchlist is on Home, Films and Shows; Discover is on Search.
-- **Home:** Up Next at the top: the one title you most likely want to play now (what you're in the middle of, else the next episode of a show you follow, else something that just arrived, else something on your Watchlist), with Resume or Play ("Play episode 10" for a new episode) and Details (Episodes for a show). It stays put while you move through the Rows below. Its Trailer Preview and Auto-play run only while its buttons are Focused. Optionally, staying on Up Next starts it: turn on "Start a title you stay on" in Playback & Home › Auto-play & trailers (off by default) and it plays when its trailer ends, or after 12 seconds if it has none, with a "Starting in 5" countdown first. The Rows are Continue watching, Just arrived (your own Requests that arrived, marked "You asked for it", then everything added since you last opened Matinee, or in the last day), On its way (your Requests that haven't arrived, each marked "Waiting for Approval", "Looking for a download", "Downloading" with a progress bar, or why its download is stuck; needs Seerr) and Watchlist; Next up, Picked for you, Highly rated and Collections are off until you turn them on. Show, hide and reorder them in Playback & Home › Home.
+- **Home:** built to help you find something to watch, not just list the library. At the top, the **Spotlight** takes turns showing up to five picks, each saying why it's there: Up Next (what you're in the middle of, else the next episode of a show you follow, else something unwatched), one Picked for you (Jellyfin's suggestions), one Just arrived, one Hidden gem and one Trending title that isn't on your server yet (with Request). Left and Right past its buttons move between the picks; the dots show where you are. It moves on by itself every 10 seconds while its buttons are Focused, but holds still during a Trailer Preview, with Reduce motion, or with Auto-play on, and stops once you move through the picks yourself. OK or Play pressed just as it moves on goes to the pick you were looking at. Each pick has Resume or Play ("Play episode 10" for a new episode, Request for a title that isn't here) and Details (Episodes for a show). Its Trailer Preview and Auto-play run only while its buttons are Focused. Optionally, staying on it starts it: turn on "Start a title you stay on" in Playback & Home › Auto-play & trailers (off by default) and it plays when its trailer ends, or after 12 seconds if it has none, with a "Starting in 5" countdown first. The Rows below are Continue watching; **Because you watched** (the title you finished most recently: similar titles on your server, then Seerr's recommendations that aren't, marked Requestable or Arriving); **Trending this week** (from Seerr: the ones on your server first, then the rest marked Requestable or Arriving); Just arrived (your own Requests that arrived, marked "You asked for it", then everything added since you last opened Matinee, or in the last day); **Hidden gems on your server** (rated 7.5 or higher, not started, added over a month ago); **Browse by mood** (Edge of your seat, Feel-good, Mind-bending, True stories, Big adventures, Family night: each opens the films and shows in a set of genres, best rated first); **Coming soon** (from Seerr: films and shows not out yet, marked with the day they come out, so you can request them ahead); On its way (your Requests that haven't arrived, each marked "Waiting for Approval", "Looking for a download", "Downloading" with a progress bar, or why its download is stuck; needs Seerr) and Watchlist. Next up, Picked for you, Highly rated and Collections are off until you turn them on. Show, hide and reorder them in Playback & Home › Home. Home asks for three Rows at a time, top first, and shows as soon as the Spotlight and the first two Rows are in; the rest fill in below, so entry-level Rokus aren't swamped.
 - **Films and Shows:** every film or show from all your libraries, as a grid of posters, eight to a row, each with its title on the art and its year and runtime (or seasons) under it. An Accent dot marks the ones you haven't watched. A bar under the Header menu shows how many titles match and has chips: **Sort** (Recently added, A
 - **Details:** seasons and episodes for shows, More like this for movies (similar titles from your library, then Seerr's recommendations you can request), and buttons for Watchlist, Start over (a movie you've started), Trailer and More. A movie's meta line says when it would end if you started it now ("Ends at 10:42 PM", from where you left off), following the TV's 12- or 24-hour clock.
 - **Title Options:** hold OK on any title (a Card in a Row, an episode, a search result), or press *, for a short list of actions: Play from the start, Remove from Continue watching, Mark watched or unwatched, Add to or Remove from Watchlist, and Go to the show for an episode. On a Seerr title it offers Request, which opens the Request Sheet, Add to or Remove from Watchlist (while you're signed in to Seerr), and Request details. More on Details opens the same list for the title on screen. Marking a whole show or season watched asks first. A short message at the bottom confirms each change.
 - **Remove from Continue watching:** in Title Options on a Continue watching Card. With the [DiscontinueWatching](https://github.com/jon4hz/jellyfin-plugin-discontinue-watching) plugin on the server, the title is hidden and keeps your place, and playing it again brings it back. Without the plugin, Matinee asks first and then clears where you stopped.
-- **Ratings:** Up Next, the Hero on Discover categories and Details show IMDb and Rotten Tomatoes scores. Rotten Tomatoes comes from Jellyfin when its OMDb plugin has filled it in; IMDb, and Rotten Tomatoes for series, come from Seerr while you're signed in to it. When neither is known, TMDB's score shows instead.
+- **Ratings:** the Spotlight, the Hero on Discover categories and Details show IMDb and Rotten Tomatoes scores. Rotten Tomatoes comes from Jellyfin when its OMDb plugin has filled it in; IMDb, and Rotten Tomatoes for series, come from Seerr while you're signed in to it. When neither is known, TMDB's score shows instead.
 - **Collections:** a collection (a Jellyfin BoxSet, such as a film series) opens its own page, laid out like Details, with its films and shows in a Row.
-- **Watchlist:** films and shows to come back to, whether or not they're on your server yet. The ones on your server are your Jellyfin Favorites, so they're the same in every Jellyfin app. The ones that aren't are in your own Seerr watchlist (while you're signed in to Seerr), with their Request Status on the Card. When one arrives on the server, Home moves it into your Favorites the next time it loads the Watchlist Row. Add or remove a title with the Watchlist button on Details and Request Details, or from Title Options. It's a Row on Home after Continue watching, and a chip on Films and Shows. Taking a title off the Watchlist removes the Favorite everywhere.
+- **Watchlist:** films and shows to come back to, whether or not they're on your server yet. The ones on your server are your Jellyfin Favorites, so they're the same in every Jellyfin app. The ones that aren't are in your own Seerr watchlist (while you're signed in to Seerr), with their Request Status on the Card. When one arrives on the server, Home moves it into your Favorites the next time it loads the Watchlist Row. Add or remove a title with the Watchlist button on Details and Request Details, or from Title Options. It's a Row on Home, and a chip on Films and Shows. Taking a title off the Watchlist removes the Favorite everywhere.
 - **Search:** a search bar across the top, keys (A to Z, Space and Delete) on the left and results on the right. It finds titles by name as you type, in one list: titles on your Home Server first, then ones on their way and ones you can request, each marked Available, Arriving or Requestable. Up to three Suggestions under the keys finish the title you're typing, and the top one shows faintly in the search bar. Pick one to jump to its results. To search by voice, move up to the search bar, hold the mic button on a voice remote and say a title. A note above the results says what Search covers: when Seerr is down or you're not signed in to it, only your Home Server. Before you type, Search shows Discover (with Seerr), or popular titles from your Home Server (without it).
-- **Player:** Matinee's own controls, with seeking, subtitle and audio choice, the next episode, and a countdown near the end of an episode. The seek bar shows when the title will end ("Ends at 10:42 PM"). Picture-based subtitles (like PGS) are burned in by the server.
+- **Player:** Matinee's own controls, in three rows. At the top, the title and chips for Subtitles ("Subtitles · English"), Audio ("Audio · English 5.1"), Chapters (only when the title has chapters) and Stream info, with when it will end ("Ends at 10:42 PM") under them. In the middle, the seek bar. At the bottom, back, play/pause and forward buttons (and Next episode during a show) and the chapter's name. The controls open on the seek bar; Up and Down move between the rows, Left and Right along one. Chapters opens a list of the chapters with their start times; pick one to jump there. How far Left/Right, the buttons and Instant Replay jump is the **Skip length** (10, 15 or 30 seconds) in Playback & Home › Playback & quality. A countdown near the end of an episode offers the next one. Picture-based subtitles (like PGS) are burned in by the server.
+- **Subtitles and audio for each Show:** what you choose in the Player is remembered for that Show (or Film), per Viewer, and used for its other episodes, even after Matinee restarts. The top of the Player then says "remembered for this Show".
+- **Stream info:** in the Player's subtitle and audio panel: whether it's playing directly or converted by your Home Server, the picture (codec, resolution, HDR), the sound, the subtitles and the file's bitrate.
 - **Plays what your Roku can play:** Matinee tells Jellyfin exactly which video and audio formats this Roku handles (10-bit H.264 never, HEVC 10-bit, AV1, DTS and TrueHD only when it can, surround AAC as stereo), so the server converts only what it must, often just the sound. Jumping far ahead in a converted video restarts the conversion at the new spot. When the Roku can't play a file itself (it reads the wrong length, as some large MKV files make it, or it doesn't start, fails, or stops long before the end), Matinee carries on from the same spot with the server repackaging the file, and if that fails too, converting it.
 - **Subtitles:** a forced track in the language you're listening to (signs and foreign dialogue) turns on by itself. Matinee follows the Roku's own captions setting, and turning captions on or off from Roku's * menu picks or clears a subtitle. **Subtitle timing**, in the subtitle choices, moves text subtitles earlier or later in half-second steps; applying it reloads the video at the same spot.
 - **Still watching?** After three episodes in a row with no button pressed, Matinee asks before starting the next one (turn it off in Playback & Home › Playback & quality).
 - **Skip intro:** during an episode's intro, a Skip intro button shows at the bottom right; OK jumps past the intro. When the end credits start, the Up next countdown comes up (or 25 seconds before the end when the server doesn't know where the credits are). Turn on "Skip intros automatically" in Playback & Home › Playback & quality to skip without a press (the first episode you start still plays its intro). Both need the [Intro Skipper](https://github.com/intro-skipper/intro-skipper) plugin, or another plugin that fills in Jellyfin's media segments.
 - **Find subtitles:** at the bottom of the Subtitles list, "Find English subtitles…" (in your preferred subtitle language) searches Jellyfin's subtitle plugins for the playing title. Pick a result and Jellyfin saves it next to the video, then playback picks up where it was with the new subtitles on. This needs a subtitle plugin on the server, such as Open Subtitles (Dashboard › Plugins › Catalog, then your opensubtitles.com sign-in in its settings), and a Jellyfin account that is allowed to manage subtitles.
-- **Trailer Preview:** stay on Up Next's buttons on Home for about 5 seconds and its trailer plays behind Up Next, shifted right so you can see it clearly, with sound (turn Trailer sound off in Playback & Home › Auto-play & trailers to start them muted). The header fades out while it plays.
+- **Trailer Preview:** stay on the Spotlight's buttons on Home for about 5 seconds and its trailer plays behind it, shifted right so you can see it clearly, with sound (turn Trailer sound off in Playback & Home › Auto-play & trailers to start them muted). The header fades out while it plays.
 
 ### Requests and downloads
 - **Discover** is what Search shows before you type, once Matinee finds Seerr. Until the Admin enters an address, it looks on port 5055 of the Jellyfin machine, then at seerr.home, seerr.lan, seerr.local and seerr, and keeps the first that answers. If the TV later can't look up Seerr's name (the home network's DNS hiccups), Matinee goes through the Jellyfin machine's address instead, without an error. Each person signs in to Seerr with their Jellyfin account (in Playback & Home › Requests), so requests are in their name. Discover has Rows of titles to request: Trending to request, Popular to request (films and shows that aren't on your Home Server yet) and Coming soon, then pills for Streaming services (Netflix, Prime Video, Disney+ and others in Seerr's region) and Genres (film and show genres in one list). No title shows twice. A pill opens a Discover category with a Hero for the Focused title. A streaming service's page is browsed like that service: popular, new and top rated series and movies, then Rows by genre, such as Crime series, Comedy movies, Anime, Documentaries, Kids and Reality TV, all on that service. A genre opens a page of popular, new, top rated and coming soon titles, mixed with Rows of that genre on each streaming service (On Netflix, On Hulu...) and by decade (From the 2010s, From the 2000s, From the '90s, Classics); a genre both films and shows have (Drama, Comedy...) shows each Row for both, then both on the first four services. Rows that Seerr has too few titles for are left out, and no title shows twice. OK on a title opens its Request Details: artwork, scores, the story and a Request button, with season pills and an Episodes Row (thumbnails for the picked season, or season 1 under All seasons; OK on an episode opens the Request Sheet for its season) for shows, More in this collection for a film in a series of films, and More like this below. Once it's requested, the Request Status shows where the button was.
@@ -52,10 +54,10 @@ Each Viewer's own choices, from the Profile Menu. Themes, Accents, text size and
 
 | Section | What's there |
 |---|---|
-| Playback & quality | Bitrate, Direct play, playing the next episode automatically, Skip intros automatically, Ask if you're still watching |
+| Playback & quality | Bitrate, Direct play, playing the next episode automatically, Skip intros automatically, Skip length (10, 15 or 30 seconds), Ask if you're still watching |
 | Auto-play & trailers | Trailer previews on Home, Trailer sound, Start a title you stay on |
 | Subtitles | On, off or the server's default, and a preferred language |
-| Home | Show, hide and reorder Home's Rows (Continue watching, Just arrived, On its way, Watchlist, Next up, Picked for you, Highly rated, Collections), Reset to default |
+| Home | Show, hide and reorder Home's Rows (Continue watching, Because you watched, Trending this week, Just arrived, Hidden gems, Browse by mood, Coming soon, On its way, Watchlist, Next up, Picked for you, Highly rated, Collections), Reset to default. Trending this week, Coming soon and On its way need Seerr |
 | Requests | Your own Seerr sign-in: OK signs in with your Jellyfin account, or signs out |
 
 The Matinee version and Roku model are at the bottom left.
@@ -72,7 +74,7 @@ The Matinee version and Roku model are at the bottom left.
 ### Getting around
 | Where | Button | What it does |
 |---|---|---|
-| Home | Up from Up Next's buttons | Moves into the Header menu |
+| Home | Up from the Spotlight's buttons | Moves into the Header menu |
 | Films, Shows | Up from the chips | Moves into the Header menu |
 | Search | Up from the search bar | Moves into the Header menu |
 | Header menu | Left / Right, then OK | Goes to that screen, or opens the Profile Menu from the profile button |
@@ -80,18 +82,20 @@ The Matinee version and Roku model are at the bottom left.
 | Profile Menu | Up / Down, then OK | Goes there |
 | Profile Menu | Back or Left | Closes it |
 | Most screens | Back | Goes back. From Who's watching at start, exits Matinee |
-| Home, on Up Next's buttons | Back | Moves into the Header menu. Back again exits Matinee |
+| Home, on the Spotlight's buttons | Back | Moves into the Header menu. Back again exits Matinee |
 
 ### Home
 | Where | Button | What it does |
 |---|---|---|
-| Any Row | OK | Opens details. Play on the remote plays it, picking up where you left off |
+| Any Row | OK | Opens details. Play on the remote plays it, picking up where you left off (on a collection or mood page too) |
 | Any Row or Search result | Hold OK, or * | Opens Title Options |
 | Details, on a button | * | Opens Title Options for the title |
 | Details, on an episode | Hold OK, or * | Opens Title Options for that episode |
-| First Row | Up | Moves to Up Next's buttons |
-| Up Next's buttons | Up | Moves into the Header menu |
-| Any Row or button | Play | Turns a playing Trailer Preview's sound on or off. With none playing, plays the Focused Card, or Up Next from its buttons |
+| First Row | Up | Moves to the Spotlight's buttons |
+| Spotlight's buttons | Up | Moves into the Header menu |
+| Spotlight's buttons | Left on the first / Right on the last | The previous or next pick |
+| Browse by mood | OK | Opens that mood's films and shows |
+| Any Row or button | Play | Turns a playing Trailer Preview's sound on or off. With none playing, plays the Focused Card, or the Spotlight's title from its buttons |
 | Rows, away from the first Card | Back | Jumps to the first Card |
 
 ### Films and Shows
@@ -156,19 +160,24 @@ The Matinee version and Roku model are at the bottom left.
 ### Playing
 | Where | Button | What it does |
 |---|---|---|
-| Controls hidden | OK, Up or Down | Shows the controls. They hide again after 5 seconds |
-| Controls hidden, or on the seek bar | Left / Right | Back or forward 10 seconds. Presses add up before the jump |
-| Seek bar | OK | Pauses or resumes |
-| Controls showing | Up / Down | Moves between the back button, seek bar and buttons |
+| Controls hidden | OK, Up or Down | Shows the controls, on the seek bar. They hide again after 5 seconds while playing |
+| Controls hidden, or on the seek bar | Left / Right | Back or forward by the Skip length (10 seconds unless changed). Presses add up before the jump. Hold to scrub |
+| Controls showing | Up / Down | Moves between the top chips, the seek bar and the buttons |
+| Top chips or buttons | Left / Right | Moves along the row |
+| On the seek bar | OK | Pauses or resumes |
+| On a top chip | OK | Opens Subtitles, Audio, Chapters or Stream info |
+| On a button | OK | Back or forward by the Skip length, pause or resume, or Next episode |
+| Chapters | OK on a chapter | Jumps to its start |
 | Anywhere | Play/Pause | Pauses or resumes |
 | Anywhere | Rewind / Fast-forward | Scrubs back or forward. Press again for 4×, 15× and 60×; OK jumps there, Back cancels |
-| Anywhere | Instant Replay | Back 10 seconds |
-| Anywhere | * | Opens the subtitle choices on a Roku stick or box. Roku TVs keep * for their own picture and sound menu during video, so press Down twice and choose Subtitles there. The first video on a Roku TV says so |
+| Anywhere | Instant Replay | Back by the Skip length |
+| Anywhere | * or hold OK | Opens Options: Subtitles, Audio, Chapters (when the title has them) and Stream info. Roku TVs keep * for their own picture and sound menu during video, so hold OK there. The first video on a Roku TV says so |
 | Subtitle or audio choices | OK | Chooses |
-| Subtitle or audio choices | Back, Left or * | Closes |
+| Subtitles, Audio, Chapters or Stream info | Back or Left | Returns to Options, or closes if opened from a top chip |
+| Options | Back, Left or * | Closes |
 | Find subtitles | OK on a result | Downloads it and turns it on |
 | Find subtitles | Back or Left | Returns to the subtitle choices |
-| Skip intro showing, controls hidden | OK | Jumps past the intro |
+| Skip intro showing | OK | Jumps past the intro (Play/Pause still pauses) |
 | End-of-episode countdown | OK or Play | Plays the next episode now |
 | End-of-episode countdown | Back | Keeps watching |
 | Still watching? | OK on Continue watching or Stop | Plays the next episode, or leaves the Player. Back also leaves |
