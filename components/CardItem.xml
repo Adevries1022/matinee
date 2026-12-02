@@ -15,6 +15,8 @@
   <script type="text/brightscript" uri="CardItem.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <children>
+    <!-- Top 10: the title's rank, large, to the left of its poster. -->
+    <Label id="rank" vertAlign="bottom" horizAlign="right" visible="false" />
     <Group id="card">
       <Poster id="placeholder" />
       <Label id="fallback" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" />

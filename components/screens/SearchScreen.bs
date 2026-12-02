@@ -518,7 +518,7 @@ sub render()
     n = m.flat.Count()
     showDisc = (q = "" and m.global.seerrState = "ready")
     if showDisc
-        m.heading.text = "Discover " + Chr(183) + " Titles you can ask for"
+        m.heading.text = "Titles you can ask for"
     else if q = ""
         m.heading.text = "Popular on your Home Server"
     else

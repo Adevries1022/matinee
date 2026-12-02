@@ -1,7 +1,8 @@
 ' Who's watching (the WhoIsWatching board): a 220 px circle for each Viewer
 ' the Admin shows on this TV, with their initial or picture, then Add
-' Viewer. The Admin's circle carries a lock: switching to the Admin needs the
-' Admin PIN, any other switch is free. The last Viewer starts Focused; the
+' Viewer. If the Admin turned on PIN to switch to the Admin, their circle
+' carries a lock and switching to them needs the Admin PIN; any other switch
+' is free. The last Viewer starts Focused; the
 ' Focused circle grows a little and gets a white ring. Add Viewer shows a
 ' Quick Connect code the new Viewer approves on their phone, once.
 
@@ -56,7 +57,7 @@ sub onUsers(event as object)
     publicUsers = invalid
     if res.ok then publicUsers = res.data
     users = whoViewers(publicUsers)
-    locked = adminHasPin()
+    locked = adminSwitchNeedsPin()
     for each u in users
         u.locked = u.isAdmin and locked
     end for

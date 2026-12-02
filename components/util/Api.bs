@@ -424,6 +424,26 @@ function themeTokens(prefs as object) as object
     ' Browse by mood chips: short Cards with the mood's name.
     t.moodW = 300
     t.moodH = 96
+    ' The Discover tab: the Films | Shows switch under the Header menu, how
+    ' far its Hero sits below a Discover category's, where the Hero's
+    ' Request and Details buttons go, the Top 10 rank beside each poster,
+    ' the Explore chips, how many Rows' data load at once, and how many
+    ' Seerr titles a Row needs to be shown.
+    t.discSwitchY = 140
+    t.discHeroShift = 36
+    t.discBtnY = 522
+    t.rankW = 118
+    t.rankSize = 180
+    t.exploreW = 260
+    t.exploreH = 96
+    t.discFetchMax = 3
+    ' See all: the grid's columns, the poster size and how close to the end
+    ' Focus gets before the next page (20 titles) loads.
+    t.gridCols = 7
+    t.gridPosterW = 196
+    t.gridPosterH = 294
+    t.gridTop = 236
+    t.gridPrefetchRows = 2
     t.landW = 352
     t.landH = 198
     t.posterW = 220

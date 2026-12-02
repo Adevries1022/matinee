@@ -1,5 +1,5 @@
-' Seerr's Discover lists shared by Search (its Discover Rows and pills)
-' and the Discover category screens.
+' Seerr's Discover lists shared by Search (its Discover Rows), the
+' Discover tab and the Discover category screens.
 
 ' Seerr's public settings: the country for streaming services.
 function seerrRegion(settings as dynamic) as string
@@ -24,5 +24,51 @@ function serviceList() as object
         { id: 350, name: "Apple TV+" }
         { id: 531, name: "Paramount+" }
         { id: 386, name: "Peacock" }
+    ]
+end function
+
+' Film studios for Discover's Studios Row. Ids are TMDB companies.
+function studioList() as object
+    return [
+        { id: "41077", name: "A24" }
+        { id: "3", name: "Pixar" }
+        { id: "10342", name: "Studio Ghibli" }
+        { id: "420", name: "Marvel Studios" }
+        { id: "1", name: "Lucasfilm" }
+        { id: "2", name: "Walt Disney Pictures" }
+        { id: "174", name: "Warner Bros." }
+        { id: "33", name: "Universal" }
+        { id: "3172", name: "Blumhouse" }
+        { id: "90733", name: "Neon" }
+        { id: "1632", name: "Lionsgate" }
+        { id: "521", name: "DreamWorks Animation" }
+    ]
+end function
+
+' TV networks for Discover's Networks Row. Ids are TMDB networks.
+function networkList() as object
+    return [
+        { id: "49", name: "HBO" }
+        { id: "174", name: "AMC" }
+        { id: "88", name: "FX" }
+        { id: "4", name: "BBC One" }
+        { id: "67", name: "Showtime" }
+        { id: "80", name: "Adult Swim" }
+        { id: "47", name: "Comedy Central" }
+        { id: "56", name: "Cartoon Network" }
+        { id: "14", name: "PBS" }
+    ]
+end function
+
+' Discover's Languages Row: Anime (TMDB's anime keyword, 210024), then
+' Titles first made in each language (Seerr's language filter).
+function languageList() as object
+    return [
+        { name: "Anime", query: { "keywords": "210024" } }
+        { name: "Korean", query: { "language": "ko" } }
+        { name: "Japanese", query: { "language": "ja" } }
+        { name: "Spanish", query: { "language": "es" } }
+        { name: "French", query: { "language": "fr" } }
+        { name: "Hindi", query: { "language": "hi" } }
     ]
 end function

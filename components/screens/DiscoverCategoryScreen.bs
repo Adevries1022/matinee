@@ -1,11 +1,14 @@
-' One Discover category, opened from a pill on Search: a streaming service
-' or a genre, with a Hero and Rows (from DiscoverHost.bs). A service is
+' One Discover category, opened from an Explore chip on Discover: a
+' streaming service, genre, studio, network, decade or language, with a
+' Hero and Rows (from DiscoverHost.bs). Each Row ends in See all. A service is
 ' browsed like the service itself: popular, new and top rated, then Rows by
 ' genre (Crime series, Anime, Documentaries...), each filtered to that
 ' service. A genre gets popular, new, top rated and coming soon, then Rows
 ' of that genre on each streaming service and by decade; a genre that both
 ' Films and Shows have mixes the two. Rows Seerr has too few titles for are
-' left out, and no title repeats. Back returns to Search.
+' left out, and no title repeats. A studio, network, decade or language
+' gets popular, new and top rated Rows of the kind (Films or Shows) the
+' Discover tab was showing. Back returns to Discover.
 
 sub init()
     m.heroLayer = m.top.findNode("heroLayer")
@@ -43,10 +46,40 @@ sub onCategory()
             addRow(defs, g.title, g.mt, q, extra)
         end for
         addRow(defs, "Top rated movies", "movie", q, topQuery())
-    else
+    else if cat.kind = "genre"
         genreRows(defs, cat)
+    else
+        filterRows(defs, cat)
     end if
+    for each d in defs
+        d.seeAll = true
+    end for
     fetchRows(defs)
+end sub
+
+' A studio (Films), network (Shows), decade or language: { kind, name,
+' mediaType, query }, the query being the Seerr filter for it.
+sub filterRows(defs as object, cat as object)
+    mt = safeStr(cat.mediaType)
+    if mt <> "tv" then mt = "movie"
+    q = cat.query
+    if q = invalid then q = {}
+    word = "films"
+    if mt = "tv" then word = "shows"
+    m.eyebrowPrefix = safeStr(cat.name)
+    addRow(defs, "Popular " + word, mt, q, {})
+    if cat.kind <> "decade" then addRow(defs, "New " + word, mt, q, recentQuery(mt))
+    addRow(defs, "Top rated " + word, mt, q, topQuery())
+    if cat.kind <> "decade"
+        addRow(defs, "Coming soon", mt, q, upcomingQuery(mt), { soon: true })
+    end if
+    addRow(defs, "Hidden gems", mt, q, gemsQuery())
+end sub
+
+' The Rows are in: show the first title in the Hero.
+sub rowsBuilt(first as dynamic)
+    if m.top.isInFocusChain() then m.rows.setFocus(true)
+    if first <> invalid then heroShow(first, true)
 end sub
 
 ' A genre: { name, movieId, tvId, region }. Either id may be "" when only

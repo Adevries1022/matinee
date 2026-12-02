@@ -1,9 +1,7 @@
-' Discover on Search: what the right side shows before anything is typed,
-' while Seerr is ready. Rows of Cards (Trending to request, Popular to
-' request, Coming soon), then pill Rows of Streaming services and Genres.
-' A pill opens its Discover category (DiscoverCategoryScreen), the only
-' place with a Hero. No title shows twice, and titles already on the Home
-' Server are left out of the "to request" Rows.
+' What Search shows before anything is typed, while Seerr is ready: two
+' Rows of Cards, Trending to request and Coming soon. Browsing more is the
+' Discover tab's job (DiscoverScreen). No title shows twice, and titles
+' already on the Home Server are left out of Trending to request.
 
 sub discoverSetup()
     t = th()
@@ -18,7 +16,6 @@ sub discoverSetup()
     d.observeField("rowItemSelected", "onDiscoverSelected")
     m.discGen = 0
     m.discState = "idle"
-    m.pillCats = []
     m.discWanted = false
     if m.global.seerrState = "ready" then discoverLoad()
 end sub
@@ -50,28 +47,14 @@ sub discoverSeerrChanged()
     if m.global.seerrState = "ready" and m.discState = "idle" then discoverLoad()
 end sub
 
-' Seerr's region first (for its streaming services), then every list at once.
+' Every list at once.
 sub discoverLoad()
     m.discGen = m.discGen + 1
     m.discState = "loading"
-    seerrRequest("/settings/public", {}, "onDiscoverSettings", "GET", invalid, m.discGen)
-end sub
-
-sub onDiscoverSettings(event as object)
-    res = event.getData()
-    if res.tag <> m.discGen then return
-    settings = invalid
-    if res.ok then settings = res.data
-    m.discRegion = seerrRegion(settings)
     m.discPaths = [
         { path: "/discover/trending", query: {}, mt: "" }
-        { path: "/discover/movies", query: {}, mt: "movie" }
-        { path: "/discover/tv", query: {}, mt: "tv" }
         { path: "/discover/movies/upcoming", query: {}, mt: "movie" }
         { path: "/discover/tv/upcoming", query: {}, mt: "tv" }
-        { path: "/watchproviders/movies", query: { "watchRegion": m.discRegion }, mt: "" }
-        { path: "/discover/genreslider/movie", query: {}, mt: "movie" }
-        { path: "/discover/genreslider/tv", query: {}, mt: "tv" }
     ]
     m.discData = []
     for i = 0 to m.discPaths.Count() - 1
@@ -147,12 +130,8 @@ sub discoverBuild()
     t = th()
     seen = {}
     rows = []
-    rows.Push({ title: "Trending to request", items: discoverCards(0, seen, true), pills: false })
-    rows.Push({ title: "Popular to request", items: interleave(discoverCards(1, seen, true), discoverCards(2, seen, true)), pills: false })
-    rows.Push({ title: "Coming soon", items: interleave(discoverCards(3, seen, false), discoverCards(4, seen, false)), pills: false })
-    m.pillCats = []
-    rows.Push({ title: "Streaming services", items: servicePills(), pills: true })
-    rows.Push({ title: "Genres", items: genrePills(), pills: true })
+    rows.Push({ title: "Trending to request", items: discoverCards(0, seen, true) })
+    rows.Push({ title: "Coming soon", items: interleave(discoverCards(1, seen, false), discoverCards(2, seen, false)) })
 
     root = CreateObject("roSGNode", "ContentNode")
     sizes = []
@@ -164,13 +143,8 @@ sub discoverBuild()
             for each c in r.items
                 row.appendChild(c)
             end for
-            if r.pills
-                sizes.Push([t.searchPillW + t.cellPadX * 2, t.searchPillH + t.cellPadY * 2])
-                heights.Push(t.searchPillH + t.cellPadY * 2 + 52)
-            else
-                sizes.Push([t.searchCardW + t.cellPadX * 2, t.searchCardH + t.cellPadY * 2])
-                heights.Push(t.searchCardH + t.cellPadY * 2 + 52)
-            end if
+            sizes.Push([t.searchCardW + t.cellPadX * 2, t.searchCardH + t.cellPadY * 2])
+            heights.Push(t.searchCardH + t.cellPadY * 2 + 52)
         end if
     end for
     m.discState = "done"
@@ -183,68 +157,6 @@ sub discoverBuild()
     if m.zone = "discover" then restoreContentFocus()
 end sub
 
-' The streaming services Seerr's region has (all of them when it can't say).
-function servicePills() as object
-    out = []
-    offered = {}
-    data = m.discData[5]
-    if type(data) = "roArray"
-        for each p in data
-            offered[safeInt(p.id).ToStr()] = true
-        end for
-    end if
-    for each s in serviceList()
-        key = s.id.ToStr()
-        if offered.Count() = 0 or offered.DoesExist(key)
-            out.Push(makePill("discover-service", s.name, { kind: "service", id: key, name: s.name, region: m.discRegion }))
-        end if
-    end for
-    return out
-end function
-
-' Film and Show genres in one list, by name: a genre both have opens a
-' category with both.
-function genrePills() as object
-    byName = {}
-    list = []
-    for each i in [6, 7]
-        data = m.discData[i]
-        field = "movieId"
-        if i = 7 then field = "tvId"
-        if type(data) = "roArray"
-            for each g in data
-                gname = safeStr(g.name)
-                if gname <> ""
-                    k = LCase(gname)
-                    if not byName.DoesExist(k)
-                        e = { name: gname, movieId: "", tvId: "" }
-                        byName[k] = e
-                        list.Push(e)
-                    end if
-                    byName[k][field] = safeInt(g.id).ToStr()
-                end if
-            end for
-        end if
-    end for
-    list.SortBy("name")
-    out = []
-    for each e in list
-        out.Push(makePill("discover-genre", e.name, { kind: "genre", name: e.name, movieId: e.movieId, tvId: e.tvId, region: m.discRegion }))
-    end for
-    return out
-end function
-
-' A pill's content; its category waits in m.pillCats under its itemId.
-function makePill(kind as string, text as string, cat as object) as object
-    c = newContent()
-    c.itemType = kind
-    c.itemId = m.pillCats.Count().ToStr()
-    c.heading = text
-    c.title = text
-    m.pillCats.Push(cat)
-    return c
-end function
-
 function discoverCardAt(idx as dynamic) as object
     if idx = invalid or m.discover.content = invalid then return invalid
     row = m.discover.content.getChild(idx[0])
@@ -254,13 +166,7 @@ end function
 
 sub onDiscoverSelected(event as object)
     c = discoverCardAt(event.getData())
-    if c = invalid then return
-    if Left(c.itemType, 9) = "discover-"
-        cat = m.pillCats[safeInt(c.itemId)]
-        if cat <> invalid then m.top.navigate = { action: "discoverCategory", category: cat }
-    else
-        optionsCardPressed(c)
-    end if
+    if c <> invalid then optionsCardPressed(c)
 end sub
 
 ' Keys on Discover's Rows: Left from a Row's first item and Back from its

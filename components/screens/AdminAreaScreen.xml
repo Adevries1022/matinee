@@ -4,6 +4,8 @@
 <component name="AdminAreaScreen" extends="Group">
   <interface>
     <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    <!-- Open on this section ("services" from Discover's Set up Seerr). -->
+    <field id="startSection" type="string" onChange="onStartSection" />
     <field id="closed" type="boolean" onChange="onClosed" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>

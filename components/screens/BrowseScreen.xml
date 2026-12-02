@@ -13,6 +13,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/TrailerHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/PlaySeries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/HomeRows.bs" />

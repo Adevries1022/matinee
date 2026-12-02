@@ -52,7 +52,7 @@ Each person signs in to Seerr in **Playback & Home › Requests** (in the profil
 Your server, sign-ins and settings stay as they were. To hear about new versions, click **Watch → Custom → Releases** at the top of this page.
 
 ## Using Matinee
-- **Getting around:** press **Up** to reach the menu across the top (Home, Search, Films and Shows) and the profile button. **Back** goes back; on Home it moves to the menu, and Back again leaves Matinee.
+- **Getting around:** press **Up** to reach the menu across the top (Home, Search, Films, Shows and Discover) and the profile button. **Back** goes back; on Home it moves to the menu, and Back again leaves Matinee.
 - **Title Options:** hold **OK** on any title, or press **\***, to start it over, mark it watched, add it to your Watchlist, or remove it from Continue watching.
 - **Watchlist:** titles on your server are your Jellyfin Favorites, so they're the same on every device. While you're signed in to Seerr, titles that aren't on the server yet go in your Seerr watchlist and move into Favorites when they arrive.
 - **Trailers** play behind the title you're on when your server has trailers for it. Jellyfin doesn't download trailers by itself; [Trailarr](https://github.com/nandyalu/trailarr) can.

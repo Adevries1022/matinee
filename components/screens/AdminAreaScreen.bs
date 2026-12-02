@@ -256,6 +256,16 @@ sub enterMain()
     paintMain()
 end sub
 
+sub onStartSection()
+    for i = 0 to m.sections.Count() - 1
+        if m.sections[i].key = m.top.startSection
+            showSection(i)
+            enterMain()
+            return
+        end if
+    end for
+end sub
+
 sub showSection(index as integer)
     if index < 0 or index > m.sections.Count() - 1 or index = m.section then return
     m.section = index

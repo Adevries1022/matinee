@@ -1,0 +1,289 @@
+' See all: one Discover Row's whole Seerr list as a poster grid. Only
+' Titles not fully on the Home Server show, with the same badges as the
+' Rows. Lists Seerr can sort (not Trending or Coming soon) get a sort
+' switch: Popular, Newest, Top rated. The next page of 20 loads as Focus
+' nears the end. Up from the top row reaches the switch; Back from lower
+' down jumps to the first poster, then leaves.
+
+sub init()
+    t = th()
+    m.grid = m.top.findNode("grid")
+    m.layer = m.top.findNode("layer")
+    m.sink = m.top.findNode("sink")
+    m.back = makeBackPill(m.layer, m.top.backLabel)
+    m.title = makeLabel(m.layer, "", 44, "display", t.text)
+    m.title.translation = [t.leftPad, 124]
+    m.title.width = 1000
+    m.title.height = 60
+    m.title.vertAlign = "center"
+    m.sortHost = m.layer.CreateChild("Group")
+    m.sorts = makePills(m.sortHost, ["Popular", "Newest", "Top rated"], 0, 52, 20)
+    w = 0
+    for each b in m.sorts
+        w = w + b.w + 12
+    end for
+    m.sortHost.translation = [1920 - t.leftPad - w + 12, 128]
+    m.note = makeLabel(m.layer, "", 20, "regular", t.muted)
+    ' Under the title, clear of the posters.
+    m.note.translation = [t.leftPad, 192]
+    m.note.width = 1000
+
+    m.grid.translation = [t.leftPad - t.cellPadX, t.gridTop]
+    m.grid.numColumns = t.gridCols
+    m.grid.itemSize = [t.gridPosterW + t.cellPadX * 2, t.gridPosterH + t.cellPadY * 2]
+    m.grid.itemSpacing = [Int((1920 - t.leftPad * 2 - t.gridCols * t.gridPosterW) / (t.gridCols - 1)) - t.cellPadX * 2, 6]
+    m.grid.observeField("itemSelected", "onSelected")
+    m.grid.observeField("itemFocused", "onGridFocused")
+
+    m.zone = "grid"
+    m.sortIndex = 0
+    m.sortFocus = 0
+    m.canSort = false
+    m.gen = 0
+    m.page = 0
+    m.totalPages = 1
+    m.loading = false
+    m.keepSortFocus = false
+    m.seen = {}
+    m.top.observeField("focusedChild", "onFocusChanged")
+    m.top.observeField("backLabel", "onBackLabel")
+end sub
+
+sub onBackLabel()
+    setBtnText(m.back, m.top.backLabel)
+end sub
+
+sub onSource()
+    src = m.top.source
+    if src = invalid then return
+    m.title.text = safeStr(src.title)
+    path = safeStr(src.path)
+    m.canSort = path = "/discover/movies" or path = "/discover/tv"
+    m.sortHost.visible = m.canSort
+    sb = ""
+    if isValid(src.query) then sb = safeStr(src.query.sortBy)
+    m.sortIndex = 0
+    if Instr(1, sb, "vote_average") > 0 then m.sortIndex = 2
+    if Instr(1, sb, "date") > 0 then m.sortIndex = 1
+    ' A Row with its own order (Hidden gems, decades...) shows no sort picked
+    ' until one is chosen.
+    if not m.canSort or (sb <> "" and m.sortIndex = 0) then m.sortIndex = -1
+    m.keepSortFocus = false
+    m.query = {}
+    if isValid(src.query) then m.query.Append(src.query)
+    paintSorts()
+    reload()
+end sub
+
+sub onRefresh()
+    restoreFocus()
+end sub
+
+' Start over from page 1 with the current query.
+sub reload()
+    m.gen = m.gen + 1
+    ' A page still on its way belongs to the old query and will be dropped.
+    m.loading = false
+    m.page = 0
+    m.totalPages = 1
+    m.seen = {}
+    m.grid.content = CreateObject("roSGNode", "ContentNode")
+    m.grid.visible = false
+    m.note.text = "Loading" + Chr(8230)
+    loadNext()
+end sub
+
+sub loadNext()
+    if m.loading or m.page >= m.totalPages then return
+    m.loading = true
+    q = {}
+    q.Append(m.query)
+    q["page"] = (m.page + 1).ToStr()
+    seerrRequest(m.top.source.path, q, "onPage", "GET", invalid, m.gen)
+end sub
+
+sub onPage(event as object)
+    res = event.getData()
+    if res.tag <> m.gen then return
+    m.loading = false
+    t = th()
+    src = m.top.source
+    only = safeStr(src.only)
+    added = 0
+    if res.ok and isValid(res.data)
+        m.page = m.page + 1
+        m.totalPages = safeInt(res.data.totalPages)
+        if m.totalPages > 500 then m.totalPages = 500
+        if isValid(res.data.results)
+            for each r in res.data.results
+                mt = safeStr(r.mediaType)
+                if mt = "" then mt = safeStr(src.mediaType)
+                if (mt = "movie" or mt = "tv") and (only = "" or only = mt)
+                    r.mediaType = mt
+                    c = seerrToContent(r)
+                    key = c.itemType + c.tmdbId
+                    if gridKeep(c) and not m.seen.DoesExist(key)
+                        m.seen[key] = true
+                        c.HDPosterUrl = tmdbImage(r.posterPath, "w342")
+                        c.cardW = t.gridPosterW
+                        c.cardH = t.gridPosterH
+                        m.grid.content.appendChild(c)
+                        added = added + 1
+                    end if
+                end if
+            end for
+        end if
+    else if res.code = 401 or res.code = 403
+        m.top.navigate = { action: "seerrSignedOut" }
+        return
+    else
+        print "[Matinee] see all: page "; m.page + 1; " failed, HTTP "; res.code
+        m.totalPages = m.page
+    end if
+    n = m.grid.content.getChildCount()
+    wasHidden = not m.grid.visible
+    m.grid.visible = n > 0
+    if n = 0 and m.page >= m.totalPages
+        m.note.text = "Nothing here that isn" + Chr(8217) + "t already on your Home Server."
+        m.zone = "sort"
+        if m.top.isInFocusChain() then restoreFocus()
+        return
+    end if
+    if m.page < m.totalPages
+        m.note.text = n.ToStr() + " titles so far " + Chr(183) + " more load as you move down"
+    else
+        m.note.text = n.ToStr() + " titles"
+    end if
+    ' A page that was mostly on the server: fill the screen before waiting.
+    if n < t.gridCols * 3 and m.page < m.totalPages
+        loadNext()
+    end if
+    ' The first page moves Focus to the grid, but after a sort is picked it
+    ' stays on the sort, so another can be tried.
+    if wasHidden and n > 0 and m.top.isInFocusChain() and not m.keepSortFocus
+        m.zone = "grid"
+        restoreFocus()
+    end if
+end sub
+
+' The same rule as Discover's Rows: leave out what's all on the server.
+function gridKeep(c as object) as boolean
+    s = c.requestStatus
+    if s = 5 or s = 6 then return false
+    c.badge = ""
+    if s = 2 or s = 3 then c.badge = "On its way"
+    if s = 4 then c.badge = "Some seasons"
+    return true
+end function
+
+sub onGridFocused()
+    i = m.grid.itemFocused
+    if m.grid.content = invalid then return
+    n = m.grid.content.getChildCount()
+    t = th()
+    if i >= n - t.gridCols * t.gridPrefetchRows then loadNext()
+end sub
+
+sub onSelected()
+    c = m.grid.content.getChild(m.grid.itemSelected)
+    if c <> invalid then m.top.navigate = seerrNav(c)
+end sub
+
+sub chooseSort(index as integer)
+    if index = m.sortIndex then return
+    m.sortIndex = index
+    m.keepSortFocus = true
+    for each k in ["sortBy", "voteCountGte", "primaryReleaseDateLte", "firstAirDateLte"]
+        m.query.Delete(k)
+    end for
+    mt = safeStr(m.top.source.mediaType)
+    dk = "primaryReleaseDate"
+    if mt = "tv" then dk = "firstAirDate"
+    d = CreateObject("roDateTime")
+    if index = 1
+        m.query["sortBy"] = "primary_release_date.desc"
+        if mt = "tv" then m.query["sortBy"] = "first_air_date.desc"
+        m.query["voteCountGte"] = "20"
+        m.query[dk + "Lte"] = Left(d.ToISOString(), 10)
+    else if index = 2
+        m.query["sortBy"] = "vote_average.desc"
+        m.query["voteCountGte"] = "300"
+    else
+        m.query["sortBy"] = "popularity.desc"
+    end if
+    paintSorts()
+    reload()
+end sub
+
+sub paintSorts()
+    fi = -1
+    if m.zone = "sort" then fi = m.sortFocus
+    selectPill(m.sorts, m.sortIndex, fi)
+end sub
+
+' ---------- Focus & keys ----------
+
+sub restoreFocus()
+    if m.zone = "grid" and m.grid.visible
+        m.grid.setFocus(true)
+    else
+        ' No grid to focus yet: wait on the sort, or the Back pill without one.
+        if m.zone = "grid" then m.zone = "sort"
+        if m.zone = "sort" and not m.canSort then m.zone = "back"
+        m.sink.setFocus(true)
+    end if
+    paintSorts()
+    paintBtn(m.back, m.zone = "back")
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() then restoreFocus()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if m.zone = "grid"
+        if key = "up"
+            m.zone = "sort"
+            if not m.canSort then m.zone = "back"
+            if m.sortIndex >= 0 then m.sortFocus = m.sortIndex
+            restoreFocus()
+            return true
+        else if key = "back"
+            if m.grid.itemFocused <= 0 then return false
+            m.grid.jumpToItem = 0
+            return true
+        end if
+        return false
+    end if
+    if key = "back" then return false
+    if m.zone = "back"
+        if key = "OK"
+            m.top.navigate = { action: "back" }
+            return true
+        else if key = "down" and m.grid.visible
+            m.zone = "grid"
+        else if key = "right" and m.canSort
+            m.zone = "sort"
+        end if
+        restoreFocus()
+        return true
+    end if
+    if key = "left"
+        if m.sortFocus > 0
+            m.sortFocus = m.sortFocus - 1
+        else
+            m.zone = "back"
+        end if
+    else if key = "right"
+        if m.sortFocus < m.sorts.Count() - 1 then m.sortFocus = m.sortFocus + 1
+    else if key = "OK"
+        chooseSort(m.sortFocus)
+    else if key = "down"
+        if m.grid.visible then m.zone = "grid"
+    else if key = "up"
+        m.zone = "back"
+    end if
+    restoreFocus()
+    return true
+end function
