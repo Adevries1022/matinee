@@ -24,9 +24,9 @@ sub init()
     end for
     m.sortHost.translation = [1920 - t.leftPad - w + 12, 128]
     m.note = makeLabel(m.layer, "", 20, "regular", t.muted)
-    m.note.translation = [0, 1030]
-    m.note.width = 1920
-    m.note.horizAlign = "center"
+    ' Under the title, clear of the posters.
+    m.note.translation = [t.leftPad, 192]
+    m.note.width = 1000
 
     m.grid.translation = [t.leftPad - t.cellPadX, t.gridTop]
     m.grid.numColumns = t.gridCols
@@ -43,6 +43,7 @@ sub init()
     m.page = 0
     m.totalPages = 1
     m.loading = false
+    m.keepSortFocus = false
     m.seen = {}
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("backLabel", "onBackLabel")
@@ -67,6 +68,7 @@ sub onSource()
     ' A Row with its own order (Hidden gems, decades...) shows no sort picked
     ' until one is chosen.
     if not m.canSort or (sb <> "" and m.sortIndex = 0) then m.sortIndex = -1
+    m.keepSortFocus = false
     m.query = {}
     if isValid(src.query) then m.query.Append(src.query)
     paintSorts()
@@ -156,7 +158,9 @@ sub onPage(event as object)
     if n < t.gridCols * 3 and m.page < m.totalPages
         loadNext()
     end if
-    if wasHidden and n > 0 and m.top.isInFocusChain()
+    ' The first page moves Focus to the grid, but after a sort is picked it
+    ' stays on the sort, so another can be tried.
+    if wasHidden and n > 0 and m.top.isInFocusChain() and not m.keepSortFocus
         m.zone = "grid"
         restoreFocus()
     end if
@@ -188,6 +192,7 @@ end sub
 sub chooseSort(index as integer)
     if index = m.sortIndex then return
     m.sortIndex = index
+    m.keepSortFocus = true
     for each k in ["sortBy", "voteCountGte", "primaryReleaseDateLte", "firstAirDateLte"]
         m.query.Delete(k)
     end for
@@ -222,8 +227,9 @@ sub restoreFocus()
     if m.zone = "grid" and m.grid.visible
         m.grid.setFocus(true)
     else
-        m.zone = "sort"
-        if not m.canSort then m.zone = "back"
+        ' No grid to focus yet: wait on the sort, or the Back pill without one.
+        if m.zone = "grid" then m.zone = "sort"
+        if m.zone = "sort" and not m.canSort then m.zone = "back"
         m.sink.setFocus(true)
     end if
     paintSorts()
