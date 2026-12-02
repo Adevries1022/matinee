@@ -16,7 +16,7 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
 - **Collections:** a collection (a Jellyfin BoxSet, such as a film series) opens its own page, laid out like Details, with its films and shows in a Row.
 - **Watchlist:** films and shows to come back to, whether or not they're on your server yet. The ones on your server are your Jellyfin Favorites, so they're the same in every Jellyfin app. The ones that aren't are in your own Seerr watchlist (while you're signed in to Seerr), with their Request Status on the Card. When one arrives on the server, Home moves it into your Favorites the next time it loads the Watchlist Row. Add or remove a title with the Watchlist button on Details and Request Details, or from Title Options. It's a Row on Home, and a chip on Films and Shows. Taking a title off the Watchlist removes the Favorite everywhere.
 - **Search:** a search bar across the top, keys (A to Z, Space and Delete) on the left and results on the right. It finds titles by name as you type, in one list: titles on your Home Server first, then ones on their way and ones you can request, each marked Available, Arriving or Requestable. Up to three Suggestions under the keys finish the title you're typing, and the top one shows faintly in the search bar. Pick one to jump to its results. To search by voice, move up to the search bar, hold the mic button on a voice remote and say a title. A note above the results says what Search covers: when Seerr is down or you're not signed in to it, only your Home Server. Before you type, Search shows Discover (with Seerr), or popular titles from your Home Server (without it).
-- **Player:** Matinee's own controls. The top shows the title, the subtitles and sound playing ("English subtitles", "English 5.1"), and when it will end ("Ends at 10:42 PM"). The seek bar has a mark at each chapter, and the chapter's name sits beside the play button. Key hints at the bottom right say what Up/Down, Left/Right and * (or holding OK on a Roku TV) do. A countdown near the end of an episode offers the next one. Picture-based subtitles (like PGS) are burned in by the server.
+- **Player:** Matinee's own controls, in three rows. At the top, the title and chips for Subtitles ("Subtitles · English"), Audio ("Audio · English 5.1"), Chapters (only when the title has chapters) and Stream info, with when it will end ("Ends at 10:42 PM") under them. In the middle, the seek bar with a mark at each chapter. At the bottom, back, play/pause and forward buttons (and Next episode during a show), the chapter's name, and key hints for the row you're on. The controls open on the seek bar; Up and Down move between the rows, Left and Right along one. Chapters opens a list of the chapters with their start times; pick one to jump there. How far Left/Right, the buttons and Instant Replay jump is the **Skip length** (10, 15 or 30 seconds) in Playback & Home › Playback & quality. A countdown near the end of an episode offers the next one. Picture-based subtitles (like PGS) are burned in by the server.
 - **Subtitles and audio for each Show:** what you choose in the Player is remembered for that Show (or Film), per Viewer, and used for its other episodes, even after Matinee restarts. The top of the Player then says "remembered for this Show".
 - **Stream info:** in the Player's subtitle and audio panel: whether it's playing directly or converted by your Home Server, the picture (codec, resolution, HDR), the sound, the subtitles and the file's bitrate.
 - **Plays what your Roku can play:** Matinee tells Jellyfin exactly which video and audio formats this Roku handles (10-bit H.264 never, HEVC 10-bit, AV1, DTS and TrueHD only when it can, surround AAC as stereo), so the server converts only what it must, often just the sound. Jumping far ahead in a converted video restarts the conversion at the new spot. When the Roku can't play a file itself (it reads the wrong length, as some large MKV files make it, or it doesn't start, fails, or stops long before the end), Matinee carries on from the same spot with the server repackaging the file, and if that fails too, converting it.
@@ -54,7 +54,7 @@ Each Viewer's own choices, from the Profile Menu. Themes, Accents, text size and
 
 | Section | What's there |
 |---|---|
-| Playback & quality | Bitrate, Direct play, playing the next episode automatically, Skip intros automatically, Ask if you're still watching |
+| Playback & quality | Bitrate, Direct play, playing the next episode automatically, Skip intros automatically, Skip length (10, 15 or 30 seconds), Ask if you're still watching |
 | Auto-play & trailers | Trailer previews on Home, Trailer sound, Start a title you stay on |
 | Subtitles | On, off or the server's default, and a preferred language |
 | Home | Show, hide and reorder Home's Rows (Continue watching, Because you watched, Trending this week, Just arrived, Hidden gems, Browse by mood, Coming soon, On its way, Watchlist, Next up, Picked for you, Highly rated, Collections), Reset to default. Trending this week, Coming soon and On its way need Seerr |
@@ -160,17 +160,21 @@ The Matinee version and Roku model are at the bottom left.
 ### Playing
 | Where | Button | What it does |
 |---|---|---|
-| Controls hidden | OK | Shows the controls. They hide again after 5 seconds |
-| Anywhere | Left / Right | Back or forward 10 seconds. Presses add up before the jump. Hold to scrub |
-| Anywhere | Up / Down | Previous or next chapter (when the title has chapters). Presses add up |
-| Controls showing | OK | Pauses or resumes |
+| Controls hidden | OK, Up or Down | Shows the controls, on the seek bar. They hide again after 5 seconds while playing |
+| Controls hidden, or on the seek bar | Left / Right | Back or forward by the Skip length (10 seconds unless changed). Presses add up before the jump. Hold to scrub |
+| Controls showing | Up / Down | Moves between the top chips, the seek bar and the buttons |
+| Top chips or buttons | Left / Right | Moves along the row |
+| On the seek bar | OK | Pauses or resumes |
+| On a top chip | OK | Opens Subtitles, Audio, Chapters or Stream info |
+| On a button | OK | Back or forward by the Skip length, pause or resume, or Next episode |
+| Chapters | OK on a chapter | Jumps to its start |
 | Anywhere | Play/Pause | Pauses or resumes |
 | Anywhere | Rewind / Fast-forward | Scrubs back or forward. Press again for 4×, 15× and 60×; OK jumps there, Back cancels |
-| Anywhere | Instant Replay | Back 10 seconds |
-| Anywhere | * or hold OK | Opens Subtitles and audio: Subtitles, Audio and Stream info. Roku TVs keep * for their own picture and sound menu during video, so hold OK there. The first video on a Roku TV says so |
+| Anywhere | Instant Replay | Back by the Skip length |
+| Anywhere | * or hold OK | Opens Options: Subtitles, Audio, Chapters (when the title has them) and Stream info. Roku TVs keep * for their own picture and sound menu during video, so hold OK there. The first video on a Roku TV says so |
 | Subtitle or audio choices | OK | Chooses |
-| Subtitle, audio or stream info | Back or Left | Returns to Subtitles and audio |
-| Subtitles and audio | Back, Left or * | Closes |
+| Subtitles, Audio, Chapters or Stream info | Back or Left | Returns to Options, or closes if opened from a top chip |
+| Options | Back, Left or * | Closes |
 | Find subtitles | OK on a result | Downloads it and turns it on |
 | Find subtitles | Back or Left | Returns to the subtitle choices |
 | Skip intro showing | OK | Jumps past the intro (Play/Pause still pauses) |

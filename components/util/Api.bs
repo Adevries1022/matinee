@@ -202,9 +202,19 @@ function defaultPrefs() as object
         ' Player: skip the Intro without a press, and ask Still watching?
         autoSkipIntro: false,
         stillWatching: true,
+        ' Player: how far Left/Right, the skip buttons and Instant Replay jump (10, 15 or 30 s).
+        skipLength: 10,
         ' Home's Rows, see HomeRows.bs. Empty means the defaults.
         homeRows: []
     }
+end function
+
+' The Viewer's Skip length in seconds: 10, 15 or 30 (10 for anything else).
+function skipLengthOf(prefs as object) as integer
+    n = 10
+    if prefs <> invalid then n = safeInt(prefs.skipLength)
+    if n = 15 or n = 30 then return n
+    return 10
 end function
 
 ' Every color, shape and size the screens use comes from here.

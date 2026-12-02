@@ -242,27 +242,31 @@ The question the Player asks instead of starting the next episode after three ep
 _Avoid_: Are you still there, idle prompt
 
 **Player OSD**:
-Matinee's own on-screen playback controls: the title with the subtitles and sound playing, the seek bar with Chapter Marks, play/pause with the chapter's name, and key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
+Matinee's own on-screen playback controls, in three rows the Viewer moves between with Up and Down: the title with the Subtitles, Audio, Chapters and Stream info chips; the seek bar with Chapter Marks (Focused when it opens); and the back, play/pause, forward and Next episode buttons with the chapter's name and key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
 _Avoid_: Trickplay bar, HUD, player UI
 
 **Skip Intro**:
-The button that shows while playback is inside a Title's Intro, as marked by the Home Server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden, so OK jumps past the Intro.
+The button that shows while playback is inside a Title's Intro, as marked by the Home Server's media segments (the Intro Skipper plugin). It is Focused while the Player OSD is hidden or on the seek bar, so OK jumps past the Intro.
 _Avoid_: Skip opening, skip credits
 
 **Scrubbing**:
 Moving through a Title fast in the Player OSD, with the picture paused: Fast-forward or Rewind starts it and pressing again goes faster (three speeds); holding Left or Right does it until let go, speeding up the longer it's held (2x after 2 seconds, 3x after 5). A Trickplay Preview shows where it will land. Letting go, OK or Play jumps to the spot; Back cancels.
-_Avoid_: Trickplay, seeking (one 10-second jump)
+_Avoid_: Trickplay, seeking (one jump by the Skip Length)
+
+**Skip Length**:
+How far one press of Left or Right, the back and forward buttons, or Instant Replay jumps in the Player: 10, 15 or 30 seconds, per Viewer, in Playback & Home › Playback & quality.
+_Avoid_: Seek length, skip interval
 
 **Trickplay Preview**:
 The small picture over the seek bar while seeking or Scrubbing, from the thumbnails Jellyfin makes when trickplay image extraction is on for a library.
 _Avoid_: Thumbnail scrubbing, BIF
 
 **Track Picker**:
-The panel during playback for choosing subtitles or the audio track, and for Stream info. * opens it, or holding OK on a Roku TV. A choice is remembered for the Show (or Film) per Viewer.
+The panel during playback for choosing subtitles, the audio track or a chapter, and for Stream info. * or holding OK on a Roku TV opens it at Options; a Player OSD chip opens its own list. A track choice is remembered for the Show (or Film) per Viewer.
 _Avoid_: Language menu, options menu
 
 **Chapter Mark**:
-A tick on the Player's seek bar where a chapter starts, from the chapters Jellyfin reads from the file. Up and Down jump between chapters.
+A tick on the Player's seek bar where a chapter starts, from the chapters Jellyfin reads from the file. The Track Picker's Chapters list jumps to one; Up and Down no longer do.
 _Avoid_: Chapter marker, bookmark
 
 **Up Next Prompt**:

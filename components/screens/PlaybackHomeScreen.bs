@@ -1,8 +1,8 @@
 ' Playback & Home: the Viewer's own choices that aren't Theme or
 ' Accessibility settings, opened from the Profile Menu. The section list on
 ' the left; the section's rows on the right:
-'   Playback & quality: bitrate, Direct play, the next episode, Skip intros
-'     and Still watching?
+'   Playback & quality: bitrate, Direct play, the next episode, Skip intros,
+'     Skip length and Still watching?
 '   Auto-play & trailers: Trailer Previews, Trailer sound and Auto-play
 '   Subtitles: on, off or the server's default, and a language
 '   Home: show, hide and reorder Home's Rows
@@ -117,6 +117,7 @@ function sectionRows(key as string) as object
             { label: "Direct play", value: dp, kind: "cycle", key: "directPlay" },
             { label: "Play the next episode automatically", value: "", kind: "toggle", key: "autoplayNext", on: p.autoplayNext <> false },
             { label: "Skip intros automatically", value: "", kind: "toggle", key: "autoSkipIntro", on: isTrue(p.autoSkipIntro), hint: "Needs Intro Skipper on the server. The first episode you start still plays its intro." },
+            { label: "Skip length", value: skipLengthOf(p).ToStr() + " seconds", kind: "cycle", key: "skipLength", hint: "How far Left and Right, the skip buttons and Instant Replay jump while watching" },
             { label: "Ask if you" + Chr(8217) + "re still watching", value: "", kind: "toggle", key: "stillWatching", on: p.stillWatching <> false, hint: "After three episodes in a row without a button press" }
         ]
     else if key = "autoplay"
@@ -268,6 +269,9 @@ sub rowOk()
         else
             setPref("directPlay", "off")
         end if
+    else if r.key = "skipLength"
+        lengths = [10, 15, 30]
+        setPref("skipLength", lengths[(indexOf(lengths, skipLengthOf(p)) + 1) mod lengths.Count()])
     else if r.key = "subtitles"
         modes = ["auto", "on", "off"]
         setPref("subtitles", modes[(indexOf(modes, safeStr(p.subtitles)) + 1) mod 3])

@@ -153,6 +153,20 @@ function gearPoints(cx, cy, outer, inner, teeth) {
 }
 const S = 1.8;
 const mirror = (pts) => pts.map(([x, y]) => [24 - x, y]);
+// Two small digits inside a skip arrow, in the same 4.6-unit-tall box and
+// stroke as the "10" of rewind10.
+function digit(ch, cx) {
+    const w = 1.3;
+    if (ch === '1') return [P.line(cx, 10.6, cx, 15.2, w)];
+    if (ch === '0') return [P.ellipse(cx, 12.9, 1.6, 2.3, w)];
+    if (ch === '5') return [P.poly([[cx + 1.3, 10.6], [cx - 1.1, 10.6], [cx - 1.3, 12.6]], w), P.arc(cx, 13.6, 1.6, -140, 150, w)];
+    if (ch === '3') return [P.arc(cx, 11.75, 1.15, -160, 90, w), P.arc(cx, 14.05, 1.15, -90, 160, w)];
+    return [];
+}
+function digits(str) {
+    const at = str[0] === '3' ? [10.1, 13.8] : [10.3, 13.7];
+    return [...digit(str[0], at[0]), ...digit(str[1], at[1])];
+}
 const icons = {
     search: [P.circle(11, 11, 7, S), P.line(20, 20, 16.5, 16.5, S)],
     home: [P.poly([[4, 10.5], [12, 4], [20, 10.5], [20, 20], [15, 20], [15, 14], [9, 14], [9, 20], [4, 20]], S, true)],
@@ -191,6 +205,11 @@ const icons = {
         P.arc(12, 12, 8, 0, 314.5, S), P.poly(mirror([[4, 4], [4, 8], [8, 8]]), S),
         P.line(10.3, 10.6, 10.3, 15.2, 1.3), P.ellipse(13.6, 12.9, 1.6, 2.3, 1.3),
     ],
+    // The Skip length setting's other two lengths, drawn the same way.
+    rewind15: [P.arc(12, 12, 8, -134.5, 180, S), P.poly([[4, 4], [4, 8], [8, 8]], S), ...digits('15')],
+    forward15: [P.arc(12, 12, 8, 0, 314.5, S), P.poly(mirror([[4, 4], [4, 8], [8, 8]]), S), ...digits('15')],
+    rewind30: [P.arc(12, 12, 8, -134.5, 180, S), P.poly([[4, 4], [4, 8], [8, 8]], S), ...digits('30')],
+    forward30: [P.arc(12, 12, 8, 0, 314.5, S), P.poly(mirror([[4, 4], [4, 8], [8, 8]]), S), ...digits('30')],
     subtitles: [P.rect(3, 5, 18, 14, 2, S), P.line(7, 11, 11, 11, S), P.line(13, 11, 17, 11, S), P.line(7, 15, 13, 15, S), P.line(15, 15, 17, 15, S)],
     audio: [P.poly([[4, 9], [4, 15], [8, 15], [13, 19], [13, 5], [8, 9]], S, true), P.arc(12.93, 12, 5, -44.4, 44.4, S)],
     next: [P.fillPoly([[6, 5], [6, 19], [15, 12]]), P.fillRect(16, 5, 2.5, 14, 1)],
