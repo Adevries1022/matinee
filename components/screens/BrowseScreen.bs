@@ -106,8 +106,8 @@ sub buildHero()
     interp.keyValue = [0.0, 1.0]
     interp.fieldToInterp = "heroArt.opacity"
 
-    ' The eyebrow (why this pick), the title, details, the reason, the blurb
-    ' and buttons, at the left above the Rows.
+    ' The eyebrow (why this pick), the title, details, the blurb and
+    ' buttons, at the left above the Rows.
     m.heroText = layer.CreateChild("Group")
     m.heroText.id = "heroText"
     tx = m.heroText
@@ -126,11 +126,8 @@ sub buildHero()
     m.heroLogo.observeField("loadStatus", "onHeroLogoStatus")
     m.heroMetaHost = tx.CreateChild("Group")
     m.heroMetaHost.translation = [x, 360]
-    m.heroWhy = makeLabel(tx, "", 22, "regular", t.meta)
-    m.heroWhy.translation = [x, 402]
-    m.heroWhy.width = 1100
     m.heroBlurb = makeLabel(tx, "", 24, "regular", t.soft)
-    m.heroBlurb.translation = [x, 438]
+    m.heroBlurb.translation = [x, 412]
     m.heroBlurb.width = 760
     m.heroBlurb.wrap = true
     m.heroBlurb.maxLines = 2
@@ -181,7 +178,6 @@ sub applyHero()
         m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score)
     end if
     drawHeroMeta()
-    m.heroWhy.text = sp.why
     m.heroBlurb.text = c.description
 
     heroButtonsFor(c)

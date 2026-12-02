@@ -138,7 +138,7 @@ The Card, menu item or control the remote's highlight is on. A Focused button is
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
 **Spotlight**:
-The large area at the top of Home that takes turns showing up to five picks, each with an eyebrow saying why it's there and a reason line: Up Next, one Picked for you, one Just arrived, one Hidden gem and one Trending Title that is Requestable. Left and Right past its buttons, or every 10 seconds on its own, move to the next pick. It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
+The large area at the top of Home that takes turns showing up to five picks, each with a short eyebrow saying why it's there: Up Next, one Picked for you, one Just arrived, one Hidden gem and one Trending Title that is Requestable. Left and Right past its buttons, or every 10 seconds on its own, move to the next pick. It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
 _Avoid_: Hero (on Home), featured, carousel, billboard
 
 **Up Next**:

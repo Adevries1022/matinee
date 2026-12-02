@@ -518,9 +518,7 @@ sub buildButtons()
         y = 384 + Int(rect.height) + 32
     end if
     if y > 540 then y = 540
-    endX = rowBtns(m.buttons, m.x, y, 20)
-    m.optionsHint = makeOptionsHint(m.btnHost)
-    m.optionsHint.translation = [endX + 28, y + 20]
+    rowBtns(m.buttons, m.x, y, 20)
     if m.btnIndex >= m.buttons.Count() then m.btnIndex = 0
     paintAll()
 end sub

@@ -606,25 +606,11 @@ sub buildButtons()
     if canReport() then addButton({ kind: "secondary", icon: "info", text: "Report a problem", size: 22, padX: 30, iconSize: 24 }, "report")
     endX = rowBtns(m.buttons, x, y, 20)
     if m.buttons.Count() = 0 then endX = x - 40
-    m.optionsHint = makeOptionsHint(m.btnHost)
-    m.optionsHint.translation = [endX + 28, y + 20]
 
-    ' Where a request goes, unless a message about the last one is showing.
-    if m.noteText <> ""
-        m.note.text = m.noteText
-        m.note.color = t.accent
-    else if canHd or can4
-        dest = "Radarr"
-        if m.isTv then dest = "Sonarr"
-        approval = "needs an admin to approve"
-        if seerrAutoApproves(m.perms, m.isTv, first4k) then approval = "approved automatically"
-        m.note.text = "Goes to " + dest + " " + Chr(183) + " " + approval
-        m.note.color = t.meta
-    else
-        m.note.text = ""
-    end if
-    ' After the Options hint ("[*] Options": a 32 px key cap, a gap, the word).
-    noteX = endX + 28 + 42 + measureText("Options", 20, "regular") + 36
+    ' A message about the last request, beside the buttons.
+    m.note.text = m.noteText
+    m.note.color = t.accent
+    noteX = endX + 36
     m.note.translation = [noteX, y]
     m.note.width = 1800 - noteX
     ' No room beside many buttons.
