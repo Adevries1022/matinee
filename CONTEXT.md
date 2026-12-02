@@ -242,7 +242,7 @@ The question the Player asks instead of starting the next episode after three ep
 _Avoid_: Are you still there, idle prompt
 
 **Player OSD**:
-Matinee's own on-screen playback controls, in three rows the Viewer moves between with Up and Down: the title with the Subtitles, Audio, Chapters and Stream info chips; the seek bar with Chapter Marks (Focused when it opens); and the back, play/pause, forward and Next episode buttons with the chapter's name and key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
+Matinee's own on-screen playback controls, in three rows the Viewer moves between with Up and Down: the title with the Subtitles, Audio, Chapters and Stream info chips; the seek bar (Focused when it opens); and the back, play/pause, forward and Next episode buttons with the chapter's name. It shows no key hints. Back hides it and playback carries on; Back with it hidden leaves the player.
 _Avoid_: Trickplay bar, HUD, player UI
 
 **Skip Intro**:
@@ -265,9 +265,9 @@ _Avoid_: Thumbnail scrubbing, BIF
 The panel during playback for choosing subtitles, the audio track or a chapter, and for Stream info. * or holding OK on a Roku TV opens it at Options; a Player OSD chip opens its own list. A track choice is remembered for the Show (or Film) per Viewer.
 _Avoid_: Language menu, options menu
 
-**Chapter Mark**:
-A tick on the Player's seek bar where a chapter starts, from the chapters Jellyfin reads from the file. The Track Picker's Chapters list jumps to one; Up and Down no longer do.
-_Avoid_: Chapter marker, bookmark
+**Chapters List**:
+The Track Picker's list of a Title's chapters (from the chapters Jellyfin reads from the file), each with its start time, the one playing ticked. Picking one jumps to its start. Offered only when the Title has chapters; the seek bar has no marks for them.
+_Avoid_: Chapter marks, chapter menu, bookmarks
 
 **Up Next Prompt**:
 A small card at the bottom right that offers to play the following episode: its picture with the countdown as a bar filling along the bottom, then its name. It comes up when the end credits (the Outro segment) start, or 25 seconds before the end when the Home Server doesn't know where they are.

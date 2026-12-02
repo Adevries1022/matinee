@@ -4,16 +4,17 @@
 '   header: the title, and the Subtitles, Audio, Chapters (only when the
 '     title has chapters) and Stream info chips; OK opens that list in the
 '     Track Picker
-'   seek: the seek bar with chapter marks, Focused when the OSD shows
+'   seek: the seek bar, Focused when the OSD shows
 '   controls: back, play/pause, forward (by the Skip length) and Next
-'     episode, then the chapter's name, and key hints for the zone
+'     episode, then the chapter's name. No key hints: the rows speak for
+'     themselves
 ' Up and Down move between the rows (with the OSD hidden they only show it);
 ' Left and Right move along a row, or on the seek bar jump by the Skip length
 ' (10, 15 or 30 s; presses add up before the jump), as does Instant Replay.
 ' Holding Left/Right or Rewind/Fast-forward scrubs at 2x, 4x, 15x and 60x.
 ' * or holding OK opens the Track Picker (subtitles, audio, chapters and
-' stream info). Roku TVs keep * for their own menu during video, so their
-' hint says to hold OK.
+' stream info). Roku TVs keep * for their own menu during video, so the
+' first video on one says to hold OK.
 ' Back hides the OSD and keeps playing; with it hidden, Back leaves.
 ' Skip intro shows during the Intro segment; OK on it jumps past it, and the
 ' autoSkipIntro setting skips it on its own from the second title on.
@@ -109,7 +110,6 @@ sub init()
     m.pickerRoot = "menu"
     ' Chapters from Jellyfin: [{ at: seconds, name }], only when 2 or more.
     m.chapters = []
-    m.marksFor = -1
     ' Holding OK opens the Track Picker; a short press plays or pauses.
     m.okHold = m.top.CreateChild("Timer")
     m.okHold.duration = th().holdSeconds
@@ -237,8 +237,7 @@ sub start()
         m.keyThisEp = false
         m.subOffset = 0.0
         m.chapters = []
-        m.marksFor = -1
-        m.holdPos = -1
+            m.holdPos = -1
     end if
     closeStillWatching()
     m.upNextShown = false
@@ -361,7 +360,6 @@ end sub
 ' name. A file with no chapters has none, or just one at the start.
 sub readChapters(item as object)
     m.chapters = []
-    m.marksFor = -1
     list = item.Chapters
     if isValid(list) and type(list) = "roArray"
         for each c in list
@@ -370,7 +368,6 @@ sub readChapters(item as object)
     end if
     if m.chapters.Count() < 2 then m.chapters = []
     print "[Matinee] player: "; m.chapters.Count(); " chapters"
-    layoutHints()
 end sub
 
 ' The chapter playing at seconds (-1 before the first). A chapter counts
@@ -404,7 +401,6 @@ sub jumpToChapter(index as integer)
     m.seekTimer.control = "stop"
     m.seekTarget = target
     m.zone = "seek"
-    layoutHints()
     showOsd()
     applySeek()
 end sub
@@ -902,7 +898,6 @@ sub rememberTracks(change as object)
     reg = CreateObject("roRegistrySection", "Marquee")
     reg.Write("tracks_" + m.global.userId, FormatJson(kept))
     reg.Flush()
-    m.remembered = true
 end sub
 
 ' Server defaults, then the Subtitles settings, then what was chosen for
@@ -924,7 +919,6 @@ sub chooseTracks(ms as object)
         if not isImageSub(tvSub) then m.subIndex = tvSub
     end if
     tp = showTracks()
-    m.remembered = tp <> invalid
     if tp = invalid
         forcedFallback(mode)
         return
@@ -1088,13 +1082,11 @@ end function
 
 ' ---------- The OSD ----------
 ' Laid out from the Watch board: 96 px margins, the header at the top, and
-' at the bottom the seek row over the play button, the chapter's name and
-' the key hints.
+' at the bottom the seek row over the controls and the chapter's name.
 
 sub buildOsd()
     t = th()
     o = m.osd
-    m.remembered = false
     top = makeShape(o, "pkg:/images/grad_vd.png", 1920, 260, t.black, 0.75)
     top.loadDisplayMode = "scaleToFill"
     bottom = makeFadeUp(o, 1920, 420, t.black, 0.88)
@@ -1129,8 +1121,8 @@ sub buildOsd()
     ic = makeIcon(m.pauseBadge, "play", 84, t.text)
     ic.translation = [62, 58]
 
-    ' Seek row: elapsed, the bar with Accent fill, chapter marks and a white
-    ' thumb, then the title's length.
+    ' Seek row: elapsed, the bar with Accent fill and a white thumb, then the
+    ' title's length.
     barY = 890
     m.barX = 96 + 104
     m.barW = 1824 - 104 - m.barX
@@ -1153,7 +1145,6 @@ sub buildOsd()
     m.barFill.translation = [m.barX, barY - 4]
     m.barFill.height = 8
     m.barFill.color = t.accent
-    m.marks = o.CreateChild("Group")
     ' "Fast-forward 2x" over the seek bar while scrubbing.
     m.scrubLabel = makeLabel(o, "", 26, "semibold", t.text)
     m.scrubLabel.translation = [0, barY - 80]
@@ -1175,7 +1166,7 @@ sub buildOsd()
     m.barY = barY
 
     ' Controls: back, play/pause, forward and Next episode, then the
-    ' chapter's name, and the key hints at the right.
+    ' chapter's name.
     m.ctlRow = o.CreateChild("Group")
     m.ctlRow.translation = [96, 928]
     m.btnBack = makeBtn(m.ctlRow, { kind: "round", icon: "rewind10", h: 80, iconSize: 44 })
@@ -1186,7 +1177,6 @@ sub buildOsd()
     m.chapterLabel = makeLabel(o, "", 22, "regular", t.heading)
     m.chapterLabel.height = 80
     m.chapterLabel.vertAlign = "center"
-    m.hints = o.CreateChild("Group")
     layoutControls()
 
     ' Skip intro: on its own layer, so it shows without the OSD.
@@ -1194,58 +1184,10 @@ sub buildOsd()
     paintOsd()
 end sub
 
-' A key cap ("↑ ↓") and what it does, for the hints at the bottom right.
-' Returns the width.
-function addHint(x as integer, cap as string, text as string) as integer
-    t = th()
-    g = m.hints.CreateChild("Group")
-    g.translation = [x, 0]
-    capW = measureText(cap, 19, "semibold") + 24
-    makeOutline(g, capW, 34, 6, t.dashed)
-    c = makeLabel(g, cap, 19, "semibold", t.meta)
-    c.width = capW
-    c.height = 34
-    c.horizAlign = "center"
-    c.vertAlign = "center"
-    textW = measureText(text, 19, "regular")
-    l = makeLabel(g, text, 19, "regular", t.muted)
-    l.translation = [capW + 10, 0]
-    l.width = textW + 4
-    l.height = 34
-    l.vertAlign = "center"
-    return capW + 10 + textW
-end function
 
-' The hints for the Focused zone, right-aligned, with the chapter's name
-' fitted between the controls and them. "Hold OK" stands in for * on a Roku
-' TV (which keeps * for its own menu).
-sub layoutHints()
-    if m.hints = invalid then return
-    m.hints.removeChildrenIndex(m.hints.getChildCount(), 0)
-    lr = Chr(8592) + " " + Chr(8594)
-    list = []
-    if m.zone = "header"
-        list = [[lr, "Move"], ["OK", "Open"], [Chr(8595), "Seek bar"]]
-    else if m.zone = "controls"
-        list = [[lr, "Move"], ["OK", "Select"], [Chr(8593), "Seek bar"]]
-    else
-        list.Push([lr, skipLength().ToStr() + " seconds, hold to go faster"])
-        list.Push([Chr(8593) + " " + Chr(8595), "More controls"])
-        if m.isTv
-            list.Push(["Hold OK", "Options"])
-        else
-            list.Push([Chr(10033), "Options"])
-        end if
-    end if
-    x = 0
-    for each h in list
-        x = x + addHint(x, h[0], h[1]) + 28
-    end for
-    hintsX = 1824 - (x - 28)
-    m.hints.translation = [hintsX, 928 + 23]
-    labelW = hintsX - 40 - m.chapterLabel.translation[0]
-    if labelW < 0 then labelW = 0
-    m.chapterLabel.width = labelW
+' The chapter's name fills the row after the buttons.
+sub fitChapterLabel()
+    m.chapterLabel.width = 1824 - m.chapterLabel.translation[0]
 end sub
 
 ' The controls row: back and forward show the Skip length, and Next episode
@@ -1265,13 +1207,12 @@ sub layoutControls()
     if m.ctlIndex > m.ctlBtns.Count() - 1 then m.ctlIndex = 1
     endX = rowBtns(m.ctlBtns, 0, 0, 20)
     m.chapterLabel.translation = [96 + endX + 28, 928]
-    layoutHints()
+    fitChapterLabel()
     paintControls()
 end sub
 
 ' The header zone's chips at the top right: Subtitles, Audio, Chapters (when
 ' the title has them) and Stream info, each opening its Track Picker list.
-' "remembered for this Show" goes on the line under them (see updateBar).
 sub paintChips()
     g = m.chips
     g.removeChildrenIndex(g.getChildCount(), 0)
@@ -1317,7 +1258,6 @@ end sub
 sub setZone(zone as string)
     if zone = "controls" and m.zone <> "controls" then m.ctlIndex = 1
     m.zone = zone
-    layoutHints()
     paintOsd()
     restartHideTimer()
 end sub
@@ -1355,26 +1295,6 @@ sub doControl()
     else if k = "next"
         playNext()
     end if
-end sub
-
-' A mark on the seek bar at each chapter after the first, once the length
-' is known.
-sub drawMarks(dur as float)
-    if Int(dur) = m.marksFor then return
-    m.marksFor = Int(dur)
-    m.marks.removeChildrenIndex(m.marks.getChildCount(), 0)
-    if dur <= 0 then return
-    for i = 1 to m.chapters.Count() - 1
-        frac = m.chapters[i].at / dur
-        if frac > 0 and frac < 1
-            r = m.marks.CreateChild("Rectangle")
-            r.translation = [m.barX + Int(m.barW * frac) - 2, m.barY - 8]
-            r.width = 4
-            r.height = 16
-            r.color = th().white
-            r.opacity = 0.7
-        end if
-    end for
 end sub
 
 ' Skip intro shows while the position is inside the Intro, above the seek
@@ -1485,7 +1405,6 @@ sub updateBar()
     tx = m.barX + Int(m.barW * frac)
     m.thumb.translation = [tx - 14, m.barY - 14]
     m.thumbRing.translation = [tx - 18 - 4, m.barY - 18 - 4]
-    drawMarks(dur)
     paintTrick(curPos, tx)
     m.elapsed.text = formatClock(Int(curPos))
     m.total.text = ""
@@ -1493,15 +1412,7 @@ sub updateBar()
     m.chapterLabel.text = chapterText(chapterAt(curPos))
     remain = Int(dur - curPos)
     if remain < 0 then remain = 0
-    ends = endsAtText(remain, dur > 0)
-    if m.remembered
-        what = "Show"
-        if m.item <> invalid and safeStr(m.item.Type) <> "Episode" then what = "Film"
-        note = "Tracks remembered for this " + what
-        if ends <> "" then note = note + " " + Chr(183) + " " + ends
-        ends = note
-    end if
-    m.endsAt.text = ends
+    m.endsAt.text = endsAtText(remain, dur > 0)
 end sub
 
 ' When the title ends if it plays on from here (from the seek target while
@@ -1548,7 +1459,6 @@ sub closeOsd()
     ' It opens on the seek bar again next time.
     if m.zone <> "seek"
         m.zone = "seek"
-        layoutHints()
     end if
     paintSkip()
 end sub
