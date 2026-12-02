@@ -1,7 +1,7 @@
 ' The Admin Area's Viewers on this TV: everyone in the Household, with
 ' "Shown here" deciding who appears in Who's watching? (the Admin always
 ' does), Forget sign-in for a Viewer signed in on this TV, then Add Viewer,
-' Change Admin PIN and Always ask who's watching. What each Viewer can watch
+' Change Admin PIN, Always ask who's watching and PIN to switch to the Admin. What each Viewer can watch
 ' is set on the Home Server. Part of AdminAreaScreen.
 
 sub vwInit()
@@ -151,13 +151,20 @@ sub vwRender()
         end if
     end for
 
-    ' Add Viewer, Change Admin PIN and Always ask, under the list.
+    ' Add Viewer and Change Admin PIN under the list, then the switches:
+    ' Always ask who's watching, and whether switching to the Admin on Who's
+    ' watching? needs the Admin PIN (the Admin Area always does).
     g = m.main.CreateChild("Group")
     g.translation = [t.adminMainX, y + 8]
     btns = [makeBtn(g, { kind: "primary", icon: "plus", text: "Add Viewer", h: 72, size: 24, padX: 32 }), makeBtn(g, { kind: "secondary", text: "Change Admin PIN", h: 72, size: 24, padX: 32 })]
-    btns.Push(vwToggleBtn(g, readSetting("alwaysAsk", "false") = "true", "Always ask who" + Chr(8217) + "s watching", 72))
     rowBtns(btns, 0, 0, 16)
     m.items.Push({ btns: btns, actions: true })
+    g = m.main.CreateChild("Group")
+    g.translation = [t.adminMainX, y + 8 + 72 + 16]
+    btns = [vwToggleBtn(g, readSetting("alwaysAsk", "false") = "true", "Always ask who" + Chr(8217) + "s watching", 72)]
+    btns.Push(vwToggleBtn(g, adminSwitchNeedsPin(), "PIN to switch to the Admin", 72))
+    rowBtns(btns, 0, 0, 16)
+    m.items.Push({ btns: btns, toggles: true })
 end sub
 
 ' A button with a label and an on/off switch inside it.
@@ -176,12 +183,18 @@ sub vwOk(index as integer, col as integer)
     if isTrue(it.actions)
         if col = 0
             m.top.navigate = { action: "addViewer", stay: true }
-        else if col = 1
-            m.top.navigate = { action: "adminPin", purpose: "change" }
         else
-            if readSetting("alwaysAsk", "false") = "true" then writeSetting("alwaysAsk", "false") else writeSetting("alwaysAsk", "true")
-            render()
+            m.top.navigate = { action: "adminPin", purpose: "change" }
         end if
+        return
+    end if
+    if isTrue(it.toggles)
+        if col = 0
+            if readSetting("alwaysAsk", "false") = "true" then writeSetting("alwaysAsk", "false") else writeSetting("alwaysAsk", "true")
+        else
+            if adminSwitchNeedsPin() then writeSetting("adminSwitchPin", "false") else writeSetting("adminSwitchPin", "true")
+        end if
+        render()
         return
     end if
     u = it.viewer

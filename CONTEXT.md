@@ -30,7 +30,7 @@ A Viewer's sign-in kept on this TV for one Home Server, so they can pick their n
 _Avoid_: Session, saved profile
 
 **Who's Watching**:
-The screen where the person watching picks which Viewer they are. It shows the Viewers the Admin picks in Viewers on this TV (by default, those signed in on this TV), with a lock on the Admin, then Add Viewer, which signs a new Viewer in once with a Quick Connect code. It appears only when more than one Viewer is shown, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN; any other switch is free.
+The screen where the person watching picks which Viewer they are. It shows the Viewers the Admin picks in Viewers on this TV (by default, those signed in on this TV), with a lock on the Admin, then Add Viewer, which signs a new Viewer in once with a Quick Connect code. It appears only when more than one Viewer is shown, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN, unless the Admin turned off PIN to switch to the Admin in Viewers on this TV; any other switch is free.
 _Avoid_: Profile picker, user select
 
 ### Admin
@@ -40,7 +40,7 @@ The three steps the Admin goes through once per TV: find the Home Server, sign i
 _Avoid_: Onboarding, install, connect
 
 **Admin PIN**:
-The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
+The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and (unless turned off) switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
 _Avoid_: Password, passcode, parental PIN
 
 **PIN Pause**:

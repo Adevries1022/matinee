@@ -51,6 +51,12 @@ function adminHasPin() as boolean
     return safeStr(a.id) <> "" and safeStr(a.hash) <> ""
 end function
 
+' Switching to the Admin on Who's watching? asks for the Admin PIN, unless
+' the Admin turned that off (Viewers on this TV). The Admin Area always asks.
+function adminSwitchNeedsPin() as boolean
+    return adminHasPin() and readSetting("adminSwitchPin", "true") = "true"
+end function
+
 ' The signed-in Viewer is this TV's Admin. Before anyone is (a TV that had
 ' Matinee before the Admin PIN), any Jellyfin administrator may become it.
 function isTvAdmin() as boolean
