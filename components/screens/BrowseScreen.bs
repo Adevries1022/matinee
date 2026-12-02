@@ -49,6 +49,11 @@ sub init()
     m.upNext = invalid
     m.spots = []
     m.spotIndex = 0
+    ' Set when the Spotlight moved on by itself (see spotKeyFor), and once
+    ' the Viewer moves through it themselves, which stops it moving alone.
+    m.autoMoved = invalid
+    m.autoFrom = 0
+    m.spotManual = false
     m.heroActions = ["play", "details"]
     m.heroRatings = invalid
     m.moving = {}
@@ -215,13 +220,23 @@ end sub
 ' would start a title the Viewer never chose).
 sub restartSpotTimer()
     m.spotTimer.control = "stop"
-    if m.spots.Count() > 1 and not th().reduceMotion and not autoPlayOn() then m.spotTimer.control = "start"
+    if m.spots.Count() > 1 and not m.spotManual and not th().reduceMotion and not autoPlayOn() then m.spotTimer.control = "start"
 end sub
 
 sub onSpotTimer()
     if m.zone <> "buttons" or not m.top.visible or menuIsOpen() or optionsOpen() then return
     if m.trailerPlaying then return
+    m.autoFrom = m.spotIndex
     showSpot(m.spotIndex + 1)
+    m.autoMoved = CreateObject("roTimespan")
+end sub
+
+' OK or Play just after the Spotlight moved on by itself was meant for the
+' pick before: show that one again, so the press acts on it.
+sub spotKeyFor()
+    if m.autoMoved = invalid then return
+    if m.autoMoved.TotalMilliseconds() < 1000 then showSpot(m.autoFrom)
+    m.autoMoved = invalid
 end sub
 
 ' Count down to the Hero's Trailer Preview and Auto-play. A title the
@@ -693,7 +708,12 @@ sub startDef(i as integer)
         homeGet(true, "/discover/movies/upcoming", { "page": "1" }, "onSoon", { row: i, mt: "movie" })
         homeGet(true, "/discover/tv/upcoming", { "page": "1" }, "onSoon", { row: i, mt: "tv" })
     else if k = "moods"
-        defDone(i, moodCards())
+        ' How many titles each mood has, so empty ones are left out.
+        m.moodCounts = { row: i, left: moodCatalog().Count() }
+        for each md in moodCatalog()
+            q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Genres": md.genres, "Limit": "0", "EnableTotalRecordCount": "true" }
+            homeGet(false, "/Items", q, "onMoodCount", { row: i, id: md.id })
+        end for
     else
         path = d.path
         if k = "resume" or k = "resumeSpot" then path = resumePath()
@@ -933,19 +953,36 @@ end function
 
 ' ---------- Browse by mood ----------
 
+sub onMoodCount(event as object)
+    res = event.getData()
+    tag = res.tag
+    if not homeGot(tag) then return
+    n = 1
+    if res.ok and isValid(res.data) then n = safeInt(res.data.TotalRecordCount)
+    m.moodCounts[tag.id] = n
+    m.moodCounts.left = m.moodCounts.left - 1
+    if m.moodCounts.left > 0 then return
+    defDone(m.moodCounts.row, moodCards())
+end sub
+
+' The moods the Home Server has titles for (a failed count keeps it).
 function moodCards() as object
     t = th()
     out = []
     for each md in moodCatalog()
-        c = newContent()
-        c.itemType = "mood"
-        c.itemId = md.id
-        c.heading = md.name
-        c.title = md.name
-        c.description = md.blurb
-        c.cardW = t.moodW
-        c.cardH = t.moodH
-        out.Push(c)
+        n = m.moodCounts[md.id]
+        if n = invalid then n = 1
+        if n > 0
+            c = newContent()
+            c.itemType = "mood"
+            c.itemId = md.id
+            c.heading = md.name
+            c.title = md.name
+            c.description = md.blurb
+            c.cardW = t.moodW
+            c.cardH = t.moodH
+            out.Push(c)
+        end if
     end for
     return out
 end function
@@ -1584,6 +1621,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             end if
             return true
         end if
+        spotKeyFor()
         heroButton(0)
         return true
     end if
@@ -1615,6 +1653,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 paintBtns(m.buttons, m.btnIndex)
             else if m.spots.Count() > 1
                 ' Left past the first button: the Spotlight's previous pick.
+                m.spotManual = true
                 showSpot(m.spotIndex - 1)
             end if
         else if key = "right"
@@ -1623,6 +1662,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 paintBtns(m.buttons, m.btnIndex)
             else if m.spots.Count() > 1
                 ' Right past the last button: the next pick.
+                m.spotManual = true
                 showSpot(m.spotIndex + 1)
                 m.btnIndex = m.buttons.Count() - 1
                 paintBtns(m.buttons, m.btnIndex)
@@ -1635,6 +1675,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "up"
             openHeader()
         else if key = "OK"
+            spotKeyFor()
             heroButton(m.btnIndex)
         else if key = "options"
             openOptions(m.heroItem, "row")

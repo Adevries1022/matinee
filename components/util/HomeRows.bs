@@ -106,14 +106,16 @@ function homeRowOn(prefs as object, id as string) as boolean
 end function
 
 ' Browse by mood: each chip is a fixed set of genres (Jellyfin's genre
-' names, which come from TMDB), opening a grid of Films and Shows.
+' names, which come from TMDB), opening a grid of Films and Shows. Home
+' leaves out a mood the Home Server has nothing for. Animation isn't a
+' mood on its own: it's as often anime thrillers as family films.
 function moodCatalog() as object
     return [
         { id: "edge", name: "Edge of your seat", genres: "Thriller|Horror|Crime|Mystery", blurb: "Thrillers, horror, crime and mysteries." },
-        { id: "feelgood", name: "Feel-good", genres: "Comedy|Family|Romance|Animation", blurb: "Comedies, romances and family favourites." },
+        { id: "feelgood", name: "Feel-good", genres: "Comedy|Family|Romance", blurb: "Comedies, romances and family favourites." },
         { id: "mind", name: "Mind-bending", genres: "Science Fiction|Sci-Fi & Fantasy|Fantasy", blurb: "Science fiction and fantasy." },
         { id: "true", name: "True stories", genres: "Documentary|History|War", blurb: "Documentaries, history and war." },
         { id: "adventure", name: "Big adventures", genres: "Action|Adventure|Action & Adventure", blurb: "Action and adventure." },
-        { id: "family", name: "Family night", genres: "Family|Animation", blurb: "Animation and family films and shows." }
+        { id: "family", name: "Family night", genres: "Family|Kids", blurb: "Films and shows for the whole family." }
     ]
 end function

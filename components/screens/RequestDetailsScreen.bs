@@ -623,8 +623,10 @@ sub buildButtons()
     else
         m.note.text = ""
     end if
-    m.note.translation = [endX + 32, y]
-    m.note.width = 1800 - (endX + 32)
+    ' After the Options hint ("[*] Options": a 32 px key cap, a gap, the word).
+    noteX = endX + 28 + 42 + measureText("Options", 20, "regular") + 36
+    m.note.translation = [noteX, y]
+    m.note.width = 1800 - noteX
     ' No room beside many buttons.
     m.note.visible = m.note.width >= 280
 

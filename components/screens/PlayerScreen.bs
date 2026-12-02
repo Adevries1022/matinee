@@ -352,11 +352,13 @@ sub readChapters(item as object)
     layoutHints()
 end sub
 
-' The chapter playing at seconds (-1 before the first).
+' The chapter playing at seconds (-1 before the first). A chapter counts
+' from 3 s before its start: a jump through the server lands on the
+' stream's segment boundary, a second or two early.
 function chapterAt(seconds as float) as integer
     found = -1
     for i = 0 to m.chapters.Count() - 1
-        if m.chapters[i].at <= seconds then found = i
+        if m.chapters[i].at <= seconds + 3 then found = i
     end for
     return found
 end function
@@ -387,6 +389,7 @@ sub jumpChapter(dirn as integer)
     end if
     if i < 0 then i = 0
     target = m.chapters[i].at * 1.0
+    print "[Matinee] player: chapter "; dirn; " from "; Int(base); " s (chapter "; chapterAt(base) + 1; ") to chapter "; i + 1; " at "; Int(target); " s"
     dur = m.video.duration
     if dur > 0 and target > dur - 2 then return
     m.seekTarget = target
@@ -801,11 +804,19 @@ sub readStreams(ms as object)
         forced = isTrue(s.IsForced)
         ' Forced subtitles only translate the odd foreign line, so say so.
         if kind = "Subtitle" and forced then short = short + " (Forced)"
-        info = { index: safeInt(s.Index), lang: lang, title: title, short: short, isText: isTrue(s.IsTextSubtitleStream), forced: forced }
+        info = { index: safeInt(s.Index), lang: lang, title: title, short: short, isText: isTrue(s.IsTextSubtitleStream), forced: forced, codec: codecName(safeStr(s.Codec)) }
         if kind = "Audio" then m.audioStreams.Push(info)
         if kind = "Subtitle" then m.subStreams.Push(info)
     end for
 end sub
+
+' A codec as people know it: "PGS", "SRT", "FLAC".
+function codecName(codec as string) as string
+    names = { pgssub: "PGS", subrip: "SRT", dvdsub: "VobSub", dvd_subtitle: "VobSub", webvtt: "WebVTT", mov_text: "Text" }
+    lc = LCase(codec)
+    if names.DoesExist(lc) then return names[lc]
+    return UCase(codec)
+end function
 
 function isImageSub(index as dynamic) as boolean
     if index = invalid then return false
@@ -1019,6 +1030,8 @@ function streamInfo() as object
     lines = []
     if m.playMethod = "DirectPlay"
         lines.Push("Direct play")
+    else if isImageSub(m.subIndex)
+        lines.Push("Converted by your Home Server, to show these subtitles")
     else
         lines.Push("Converted by your Home Server")
     end if
@@ -1038,15 +1051,21 @@ function streamInfo() as object
         end for
     end if
     a = findStream(m.audioStreams, m.audioIndex)
-    if a <> invalid then lines.Push("Sound " + Chr(183) + " " + a.title)
+    if a <> invalid then lines.Push("Sound " + Chr(183) + " " + withCodec(a))
     s = findStream(m.subStreams, m.subIndex)
-    if s <> invalid then lines.Push("Subtitles " + Chr(183) + " " + s.title)
+    if s <> invalid then lines.Push("Subtitles " + Chr(183) + " " + withCodec(s))
     fileParts = []
     if safeStr(ms.Container) <> "" then fileParts.Push(UCase(safeStr(ms.Container)))
     kbps = safeInt(ms.Bitrate) \ 1000
     if kbps > 0 then fileParts.Push(Str(Int(kbps / 100) / 10.0).Trim() + " Mbps")
     if fileParts.Count() > 0 then lines.Push("File " + Chr(183) + " " + fileParts.Join(" " + Chr(183) + " "))
     return lines
+end function
+
+' "French Stereo (FLAC)".
+function withCodec(s as object) as string
+    if s.codec = "" then return s.short
+    return s.short + " (" + s.codec + ")"
 end function
 
 ' ---------- The OSD ----------

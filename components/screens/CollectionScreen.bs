@@ -291,7 +291,18 @@ function onKeyEvent(key as string, press as boolean) as boolean
         end if
         return key <> "back"
     else if m.zone = "cards"
-        if key = "up"
+        if key = "play"
+            ' Play plays the Focused film; a Show opens its Detail.
+            c = focusedCard()
+            if c <> invalid
+                if c.itemType = "Series"
+                    m.top.navigate = { action: "details", itemId: c.itemId }
+                else
+                    m.top.navigate = { action: "play", itemId: c.itemId, startSeconds: c.resumeSeconds }
+                end if
+            end if
+            return true
+        else if key = "up"
             setZone("back")
             return true
         else if key = "options"
