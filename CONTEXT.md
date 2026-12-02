@@ -3,7 +3,7 @@
 A Roku client for a Household's own Jellyfin Home Server, with Seerr for asking for Titles it doesn't have yet. It's built to feel like a polished streaming app rather than a generic media browser, and it's meant to be shared with other Jellyfin households.
 _Avoid_: Marquee (the working name), Lumen (the name of the design boards, not of the app), Jellyflix, Netfin
 
-The Lumen boards' Redesign page leads: where the code and the boards disagree, the boards win unless a decision below or in `docs/adr/` says otherwise. Terms marked **(Redesign)** come from the boards and may not be in the code yet.
+The Lumen boards were the starting point for the look. From the premium restyle on, the app goes its own way, with Apple TV's app as the reference: where the code and the boards disagree, the code wins. Terms marked **(Redesign)** came from the boards and may not be in the code yet.
 
 ## Language
 
@@ -30,7 +30,7 @@ A Viewer's sign-in kept on this TV for one Home Server, so they can pick their n
 _Avoid_: Session, saved profile
 
 **Who's Watching**:
-The screen where the person watching picks which Viewer they are. It shows the Viewers the Admin picks in Viewers on this TV (by default, those signed in on this TV), with a lock on the Admin, then Add Viewer, which signs a new Viewer in once with a Quick Connect code. It appears only when more than one Viewer is shown, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN, unless the Admin turned off PIN to switch to the Admin in Viewers on this TV; any other switch is free.
+The screen where the person watching picks which Viewer they are. It shows the Viewers the Admin picks in Viewers on this TV (by default, those signed in on this TV), with a lock on the Admin if they ask for it, then Add Viewer, which signs a new Viewer in once with a Quick Connect code. It appears only when more than one Viewer is shown, with the last Viewer already Focused. Switching to the Admin needs the Admin PIN only if the Admin turned on PIN to switch to the Admin in Viewers on this TV (it's off by default); any other switch is free.
 _Avoid_: Profile picker, user select
 
 ### Admin
@@ -40,7 +40,7 @@ The three steps the Admin goes through once per TV: find the Home Server, sign i
 _Avoid_: Onboarding, install, connect
 
 **Admin PIN**:
-The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and (unless turned off) switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
+The 4-digit number, chosen at the end of Setup on each TV, that opens the Admin Area and, if the Admin wants, switches to the Admin. On a TV that had Matinee before the Admin PIN existed, the first visit to the Admin Area asks the Admin to choose one.
 _Avoid_: Password, passcode, parental PIN
 
 **PIN Pause**:
@@ -112,11 +112,11 @@ _Avoid_: Blocked, unsupported
 ### Look and feel
 
 **Theme**:
-A named, per-Viewer color scheme for the whole app. There are six: **Midnight** (the default), **OLED Black**, **Slate**, **Forest**, **Ember** and **Dusk**, each with its own Accent. No light Themes.
+A named, per-Viewer look for the whole app: a full color palette (not just one background color), its own type and its own button and Card rounding. Layout stays the same in every Theme. There are six: **Midnight** (the default), **OLED Black**, **Slate**, **Forest**, **Ember** and **Dusk**, each with its own Accent. No light Themes.
 _Avoid_: Skin, style, mode, layout
 
 **Accent**:
-The one highlight color used for focus, progress and emphasis: Amber, Sky, Coral, Lime or Violet, or the Theme's default.
+The one highlight color used for focus, progress and emphasis. Each Theme has its own default and offers two or three others chosen to suit its palette.
 _Avoid_: Brand color, highlight color
 
 **Accessibility settings** (Redesign):
@@ -184,7 +184,7 @@ The main screen with every Film from all of the Home Server's movie libraries, a
 _Avoid_: Movies, film library
 
 **Ratings**:
-A Title's IMDb and Rotten Tomatoes scores in its meta line, with TMDB's score when neither is known.
+A Title's scores in its meta line, always in the same order: IMDb, then Rotten Tomatoes, or TMDB's alone when neither is known. Each shows its source's mark, and the line is drawn once, never swapped after it appears.
 _Avoid_: Reviews, stars
 
 **Auto-play**:

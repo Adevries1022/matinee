@@ -47,7 +47,7 @@ Everything Matinee does, screen by screen. For installing and first-time setup, 
   - **Away-from-home address:** the phone page asks only for the address.
   - The phone page says "Type the address first." or "Paste the API key first." when something's missing, then "Sent to the TV", with Change what I sent. The TV tests what arrived (Radarr's or Sonarr's status with the key, or Jellyfin for the away address, which must be the same server; https is tried first when no http:// or https:// was typed) and saves it only if it answers. Otherwise it says why, and the phone can send again. An away address the TV can't reach from home can be saved anyway, since some routers don't allow that.
   - Back, Cancel or Done closes the page on the network straight away.
-  - **Viewers on this TV:** everyone in the Household. Shown here decides who appears on Who's watching (the Admin always does; by default, whoever has signed in on this TV). Forget sign-in signs a Viewer out of this TV. Below: Add Viewer and Change Admin PIN (current PIN, new PIN, new PIN again), then two switches: Always ask who's watching, and PIN to switch to the Admin (on by default; when it's off, picking the Admin on Who's watching needs no PIN, though the Admin Area still asks).
+  - **Viewers on this TV:** everyone in the Household. Shown here decides who appears on Who's watching (the Admin always does; by default, whoever has signed in on this TV). Forget sign-in signs a Viewer out of this TV. Below: Add Viewer and Change Admin PIN (current PIN, new PIN, new PIN again), then two switches: Always ask who's watching, and PIN to switch to the Admin (off by default; when it's on, picking the Admin on Who's watching asks for the Admin PIN; the Admin Area always asks).
 
 ### Playback & Home
 Each Viewer's own choices, from the Profile Menu. Themes, Accents, text size and Portrait posters are in Theme & accessibility; the whole TV's services are in the Admin Area.
@@ -65,7 +65,7 @@ The Matinee version and Roku model are at the bottom left.
 ### Servers and sign-ins
 - **Connect** finds servers on your network, takes a typed address, or signs you in with Quick Connect on the server you highlighted or entered.
 - Sign-ins are saved separately for each server. The Admin forgets one in Viewers on this TV.
-- **Who's watching?** shows the Viewers the Admin picks, with a lock on the Admin (switching to them needs the Admin PIN, unless the Admin turned off PIN to switch to the Admin), then **Add Viewer**: the new Viewer enters the code shown in Quick Connect on their phone, once (or uses a username and password). It opens at start when more than one Viewer is shown, or every time if the Admin turned on "Always ask who's watching".
+- **Who's watching?** shows the Viewers the Admin picks, with a lock on the Admin if they turned on PIN to switch to the Admin (then switching to them needs the Admin PIN), then **Add Viewer**: the new Viewer enters the code shown in Quick Connect on their phone, once (or uses a username and password). It opens at start when more than one Viewer is shown, or every time if the Admin turned on "Always ask who's watching".
 - An **away address** belongs to one server and is tried at start when that server's main address doesn't answer.
 - After an Administrator first signs in to a server, an optional step offers to set up the other services, then they choose the Admin PIN.
 
