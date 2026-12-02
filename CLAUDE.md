@@ -1,6 +1,6 @@
 # Matinee
 
-A Roku app (SceneGraph + BrighterScript, compiled to BrightScript) for Jellyfin, with Seerr requests. It's tested on a TCL 55R655 Roku TV ("Living Room"), but it's meant for other households' Roku TVs too, including entry-level ones, so keep motion and image sizes light.
+A Roku app (SceneGraph + BrighterScript, compiled to BrightScript) for Jellyfin, with Seerr requests. It's tested on a TCL 55R655 Roku TV ("Living Room"), but it's meant for other households' Roku TVs too, including entry-level ones, so keep image sizes light, and let motion scale with the TV: full motion where the TV can carry it, a lighter set on entry-level TVs, none with Reduced motion.
 
 ## Read first
 - `CONTEXT.md`: the glossary. Use its terms (Card, Focused, Hero, Row, Theme, Layout Add-on, Trailer Preview, etc.) in code, comments and conversation.

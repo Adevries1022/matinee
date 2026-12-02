@@ -291,6 +291,10 @@ _Avoid_: Requests screen, Explore, Discover grid
 What an Explore chip on Discover opens: a Hero for the Focused title and Rows for one streaming service, genre, studio, network, decade or language, each Row ending in See all.
 _Avoid_: Discover screen, category page
 
+**Brand Tile**:
+A streaming service, network or studio in Discover's Explore Rows, shown by its own logo the way a TV's home screen shows apps. It opens that Discover category. When there's no logo, the name shows instead.
+_Avoid_: Logo (that's a Title's), Card (that's a Title), chip, pill
+
 **See all**:
 The last Card of a Discover Row: it opens every Title of that Row as a poster grid, loading 20 more as you move down, with a Popular, Newest or Top rated sort where Seerr can sort that list.
 _Avoid_: View all, More
