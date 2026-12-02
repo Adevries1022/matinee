@@ -4,9 +4,32 @@
 ' come from Seerr while the User is signed in to it. TMDB's score is the
 ' fallback when neither is known. Answers are kept for the screen's life.
 ' The screen calls ratingsInit() and defines ratingsArrived(key).
+'
+' The scores are shown once: while Seerr is asked, ratingParts() gives
+' nothing, and ratingsArrived(key) comes when Seerr answers or after 1.5
+' seconds, whichever is first. An answer after that is dropped, so a score
+' never changes source once it's on screen.
 
 sub ratingsInit()
     m.ratings = {}
+    m.ratingsWait = m.top.CreateChild("Timer")
+    m.ratingsWait.duration = 1.5
+    m.ratingsWait.repeat = false
+    m.ratingsWait.observeField("fire", "onRatingsWait")
+end sub
+
+' Seerr took too long: show what is known now.
+sub onRatingsWait()
+    for each key in m.ratings
+        r = m.ratings[key]
+        if r.pending then ratingsDone(r)
+    end for
+end sub
+
+sub ratingsDone(r as object)
+    r.pending = false
+    r.closed = true
+    ratingsArrived(r.key)
 end sub
 
 ' kind: "movie" or "tv". critic: Jellyfin's CriticRating, or 0. score:
@@ -20,11 +43,13 @@ function ratingsFor(kind as string, tmdbId as string, critic as integer, score a
         if r.rt = "" and critic > 0 then r.rt = critic.ToStr() + "%"
         return r
     end if
-    r = { key: key, imdb: "", rt: "", tmdb: oneDecimal(score), triedPlain: false }
+    r = { key: key, imdb: "", rt: "", tmdb: oneDecimal(score), triedPlain: false, pending: false, closed: false }
     if critic > 0 then r.rt = critic.ToStr() + "%"
     if tmdbId = "" then return r
     m.ratings[key] = r
     if m.global.seerrState = "ready"
+        r.pending = true
+        m.ratingsWait.control = "start"
         if kind = "movie"
             seerrRequest("/movie/" + tmdbId + "/ratingscombined", {}, "onRatings", "GET", invalid, key)
         else
@@ -46,16 +71,23 @@ sub onRatings(event as object)
     key = safeStr(res.tag)
     if not m.ratings.DoesExist(key) then return
     r = m.ratings[key]
+    ' Too late: the line is already drawn.
+    if r.closed then return
     if not res.ok
         ' Seerr versions without the combined endpoint: Rotten Tomatoes only.
         if res.code = 404 and Left(key, 6) = "movie:" and not r.triedPlain and r.rt = ""
             r.triedPlain = true
             seerrRequest("/movie/" + Mid(key, 7) + "/ratings", {}, "onRatings", "GET", invalid, key)
+            return
         end if
+        ratingsDone(r)
         return
     end if
     d = res.data
-    if not isValid(d) then return
+    if not isValid(d)
+        ratingsDone(r)
+        return
+    end if
     ' /ratings answers with the Rotten Tomatoes rating itself;
     ' /ratingscombined with { rt, imdb }.
     rt = invalid
@@ -73,7 +105,7 @@ sub onRatings(event as object)
             if n > 0 then r.rt = n.ToStr() + "%"
         end if
     end if
-    ratingsArrived(key)
+    ratingsDone(r)
 end sub
 
 ' The scores as makeMeta parts: IMDb, then Rotten Tomatoes, or TMDB alone.
@@ -81,6 +113,7 @@ function ratingParts(r as object) as object
     t = th()
     parts = []
     if r = invalid then return parts
+    if r.pending then return parts
     if r.imdb <> "" then parts.Push({ text: r.imdb, badge: "IMDb", badgeBg: t.warn })
     if r.rt <> "" then parts.Push({ text: r.rt, icon: "tomato", iconColor: t.error })
     if parts.Count() = 0 and r.tmdb <> "" then parts.Push({ text: r.tmdb, badge: "TMDB", badgeBg: t.info })
