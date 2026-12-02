@@ -80,6 +80,8 @@ end sub
 ' Start over from page 1 with the current query.
 sub reload()
     m.gen = m.gen + 1
+    ' A page still on its way belongs to the old query and will be dropped.
+    m.loading = false
     m.page = 0
     m.totalPages = 1
     m.seen = {}
