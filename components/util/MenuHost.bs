@@ -1,5 +1,5 @@
-' Shared Header menu handling for the main screens (Home, Search, Films and
-' Shows). A screen calls setupMenu(key) in init and defines
+' Shared Header menu handling for the main screens (Home, Search, Films,
+' Shows and Discover). Needs Requests.bs in the same component. A screen calls setupMenu(key) in init and defines
 ' restoreContentFocus() to put focus back on its content. Up from the top
 ' of the content opens the Header menu; so does Back on Home, and a second
 ' Back exits. The profile button opens the Profile Menu over the screen.
@@ -9,15 +9,22 @@ sub setupMenu(currentKey as string, parent = invalid as dynamic)
     m.menu = CreateObject("roSGNode", "HeaderMenu")
     m.menu.currentKey = currentKey
     m.menu.items = menuItems()
+    m.menuSig = ""
+    for each it in m.menu.items
+        m.menuSig = m.menuSig + it.key + ","
+    end for
     m.menu.observeField("chosen", "onMenuChosen")
     m.menu.observeField("closeRequested", "onMenuClose")
     if parent = invalid then parent = m.top
     parent.appendChild(m.menu)
     m.profileMenu = invalid
     m.global.observeField("views", "onMenuSourcesChanged")
+    m.global.observeField("seerrState", "onMenuSourcesChanged")
+    m.global.observeField("seerrPerms", "onMenuSourcesChanged")
 end sub
 
-' Home, Search, then Films and Shows when the Home Server has them.
+' Home, Search, then Films and Shows when the Home Server has them, then
+' Discover, except for Child Viewers.
 function menuItems() as object
     items = [{ key: "home", label: "Home", icon: "" }, { key: "search", label: "Search", icon: "search" }]
     hasShows = false
@@ -31,13 +38,22 @@ function menuItems() as object
     end if
     if hasMovies then items.Push({ key: "movies", label: "Films", icon: "" })
     if hasShows then items.Push({ key: "series", label: "Shows", icon: "" })
+    if discoverInMenu() then items.Push({ key: "discover", label: "Discover", icon: "" })
     return items
+end function
+
+' Discover is for everyone who can make Requests. A Child Viewer (signed in
+' to Seerr without permission to request) doesn't get it. Without Seerr, or
+' signed out of it, Discover stays and says what's missing.
+function discoverInMenu() as boolean
+    if m.global.seerrState <> "ready" then return true
+    return seerrCanRequest(safeInt(m.global.seerrPerms))
 end function
 
 ' The Profile Menu's places. On its way lists the Viewer's own Requests
 ' (Home has the same Row); the Admin Area is for this TV's Admin only, with
 ' how many Requests wait for Approval. The Watchlist is a Row on Home and a filter on
-' Films and Shows; Discover is on Search.
+' Films and Shows; Discover is a main screen of its own.
 function profileMenuItems() as object
     name = m.global.userName
     items = []
@@ -58,7 +74,15 @@ end function
 
 sub onMenuSourcesChanged()
     if m.menu = invalid then return
-    m.menu.items = menuItems()
+    items = menuItems()
+    ' Only redraw when the pills change: Seerr's state changes often.
+    sig = ""
+    for each it in items
+        sig = sig + it.key + ","
+    end for
+    if sig = m.menuSig then return
+    m.menuSig = sig
+    m.menu.items = items
     m.menu.currentKey = m.menuKey
 end sub
 

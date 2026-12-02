@@ -13,6 +13,12 @@ function seerrCanManage(perms as integer) as boolean
     return (perms and (2 + 16)) <> 0
 end function
 
+' Can make Requests at all (REQUEST 32, REQUEST_MOVIE 262144 or REQUEST_TV
+' 524288). A Child Viewer's Seerr account has none of these.
+function seerrCanRequest(perms as integer) as boolean
+    return (perms and (2 + 32 + 262144 + 524288)) <> 0
+end function
+
 ' Can pick the server, quality profile and folder for a Request.
 function seerrCanAdvanced(perms as integer) as boolean
     return (perms and (2 + 16 + 8192)) <> 0

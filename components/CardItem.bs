@@ -17,6 +17,7 @@ sub init()
     m.below = m.top.findNode("below")
     m.belowTitle = m.top.findNode("belowTitle")
     m.belowText = m.top.findNode("belowText")
+    m.rank = m.top.findNode("rank")
     m.poster.observeField("loadStatus", "onPosterStatus")
 
     t = th()
@@ -55,7 +56,20 @@ sub init()
     m.belowTitle.color = t.text
     m.belowText.font = makeFont(18)
     m.belowText.color = t.muted
+    m.rankW = t.rankW
+    m.rank.font = makeFont(t.rankSize, "display")
+    m.rank.color = t.faint
+    m.rank.opacity = 0.55
+    ' How far a ranked Card sits right of its cell's edge.
+    m.offX = 0
 end sub
+
+' Chips have no artwork: a Browse by mood chip, an Explore chip on Discover
+' and the See all Card at the end of a Discover Row show their name alone.
+function isChip(c as object) as boolean
+    k = c.itemType
+    return k = "mood" or k = "seeall" or Left(k, 8) = "explore-"
+end function
 
 sub showContent()
     c = m.top.itemContent
@@ -79,8 +93,8 @@ sub showContent()
         m.poster.uri = c.HDPosterUrl
     end if
     m.fallback.text = c.heading
-    ' A Browse by mood chip is its name alone, in full-strength text.
-    if c.itemType = "mood"
+    ' A chip is its name alone, in full-strength text.
+    if isChip(c)
         m.fallback.color = m.textColor
         m.fallback.font = m.moodFont
     else
@@ -105,7 +119,17 @@ sub layout()
     w = c.cardW
     h = c.cardH
     if w = invalid or h = invalid or w = 0 or h = 0 then return
-    m.card.translation = [m.padX, m.padY]
+    m.offX = 0
+    ranked = c.rank > 0
+    m.rank.visible = ranked
+    if ranked
+        m.offX = m.rankW
+        m.rank.text = c.rank.ToStr()
+        m.rank.translation = [m.padX - 30, m.padY]
+        m.rank.width = m.rankW + 10
+        m.rank.height = h + 24
+    end if
+    m.card.translation = [m.padX + m.offX, m.padY]
     m.w = w
     m.h = h
     m.placeholder.width = w
@@ -129,8 +153,8 @@ sub layout()
         m.belowText.translation = [0, 40]
         m.belowText.width = w
     end if
-    ' A mood chip has no artwork: its name is the centred fallback label.
-    showCap = landscape and c.heading <> "" and not c.textBelow and c.itemType <> "mood"
+    ' A chip has no artwork: its name is the centred fallback label.
+    showCap = landscape and c.heading <> "" and not c.textBelow and not isChip(c)
     ' Episode Cards show watched episodes as a full bar, like the board.
     fullBar = c.textBelow and c.played
     showTrack = (c.progress > 0.01 and c.progress < 0.97) or fullBar
@@ -203,7 +227,7 @@ sub updateFocus()
     ' The 4 px ring hugs the grown Card.
     ox = gx + 4
     oy = gy + 4
-    m.ring.translation = [m.padX - ox, m.padY - oy]
+    m.ring.translation = [m.padX + m.offX - ox, m.padY - oy]
     m.ring.width = m.w + ox * 2
     m.ring.height = m.h + oy * 2
 end sub

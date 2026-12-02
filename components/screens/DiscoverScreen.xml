@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Discover (the Discover tab board): the Header menu, a Films | Shows
+     switch, a rotating Hero with Request and Details, then Rows of Titles
+     that aren't on the Home Server and Explore Rows that open Discover
+     categories. Without Seerr it says what's missing. -->
+<component name="DiscoverScreen" extends="Group">
+  <interface>
+    <field id="begin" type="boolean" onChange="onBegin" />
+    <field id="refresh" type="boolean" alwaysNotify="true" onChange="onRefresh" />
+    <field id="navigate" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="DiscoverScreen.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/DiscoverHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Admin.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
+  <children>
+    <Group id="heroLayer" />
+    <RowList
+      id="rows"
+      itemComponentName="CardItem"
+      numRows="3"
+      drawFocusFeedback="false"
+      vertFocusAnimationStyle="fixedFocus"
+      rowFocusAnimationStyle="floatingFocus"
+      showRowLabel="[true]"
+      visible="false" />
+    <Group id="layer" />
+    <Group id="empty" visible="false" />
+    <Group id="sink" focusable="true" />
+    <Timer id="spotTimer" repeat="true" />
+  </children>
+</component>

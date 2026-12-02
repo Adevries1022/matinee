@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- The Header menu: the row at the top of Home, Search, Films and Shows. -->
+<!-- The Header menu: the row at the top of Home, Search, Films, Shows and Discover. -->
 <component name="HeaderMenu" extends="Group">
   <interface>
     <!-- items: [{ key, label, icon }], drawn left to right after the mark. -->

@@ -1,10 +1,13 @@
-' The Hero and Rows of a Discover category (one streaming service or
-' genre, opened from Search). A Hero shows the Focused title; each Row is
-' one Seerr query. OK on a title opens its Request Details (or its Detail
-' when it's on the server).
-' The screen has m.heroLayer and m.rows nodes, calls discoverInit(), then
-' fetchRows(defs) with defs of { title, path, query, mediaType }, and
-' defines noRows().
+' The Hero and Rows of the Discover tab and its categories. A Hero shows
+' the Focused title; each Row is one Seerr query (or Cards the screen made).
+' Only Titles not fully on the Home Server show: Arriving ones carry an
+' On its way badge, Shows partly here Some seasons. A Row can end in a See
+' all Card (a poster grid of the same query). OK on a title opens its
+' Request Details; OK on an Explore chip opens its Discover category.
+' The screen has m.heroLayer and m.rows nodes, sets m.heroShift (how far
+' down the Hero sits) if it needs to, calls discoverInit(), then
+' fetchRows(defs) with defs made by addRow() (or { title, kind: "cards",
+' cards }), and defines noRows() and rowsBuilt().
 
 sub discoverInit()
     m.gen = 0
@@ -13,6 +16,12 @@ sub discoverInit()
     m.eyebrowPrefix = ""
     ' Rows with fewer titles than this are left out, and no title repeats.
     m.minRow = 6
+    if m.heroShift = invalid then m.heroShift = 0
+    ' What See all Cards and Explore chips open, by their itemId.
+    m.seeAll = []
+    m.exploreCats = []
+    m.queue = []
+    m.inFlight = 0
     ratingsInit()
     buildHero()
     styleRows()
@@ -53,26 +62,26 @@ sub buildHero()
 
     x = t.leftPad
     m.heroEyebrow = makeLabel(layer, "", 18, "semibold", t.accent)
-    m.heroEyebrow.translation = [x, 196]
+    m.heroEyebrow.translation = [x, 196 + m.heroShift]
     m.heroEyebrow.height = 22
     m.heroEyebrow.vertAlign = "center"
     m.heroTitle = makeLabel(layer, "", 88, "display", t.text)
-    m.heroTitle.translation = [x, 228]
+    m.heroTitle.translation = [x, 228 + m.heroShift]
     ' Discover has no Hero buttons, so long titles can run to the right edge.
     m.heroTitle.width = 1600
     m.heroTitle.height = 116
     m.heroTitle.vertAlign = "center"
     m.heroMetaHost = layer.CreateChild("Group")
-    m.heroMetaHost.translation = [x, 360]
+    m.heroMetaHost.translation = [x, 360 + m.heroShift]
     m.heroBlurb = makeLabel(layer, "", 26, "regular", t.soft)
-    m.heroBlurb.translation = [x, 410]
+    m.heroBlurb.translation = [x, 410 + m.heroShift]
     m.heroBlurb.width = 860
     m.heroBlurb.wrap = true
     m.heroBlurb.maxLines = 2
     m.heroBlurb.lineSpacing = 8
     ' What OK does.
     m.heroNote = makeLabel(layer, "", 22, "semibold", t.muted)
-    m.heroNote.translation = [x, 520]
+    m.heroNote.translation = [x, 520 + m.heroShift]
     m.heroNote.width = 1400
 
     m.heroTimer = layer.CreateChild("Timer")
@@ -179,37 +188,114 @@ sub styleRows()
     m.rows.rowLabelFont = makeFont(26, "semibold")
 end sub
 
-' A Seerr title as a backdrop Card for Discover's Rows.
-function discoverContent(r as object, mediaType = "" as string) as object
+' A Seerr title as a backdrop Card for Discover's Rows, or a poster Card.
+function discoverContent(r as object, mediaType = "" as string, poster = false as boolean) as object
     if safeStr(r.mediaType) = "" and mediaType <> "" then r.mediaType = mediaType
     c = seerrToContent(r)
     url = tmdbImage(r.backdropPath, "w780")
     if url = "" then url = tmdbImage(r.posterPath, "w500")
+    if poster then url = tmdbImage(r.posterPath, "w342")
     c.HDPosterUrl = url
-    if c.backdropUrl = "" then c.backdropUrl = url
-    setCardSize(c, true)
+    if c.backdropUrl = "" then c.backdropUrl = tmdbImage(r.backdropPath, "w780")
+    setCardSize(c, not poster)
     return c
 end function
 
+' Whether a Seerr title belongs in Discover: not all on the Home Server and
+' not blocklisted. Sets its badge: On its way (requested or downloading) or
+' Some seasons (a Show partly on the server).
+function discoverKeep(c as object) as boolean
+    s = c.requestStatus
+    if s = 5 or s = 6 then return false
+    c.badge = ""
+    if s = 2 or s = 3 then c.badge = "On its way"
+    if s = 4 then c.badge = "Some seasons"
+    return true
+end function
+
+' Coming soon: "Out 12 Dec" under the title, and a badge when it's on the
+' Viewer's Watchlist (Remind me).
+sub soonCard(c as object, r as object)
+    day = safeStr(r.releaseDate)
+    if day = "" then day = safeStr(r.firstAirDate)
+    if Len(day) >= 10
+        months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        mo = Val(Mid(day, 6, 2))
+        if mo >= 1 and mo <= 12 then c.subtitle = "Out " + Val(Mid(day, 9, 2)).ToStr() + " " + months[mo - 1] + " " + Left(day, 4)
+    end if
+    if c.badge = "" and seerrListed(c.tmdbId, Mid(c.itemType, 7)) then c.badge = "On your Watchlist"
+end sub
+
+' A Row of a Seerr discover list. extra is merged over base; opts may hold
+' pages (how many pages of 20 to read), only ("movie" or "tv", for mixed
+' lists), rank (number the first 10 and use posters), seeAll (end with a
+' See all Card), soon (show each release date, and On your Watchlist) and path (in place of /discover/movies or /discover/tv).
+function addRow(defs as object, title as string, mediaType as string, base as object, extra as object, opts = {} as object) as object
+    q = {}
+    q.Append(base)
+    q.Append(extra)
+    path = "/discover/movies"
+    if mediaType = "tv" then path = "/discover/tv"
+    if isValid(opts.path) then path = opts.path
+    pages = 1
+    if isValid(opts.pages) then pages = opts.pages
+    d = { title: title, kind: "query", path: path, query: q, mediaType: mediaType, pages: pages, only: safeStr(opts.only), rank: isTrue(opts.rank), seeAll: isTrue(opts.seeAll), soon: isTrue(opts.soon), firstPage: 1 }
+    if isValid(opts.firstPage) then d.firstPage = opts.firstPage
+    defs.Push(d)
+    return d
+end function
+
+' Every Row's pages are asked for at most t.discFetchMax at a time, top
+' Rows first, so an entry-level Roku isn't flooded.
 sub fetchRows(defs as object)
     m.gen = m.gen + 1
     m.rowDefs = defs
     m.rowResults = []
-    for i = 0 to defs.Count() - 1
-        m.rowResults.Push(invalid)
-    end for
-    m.pending = defs.Count()
+    m.queue = []
+    m.inFlight = 0
+    m.pending = 0
     for i = 0 to defs.Count() - 1
         d = defs[i]
-        seerrRequest(d.path, d.query, "onRowData", "GET", invalid, m.gen * 1000 + i)
+        if d.kind = "query"
+            pages = []
+            for p = 0 to d.pages - 1
+                pages.Push(invalid)
+                q = {}
+                q.Append(d.query)
+                q["page"] = (d.firstPage + p).ToStr()
+                m.queue.Push({ path: d.path, query: q, tag: m.gen * 100000 + i * 100 + p })
+                m.pending = m.pending + 1
+            end for
+            m.rowResults.Push(pages)
+        else
+            d.rank = false
+            d.seeAll = false
+            m.rowResults.Push(invalid)
+        end if
     end for
+    if m.pending = 0
+        buildRows()
+        return
+    end if
+    pumpQueue()
+end sub
+
+sub pumpQueue()
+    limit = th().discFetchMax
+    while m.inFlight < limit and m.queue.Count() > 0
+        job = m.queue.Shift()
+        m.inFlight = m.inFlight + 1
+        seerrRequest(job.path, job.query, "onRowData", "GET", invalid, job.tag)
+    end while
 end sub
 
 sub onRowData(event as object)
     res = event.getData()
     tag = res.tag
-    if tag \ 1000 <> m.gen then return
-    i = tag mod 1000
+    if tag \ 100000 <> m.gen then return
+    m.inFlight = m.inFlight - 1
+    i = (tag mod 100000) \ 100
+    p = tag mod 100
     d = m.rowDefs[i]
     items = []
     if res.ok and isValid(res.data)
@@ -217,7 +303,13 @@ sub onRowData(event as object)
             for each r in res.data.results
                 mt = safeStr(r.mediaType)
                 if mt = "" then mt = d.mediaType
-                if mt = "movie" or mt = "tv" then items.Push(discoverContent(r, mt))
+                if (mt = "movie" or mt = "tv") and (d.only = "" or d.only = mt)
+                    c = discoverContent(r, mt, d.rank)
+                    if discoverKeep(c)
+                        if d.soon then soonCard(c, r)
+                        items.Push(c)
+                    end if
+                end if
             end for
         end if
     else if res.code = 401 or res.code = 403
@@ -225,10 +317,25 @@ sub onRowData(event as object)
     else
         print "[Matinee] discover: "; d.title; " failed, HTTP "; res.code
     end if
-    m.rowResults[i] = items
+    m.rowResults[i][p] = items
     m.pending = m.pending - 1
-    if m.pending <= 0 then buildRows()
+    if m.pending <= 0
+        buildRows()
+    else
+        pumpQueue()
+    end if
 end sub
+
+' A Row's Cards: its pages in order, or the Cards the screen gave it.
+function rowCards(i as integer) as object
+    d = m.rowDefs[i]
+    if d.kind <> "query" then return d.cards
+    out = []
+    for each pg in m.rowResults[i]
+        if pg <> invalid then out.Append(pg)
+    end for
+    return out
+end function
 
 sub buildRows()
     t = th()
@@ -236,34 +343,51 @@ sub buildRows()
     sizes = []
     heights = []
     seen = {}
+    m.seeAll = []
     for i = 0 to m.rowDefs.Count() - 1
-        items = m.rowResults[i]
         d = m.rowDefs[i]
-        if items <> invalid
+        items = rowCards(i)
+        if d.kind = "query"
             fresh = []
             for each c in items
                 if not seen.DoesExist(c.itemType + c.tmdbId) then fresh.Push(c)
             end for
-            if fresh.Count() >= m.minRow
-                for each c in fresh
+            if d.rank and fresh.Count() > 10 then fresh = sliceCards(fresh, 10)
+            enough = fresh.Count() >= m.minRow
+            if d.rank then enough = fresh.Count() >= 3
+            if enough
+                for j = 0 to fresh.Count() - 1
+                    c = fresh[j]
                     seen[c.itemType + c.tmdbId] = true
+                    if d.rank then c.rank = j + 1
                 end for
             end if
             items = fresh
+            if not enough then items = []
         end if
-        if items <> invalid
-            if items.Count() >= m.minRow and items.Count() > 0
-                row = root.CreateChild("ContentNode")
-                row.title = d.title
-                for each c in items
-                    c.rowTitle = d.title
-                    row.appendChild(c)
-                end for
-                cw = items[0].cardW
-                ch = items[0].cardH
-                sizes.Push([cw + t.cellPadX * 2, ch + t.cellPadY * 2])
-                heights.Push(ch + t.cellPadY * 2 + 56)
+        if items <> invalid and items.Count() > 0
+            row = root.CreateChild("ContentNode")
+            row.title = d.title
+            for each c in items
+                c.rowTitle = d.title
+                row.appendChild(c)
+            end for
+            if d.seeAll and d.kind = "query"
+                more = newContent()
+                more.itemType = "seeall"
+                more.itemId = m.seeAll.Count().ToStr()
+                more.heading = "See all"
+                more.title = "See all"
+                more.cardW = items[0].cardH
+                more.cardH = items[0].cardH
+                row.appendChild(more)
+                m.seeAll.Push({ title: d.title, path: d.path, query: d.query, mediaType: d.mediaType, only: d.only })
             end if
+            cw = items[0].cardW
+            ch = items[0].cardH
+            if d.rank then cw = cw + t.rankW
+            sizes.Push([cw + t.cellPadX * 2, ch + t.cellPadY * 2])
+            heights.Push(ch + t.cellPadY * 2 + 56)
         end if
     end for
 
@@ -277,21 +401,59 @@ sub buildRows()
     m.rows.rowHeights = heights
     m.rows.content = root
     m.rows.visible = true
-    if m.top.isInFocusChain() then m.rows.setFocus(true)
-    heroShow(root.getChild(0).getChild(0), true)
+    first = invalid
+    for r = 0 to root.getChildCount() - 1
+        c = root.getChild(r).getChild(0)
+        if c <> invalid and Left(c.itemType, 6) = "seerr-"
+            first = c
+            exit for
+        end if
+    end for
+    rowsBuilt(first)
 end sub
+
+function sliceCards(list as object, n as integer) as object
+    out = []
+    for i = 0 to n - 1
+        out.Push(list[i])
+    end for
+    return out
+end function
+
+' An Explore chip (a streaming service, genre, studio, network, decade or
+' language) for a cards Row; cat is the Discover category it opens.
+function exploreChip(text as string, cat as object) as object
+    t = th()
+    c = newContent()
+    c.itemType = "explore-" + safeStr(cat.kind)
+    c.itemId = m.exploreCats.Count().ToStr()
+    c.heading = text
+    c.title = text
+    c.cardW = t.exploreW
+    c.cardH = t.exploreH
+    m.exploreCats.Push(cat)
+    return c
+end function
 
 ' ---------- Choosing ----------
 
 sub onItemFocused(event as object)
     c = cardAt(event.getData())
-    if c <> invalid then heroShow(c)
+    if c <> invalid and Left(c.itemType, 6) = "seerr-" then heroShow(c)
 end sub
 
 sub onItemSelected(event as object)
     c = cardAt(event.getData())
     if c = invalid then return
-    if Left(c.itemType, 6) = "seerr-" then m.top.navigate = seerrNav(c)
+    if c.itemType = "seeall"
+        src = m.seeAll[safeInt(c.itemId)]
+        if src <> invalid then m.top.navigate = { action: "discoverGrid", source: src }
+    else if Left(c.itemType, 8) = "explore-"
+        cat = m.exploreCats[safeInt(c.itemId)]
+        if cat <> invalid then m.top.navigate = { action: "discoverCategory", category: cat }
+    else if Left(c.itemType, 6) = "seerr-"
+        m.top.navigate = seerrNav(c)
+    end if
 end sub
 
 function cardAt(idx as dynamic) as object
@@ -336,15 +498,6 @@ function serviceGenreRows() as object
     ]
 end function
 
-sub addRow(defs as object, title as string, mediaType as string, base as object, extra as object)
-    q = { "page": "1" }
-    q.Append(base)
-    q.Append(extra)
-    path = "/discover/movies"
-    if mediaType = "tv" then path = "/discover/tv"
-    defs.Push({ title: title, path: path, query: q, mediaType: mediaType })
-end sub
-
 ' "2026-11-22", days from today.
 function isoDay(days as integer) as string
     d = CreateObject("roDateTime")
@@ -387,6 +540,16 @@ function decadeQuery(mediaType as string, fromYear as string, toYear as string) 
     q[dateKey(mediaType) + "Gte"] = fromYear + "-01-01"
     q[dateKey(mediaType) + "Lte"] = toYear + "-12-31"
     return q
+end function
+
+' Highly scored by many people.
+function acclaimedQuery() as object
+    return { "sortBy": "popularity.desc", "voteAverageGte": "7.5", "voteCountGte": "2000" }
+end function
+
+' Highly scored by fewer people: good titles that slipped past.
+function gemsQuery() as object
+    return { "sortBy": "vote_average.desc", "voteAverageGte": "7.4", "voteCountGte": "120", "voteCountLte": "900" }
 end function
 
 ' Well loved and from before 1990.

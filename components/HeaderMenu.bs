@@ -1,4 +1,4 @@
-' The Header menu: the Matinee mark, then Home, Search, Films and Shows as
+' The Header menu: the Matinee mark, then Home, Search, Films, Shows and Discover as
 ' pills, with the profile button at the right (it opens the Profile Menu).
 ' The current screen's pill has a soft glass fill; while the Header menu has
 ' focus, the Focused pill turns solid. For people who can approve, the

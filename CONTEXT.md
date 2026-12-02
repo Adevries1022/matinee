@@ -130,7 +130,7 @@ _Avoid_: Poster mode, layout
 ### Getting around
 
 **Header menu**:
-The row at the top of the main screens: the Matinee mark, then Home, Search, Films and Shows, with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so Discover, My List, My requests (now On its way), Activity and Settings (now Playback & Home) are no longer main screens.
+The row at the top of the main screens: the Matinee mark, then Home, Search, Films, Shows and Discover (not for Child Viewers), with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so My List, My requests (now On its way), Activity and Settings (now Playback & Home) are no longer main screens.
 _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 
 **Focused**:
@@ -284,8 +284,16 @@ A Viewer asking Seerr to add a Requestable Film, or some or all seasons of a Sho
 _Avoid_: Order, download, add
 
 **Discover**:
-The Rows Search shows before anything is typed, for browsing Titles to Request: trending, popular and coming-soon Titles, then pills for streaming services and genres. Each pill opens a Discover category: a Hero and Rows of popular, new and top rated Titles (a genre adds coming soon). Typing narrows Search down as usual. Child Viewers, and everyone while Seerr is down, don't see these Rows.
-_Avoid_: Requests screen, Explore, Discover grid, Discover screen
+The main screen for browsing Titles that aren't on the Home Server yet, to Request them. A Films | Shows switch (each Viewer's last choice is kept), a Hero rotating through the Top 10 with Request and Details, then Rows: On its way (while the Viewer has Requests in flight), Top 10 to request this week, Trending, Popular, Coming soon, Top rated, Critically acclaimed and Hidden gems, each ending in See all. Then Explore Rows: Streaming services, Genres, Studios (Films) or Networks (Shows), Decades and Languages, each opening a Discover category. Arriving Titles carry an On its way badge and Shows partly on the server Some seasons; Titles all on the server are left out. Child Viewers don't get it; without Seerr it says what's missing (Set up Seerr, Sign in, or Try again). Search, before anything is typed, keeps a light version: Trending to request and Coming soon.
+_Avoid_: Requests screen, Explore, Discover grid
+
+**Discover category**:
+What an Explore chip on Discover opens: a Hero for the Focused title and Rows for one streaming service, genre, studio, network, decade or language, each Row ending in See all.
+_Avoid_: Discover screen, category page
+
+**See all**:
+The last Card of a Discover Row: it opens every Title of that Row as a poster grid, loading 20 more as you move down, with a Popular, Newest or Top rated sort where Seerr can sort that list.
+_Avoid_: View all, More
 
 **Request Details**:
 The screen for one Requestable or Arriving Title, laid out like Detail: Request in place of Play (it opens the Request Sheet), season pills for Shows, the Request Status once it's requested, Watch when part of it is on the Home Server, Report a problem, More in this collection for a Film in a collection, and More like this. Titles that are all on the Home Server open their Detail instead.

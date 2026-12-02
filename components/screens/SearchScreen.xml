@@ -14,7 +14,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
-  <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
   <children>
     <Group id="layer" />
     <!-- Takes the Roku voice remote's dictation while the query bar is Focused. -->

@@ -1,0 +1,504 @@
+' Discover: browsing Titles that aren't on the Home Server yet, to Request
+' them. Under the Header menu, a Films | Shows switch (each Viewer's last
+' choice is kept), then a Hero that rotates through the Top 10 with Request
+' and Details. Below, Rows (from DiscoverHost.bs): On its way (the Viewer's
+' own Requests, while there are any), Top 10 to request this week,
+' Trending, Popular, Coming soon, Top rated, Critically acclaimed and
+' Hidden gems, each ending in See all, then Explore Rows of chips:
+' Streaming services, Genres, Studios (Films) or Networks (Shows), Decades
+' and Languages, each opening a Discover category.
+' While Focus is on the Rows the Hero shows the Focused title, like a
+' Discover category. Without Seerr the screen says what's missing: Set up
+' Seerr (behind the Admin PIN), Sign in to Seerr, or Try again.
+
+sub init()
+    t = th()
+    m.heroLayer = m.top.findNode("heroLayer")
+    m.rows = m.top.findNode("rows")
+    m.layer = m.top.findNode("layer")
+    m.emptyLayer = m.top.findNode("empty")
+    m.sink = m.top.findNode("sink")
+    m.spotTimer = m.top.findNode("spotTimer")
+    m.spotTimer.duration = t.spotlightSeconds
+    m.spotTimer.observeField("fire", "nextSpot")
+    m.heroShift = t.discHeroShift
+    discoverInit()
+    m.heroNote.visible = false
+
+    m.kind = safeStr(m.global.prefs.discoverKind)
+    if m.kind <> "tv" then m.kind = "movie"
+    sw = m.layer.CreateChild("Group")
+    sw.translation = [t.leftPad, t.discSwitchY]
+    m.switch = makePills(sw, ["Films", "Shows"], kindIndex(), 52, 20)
+    m.swIndex = kindIndex()
+    m.btnGroup = m.layer.CreateChild("Group")
+    m.btnGroup.translation = [t.leftPad, t.discBtnY + m.heroShift]
+    m.btnGroup.visible = false
+    m.btnReq = makeBtn(m.btnGroup, { kind: "primary", icon: "plus", text: "Request", padX: 40, h: 64, size: 22, iconSize: 24 })
+    m.btnDet = makeBtn(m.btnGroup, { kind: "secondary", icon: "info", text: "Details", h: 64, size: 22, iconSize: 24 })
+    m.btnIndex = 0
+    buildEmpty()
+
+    m.zone = "hero"
+    m.spot = []
+    m.spotIndex = 0
+    m.state = ""
+    m.begun = false
+    m.loadGen = 0
+    m.region = "US"
+    setupMenu("discover")
+    m.top.observeField("focusedChild", "onFocusChanged")
+    m.global.observeField("seerrState", "onSeerrChanged")
+end sub
+
+function kindIndex() as integer
+    if m.kind = "tv" then return 1
+    return 0
+end function
+
+sub onBegin()
+    m.begun = true
+    decide()
+end sub
+
+sub onRefresh()
+    restoreContentFocus()
+end sub
+
+sub onSeerrChanged()
+    if m.begun then decide()
+end sub
+
+' Ready: browse. Otherwise say what's missing.
+sub decide()
+    st = m.global.seerrState
+    if st = "ready"
+        if m.state = "ready" then return
+        m.state = "ready"
+        showEmptyState("")
+        load()
+        return
+    end if
+    which = "down"
+    if st = "signedOut"
+        which = "signedOut"
+    else if safeStr(m.global.seerrUrl) = "" or readSetting("seerrEnabled", "true") <> "true"
+        which = "missing"
+    end if
+    m.state = which
+    showEmptyState(which)
+end sub
+
+' ---------- Without Seerr ----------
+
+sub buildEmpty()
+    t = th()
+    g = m.emptyLayer
+    m.emptyTitle = makeLabel(g, "", 56, "display", t.text)
+    m.emptyTitle.translation = [260, 330]
+    m.emptyTitle.width = 1400
+    m.emptyTitle.horizAlign = "center"
+    m.emptyBody = makeLabel(g, "", 26, "regular", t.soft)
+    m.emptyBody.translation = [460, 420]
+    m.emptyBody.width = 1000
+    m.emptyBody.horizAlign = "center"
+    m.emptyBody.wrap = true
+    m.emptyBody.maxLines = 3
+    m.emptyBody.lineSpacing = 8
+    m.emptyBtnHost = g.CreateChild("Group")
+    m.emptyBtn = makeBtn(m.emptyBtnHost, { kind: "primary", text: "Try again", padX: 44 })
+    m.emptyFoot = makeLabel(g, "", 20, "regular", t.muted)
+    m.emptyFoot.translation = [260, 664]
+    m.emptyFoot.width = 1400
+    m.emptyFoot.horizAlign = "center"
+    m.emptyAction = invalid
+end sub
+
+' which: "missing", "signedOut", "down", or "" to go back to browsing.
+sub showEmptyState(which as string)
+    showing = which <> ""
+    m.emptyLayer.visible = showing
+    m.heroLayer.visible = not showing
+    m.layer.visible = not showing
+    if not showing then return
+    m.spotTimer.control = "stop"
+    m.rows.visible = false
+    m.rows.content = invalid
+    rs = Chr(8217)
+    if which = "missing"
+        m.emptyTitle.text = "Discover needs Seerr"
+        m.emptyBody.text = "Discover finds Films and Shows that aren" + rs + "t on your Home Server yet, so you can ask for them through Seerr. Seerr isn" + rs + "t set up on this TV."
+        setBtnText(m.emptyBtn, "Set up Seerr")
+        m.emptyFoot.text = "Asks for the Admin PIN, then opens Admin Area " + Chr(8250) + " Services"
+        m.emptyAction = { action: "adminPin", purpose: "services" }
+    else if which = "signedOut"
+        m.emptyTitle.text = "Sign in to Seerr"
+        m.emptyBody.text = "Discover uses your own Seerr account, so what you ask for is in your name."
+        setBtnText(m.emptyBtn, "Sign in to Seerr")
+        m.emptyFoot.text = ""
+        m.emptyAction = { action: "seerrSignIn" }
+    else
+        m.emptyTitle.text = "Can" + rs + "t reach Seerr right now"
+        m.emptyBody.text = "Seerr is set up, but it isn" + rs + "t answering. Your Films and Shows still play as usual."
+        setBtnText(m.emptyBtn, "Try again")
+        m.emptyFoot.text = "Matinee also tries again every minute for a while"
+        m.emptyAction = { action: "seerrChanged" }
+    end if
+    m.emptyBtnHost.translation = [(1920 - m.emptyBtn.w) \ 2, 560]
+    if m.top.isInFocusChain() and not menuIsOpen() then m.sink.setFocus(true)
+    paintBtn(m.emptyBtn, true)
+end sub
+
+' ---------- Loading ----------
+
+sub load()
+    m.loadGen = m.loadGen + 1
+    m.spot = []
+    m.spotTimer.control = "stop"
+    m.btnGroup.visible = false
+    m.rows.visible = false
+    m.eyebrowPrefix = ""
+    heroText("", "Discover", "", "Loading" + Chr(8230))
+    ' Focus waits on the Hero's buttons, which show once the Rows are in.
+    if m.zone = "rows" then m.zone = "hero"
+    if m.top.isInFocusChain() and not menuIsOpen() then m.sink.setFocus(true)
+    paint()
+    seerrRequest("/settings/public", {}, "onSettings", "GET", invalid, m.loadGen)
+end sub
+
+' Seerr's region (for its streaming services), then the services and
+' genres it has and On its way's artwork, all at once.
+sub onSettings(event as object)
+    res = event.getData()
+    if res.tag <> m.loadGen then return
+    settings = invalid
+    if res.ok then settings = res.data
+    m.region = seerrRegion(settings)
+    m.providers = invalid
+    m.genres = invalid
+    ways = m.global.onItsWay
+    if ways = invalid then ways = []
+    n = ways.Count()
+    if n > 8 then n = 8
+    m.wayCards = []
+    for j = 0 to n - 1
+        m.wayCards.Push(invalid)
+    end for
+    m.prepLeft = 2 + n
+    gen = m.loadGen
+    plural = "movies"
+    if m.kind = "tv" then plural = "tv"
+    seerrRequest("/watchproviders/" + plural, { "watchRegion": m.region }, "onPrep", "GET", invalid, { gen: gen, what: "providers" })
+    seerrRequest("/discover/genreslider/" + m.kind, {}, "onPrep", "GET", invalid, { gen: gen, what: "genres" })
+    for j = 0 to n - 1
+        w = ways[j]
+        seerrRequest("/" + w.mediaType + "/" + w.tmdbId.ToStr(), {}, "onPrep", "GET", invalid, { gen: gen, what: "way", j: j, way: w })
+    end for
+end sub
+
+sub onPrep(event as object)
+    res = event.getData()
+    tag = res.tag
+    if tag.gen <> m.loadGen then return
+    if res.ok and isValid(res.data)
+        if tag.what = "providers"
+            m.providers = res.data
+        else if tag.what = "genres"
+            m.genres = res.data
+        else
+            r = res.data
+            r.mediaType = tag.way.mediaType
+            c = discoverContent(r, tag.way.mediaType)
+            c.subtitle = tag.way.label
+            c.badge = ""
+            if isTrue(tag.way.downloading) then c.progress = tag.way.pct
+            m.wayCards[tag.j] = c
+        end if
+    else if res.code = 401 or res.code = 403
+        m.top.navigate = { action: "seerrSignedOut" }
+    end if
+    m.prepLeft = m.prepLeft - 1
+    if m.prepLeft <= 0 then buildDefs()
+end sub
+
+sub buildDefs()
+    mt = m.kind
+    defs = []
+    ways = []
+    for each c in m.wayCards
+        if c <> invalid then ways.Push(c)
+    end for
+    if ways.Count() > 0 then defs.Push({ title: "On its way", kind: "cards", cards: ways })
+    addRow(defs, "Top 10 to request this week", mt, {}, {}, { path: "/discover/trending", pages: 2, only: mt, rank: true })
+    addRow(defs, "Trending", mt, {}, {}, { path: "/discover/trending", pages: 2, firstPage: 3, only: mt, seeAll: true })
+    addRow(defs, "Popular", mt, {}, {}, { seeAll: true })
+    addRow(defs, "Coming soon", mt, {}, {}, { path: "/discover/" + seerrPlural(mt) + "/upcoming", seeAll: true, soon: true })
+    addRow(defs, "Top rated", mt, {}, topQuery(), { seeAll: true })
+    addRow(defs, "Critically acclaimed", mt, {}, acclaimedQuery(), { seeAll: true })
+    addRow(defs, "Hidden gems", mt, {}, gemsQuery(), { seeAll: true })
+    m.exploreCats = []
+    exploreRows(defs)
+    fetchRows(defs)
+end sub
+
+' Seerr's word for a kind in its paths: /discover/movies, /discover/tv.
+function seerrPlural(mt as string) as string
+    if mt = "tv" then return "tv"
+    return "movies"
+end function
+
+' ---------- Explore Rows ----------
+
+sub exploreRows(defs as object)
+    mt = m.kind
+    region = m.region
+    services = []
+    offered = {}
+    if type(m.providers) = "roArray"
+        for each p in m.providers
+            offered[safeInt(p.id).ToStr()] = true
+        end for
+    end if
+    for each sv in serviceList()
+        key = sv.id.ToStr()
+        if offered.Count() = 0 or offered.DoesExist(key)
+            services.Push(exploreChip(sv.name, { kind: "service", id: key, name: sv.name, region: region }))
+        end if
+    end for
+    defs.Push({ title: "Streaming services", kind: "cards", cards: services })
+
+    genres = []
+    list = []
+    if type(m.genres) = "roArray"
+        for each g in m.genres
+            if safeStr(g.name) <> "" then list.Push({ name: safeStr(g.name), id: safeInt(g.id).ToStr() })
+        end for
+    end if
+    list.SortBy("name")
+    for each g in list
+        cat = { kind: "genre", name: g.name, movieId: "", tvId: "", region: region }
+        if mt = "tv"
+            cat.tvId = g.id
+        else
+            cat.movieId = g.id
+        end if
+        genres.Push(exploreChip(g.name, cat))
+    end for
+    defs.Push({ title: "Genres", kind: "cards", cards: genres })
+
+    makers = []
+    if mt = "tv"
+        for each n in networkList()
+            makers.Push(exploreChip(n.name, { kind: "network", name: n.name, mediaType: mt, query: { "network": n.id } }))
+        end for
+        defs.Push({ title: "Networks", kind: "cards", cards: makers })
+    else
+        for each s in studioList()
+            makers.Push(exploreChip(s.name, { kind: "studio", name: s.name, mediaType: mt, query: { "studio": s.id } }))
+        end for
+        defs.Push({ title: "Studios", kind: "cards", cards: makers })
+    end if
+
+    decades = []
+    for each dc in [["2020s", "2020", "2029"], ["2010s", "2010", "2019"], ["2000s", "2000", "2009"], ["1990s", "1990", "1999"], ["1980s", "1980", "1989"], ["1970s", "1970", "1979"], ["Before 1970", "1900", "1969"]]
+        q = {}
+        q[dateKey(mt) + "Gte"] = dc[1] + "-01-01"
+        q[dateKey(mt) + "Lte"] = dc[2] + "-12-31"
+        decades.Push(exploreChip(dc[0], { kind: "decade", name: dc[0], mediaType: mt, query: q }))
+    end for
+    defs.Push({ title: "Decades", kind: "cards", cards: decades })
+
+    langs = []
+    for each lg in languageList()
+        langs.Push(exploreChip(lg.name, { kind: "language", name: lg.name, mediaType: mt, query: lg.query }))
+    end for
+    defs.Push({ title: "Languages", kind: "cards", cards: langs })
+end sub
+
+' ---------- The Hero ----------
+
+' The Rows are in. The Hero rotates through the first five of the Top 10.
+sub rowsBuilt(first as dynamic)
+    m.spot = []
+    root = m.rows.content
+    pick = invalid
+    for r = 0 to root.getChildCount() - 1
+        row = root.getChild(r)
+        c = row.getChild(0)
+        if c <> invalid and c.rank > 0
+            pick = row
+            exit for
+        end if
+    end for
+    if pick = invalid and first <> invalid then pick = first.getParent()
+    if pick <> invalid
+        for i = 0 to pick.getChildCount() - 1
+            c = pick.getChild(i)
+            if Left(c.itemType, 6) = "seerr-" and m.spot.Count() < 5 then m.spot.Push(c)
+        end for
+    end if
+    m.spotIndex = 0
+    if m.spot.Count() = 0 then m.zone = "rows"
+    if m.top.isInFocusChain() and not menuIsOpen()
+        setZone(m.zone)
+    else
+        showSpot()
+    end if
+end sub
+
+sub showSpot()
+    if m.spot.Count() = 0 then return
+    c = m.spot[m.spotIndex]
+    heroShow(c, true)
+    arriving = c.requestStatus = 2 or c.requestStatus = 3
+    m.btnReq.group.visible = not arriving
+    rowBtns([m.btnReq, m.btnDet], 0, 0, 20)
+    if arriving then m.btnIndex = 1
+end sub
+
+sub nextSpot()
+    if m.zone <> "hero" and m.zone <> "switch" then return
+    if m.spot.Count() < 2 then return
+    m.spotIndex = (m.spotIndex + 1) mod m.spot.Count()
+    showSpot()
+    paint()
+end sub
+
+sub pressBtn()
+    if m.spot.Count() = 0 then return
+    c = m.spot[m.spotIndex]
+    m.top.navigate = seerrNav(c, m.btnIndex = 0)
+end sub
+
+' ---------- Focus & keys ----------
+
+' "switch" (Films | Shows), "hero" (Request, Details) or "rows".
+sub setZone(z as string)
+    if z = "hero" and m.spot.Count() = 0 then z = "rows"
+    if z = "rows" and not m.rows.visible then z = "switch"
+    m.zone = z
+    if z = "rows"
+        m.spotTimer.control = "stop"
+        m.btnGroup.visible = false
+        m.heroNote.visible = true
+        m.rows.setFocus(true)
+    else
+        m.heroNote.visible = false
+        m.btnGroup.visible = m.spot.Count() > 0
+        if m.spot.Count() > 0
+            showSpot()
+            m.spotTimer.control = "start"
+        end if
+        m.sink.setFocus(true)
+    end if
+    paint()
+end sub
+
+sub paint()
+    fi = -1
+    if m.zone = "switch" and m.state = "ready" and not menuIsOpen() then fi = m.swIndex
+    selectPill(m.switch, kindIndex(), fi)
+    bi = -1
+    if m.zone = "hero" and not menuIsOpen() then bi = m.btnIndex
+    paintBtns([m.btnReq, m.btnDet], bi)
+end sub
+
+sub restoreContentFocus()
+    if m.state <> "ready"
+        m.sink.setFocus(true)
+        paintBtn(m.emptyBtn, true)
+        return
+    end if
+    setZone(m.zone)
+end sub
+
+sub onFocusChanged()
+    if m.top.hasFocus() then restoreContentFocus()
+end sub
+
+sub chooseKind(index as integer)
+    want = "movie"
+    if index = 1 then want = "tv"
+    if want = m.kind then return
+    m.kind = want
+    p = m.global.prefs
+    p.discoverKind = want
+    m.global.prefs = p
+    savePrefs(p)
+    paint()
+    load()
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press or menuIsOpen() then return false
+    if m.state <> "ready"
+        if key = "OK"
+            if m.emptyAction <> invalid then m.top.navigate = m.emptyAction
+        else if key = "up"
+            paintBtn(m.emptyBtn, false)
+            openMenu()
+        else if key = "back"
+            return false
+        end if
+        return true
+    end if
+    if m.zone = "rows"
+        if key = "up"
+            setZone("hero")
+            if m.zone <> "hero" then setZone("switch")
+            return true
+        else if key = "back"
+            if not rowsBackToTop() then setZone("hero")
+            return true
+        end if
+        return false
+    end if
+    if m.zone = "hero"
+        if key = "left"
+            if m.btnIndex > 0 and m.btnReq.group.visible then m.btnIndex = 0
+        else if key = "right"
+            m.btnIndex = 1
+        else if key = "OK"
+            pressBtn()
+        else if key = "up"
+            m.swIndex = kindIndex()
+            setZone("switch")
+            return true
+        else if key = "down"
+            setZone("rows")
+            return true
+        else if key = "back"
+            return false
+        end if
+        m.spotTimer.control = "stop"
+        m.spotTimer.control = "start"
+        paint()
+        return true
+    end if
+    ' The Films | Shows switch.
+    if key = "left"
+        m.swIndex = 0
+    else if key = "right"
+        m.swIndex = 1
+    else if key = "OK"
+        chooseKind(m.swIndex)
+    else if key = "up"
+        paint()
+        selectPill(m.switch, kindIndex(), -1)
+        openMenu()
+        return true
+    else if key = "down"
+        setZone("hero")
+        return true
+    else if key = "back"
+        return false
+    end if
+    paint()
+    return true
+end function
+
+sub noRows()
+    heroText("", "Nothing to discover right now", "", "Seerr didn" + Chr(8217) + "t send anything. Try the other kind, or come back later.")
+    m.zone = "switch"
+    if m.top.isInFocusChain() and not menuIsOpen() then setZone("switch")
+end sub

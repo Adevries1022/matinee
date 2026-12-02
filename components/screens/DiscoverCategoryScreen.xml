@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- One Discover category, opened from a pill on Search: a Hero for the
-     Focused title and Rows for a streaming service (films and shows) or
-     a genre. -->
+<!-- One Discover category, opened from an Explore chip on Discover: a Hero
+     for the Focused title and Rows for a streaming service (films and
+     shows), a genre, a studio, a network, a decade or a language. -->
 <component name="DiscoverCategoryScreen" extends="Group">
   <interface>
     <!-- category: { kind: "service", id, name, region }
-         or { kind: "genre", name, movieId, tvId, region } -->
+         or { kind: "genre", name, movieId, tvId, region }
+         or { kind: "studio" | "network" | "decade" | "language", name,
+              mediaType: "movie" | "tv", query: Seerr's filter } -->
     <field id="category" type="assocarray" onChange="onCategory" />
-    <field id="backLabel" type="string" value="Search" />
+    <field id="backLabel" type="string" value="Discover" />
     <field id="navigate" type="assocarray" alwaysNotify="true" />
   </interface>
   <script type="text/brightscript" uri="DiscoverCategoryScreen.bs" />
@@ -16,6 +18,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
   <children>
     <Group id="heroLayer" />
     <RowList

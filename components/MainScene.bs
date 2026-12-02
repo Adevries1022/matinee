@@ -955,6 +955,16 @@ sub navigateTo(nav as dynamic)
         sv.user = { id: "", name: "", imageTag: "", hasPassword: true }
     else if a = "viewerAdded"
         onViewerAdded(nav)
+    else if a = "discover"
+        popTo(1)
+        dsc = CreateObject("roSGNode", "DiscoverScreen")
+        pushScreen(dsc)
+        dsc.begin = true
+    else if a = "discoverGrid"
+        dgr = CreateObject("roSGNode", "DiscoverGridScreen")
+        dgr.backLabel = screenLabel(m.stack.Peek())
+        pushScreen(dgr)
+        dgr.source = nav.source
     else if a = "series" or a = "movies"
         popTo(1)
         lib = CreateObject("roSGNode", "LibraryScreen")
@@ -1016,6 +1026,7 @@ function screenLabel(s as object) as string
         return "Films"
     end if
     if kind = "SearchScreen" then return "Search"
+    if kind = "DiscoverScreen" then return "Discover"
     if kind = "OnItsWayScreen" then return "On its way"
     if kind = "AdminAreaScreen" then return "Admin Area"
     if kind = "DiscoverCategoryScreen" then return safeStr(s.category.name)
@@ -1098,8 +1109,10 @@ end sub
 sub onPinPassed(nav as object)
     purpose = safeStr(nav.purpose)
     popScreen(false)
-    if purpose = "area"
-        pushScreen(CreateObject("roSGNode", "AdminAreaScreen"))
+    if purpose = "area" or purpose = "services"
+        aa = CreateObject("roSGNode", "AdminAreaScreen")
+        pushScreen(aa)
+        if purpose = "services" then aa.startSection = "services"
     else if purpose = "switch" and nav.user <> invalid
         onUserChosen(nav.user)
     else

@@ -38,6 +38,8 @@
     <!-- Episode Cards: title and description under the artwork, not over it. -->
     <field id="textBelow" type="boolean" />
     <field id="badge" type="string" />
+    <!-- Discover's Top 10: the title's place (1-10), drawn beside the poster. -->
+    <field id="rank" type="integer" />
     <field id="requestStatus" type="integer" />
     <!-- Seerr titles that are on the server: their Jellyfin item. -->
     <field id="jellyfinId" type="string" />
