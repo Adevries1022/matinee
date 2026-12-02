@@ -4,3 +4,6 @@ node_modules/
 *.zip
 screenshots/
 samples/
+
+# Browser prototypes: artwork from the Home Server, never committed
+prototype/
