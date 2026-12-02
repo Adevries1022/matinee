@@ -436,6 +436,11 @@ function themeTokens(prefs as object) as object
     t.rankSize = 180
     t.exploreW = 260
     t.exploreH = 96
+    ' Brand Tiles: a streaming service's square icon, and how far a studio's
+    ' or network's wordmark sits inside its tile.
+    t.brandIcon = 150
+    t.brandPadX = 34
+    t.brandPadY = 20
     t.discFetchMax = 3
     ' See all: the grid's columns, the poster size and how close to the end
     ' Focus gets before the next page (20 titles) loads.
