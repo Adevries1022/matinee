@@ -436,20 +436,11 @@ function exploreChip(text as string, cat as object) as object
     return c
 end function
 
-' A Brand Tile: a streaming service as its square app icon, or a studio or
-' network as its white wordmark on a wide tile. With no logo (or until it
-' loads) the name shows instead.
-function brandTile(text as string, cat as object, logo as string, mono as boolean) as object
-    t = th()
+' A Brand Tile: a studio or network as its white wordmark on a wide tile.
+' With no logo (or until it loads) the name shows instead.
+function brandTile(text as string, cat as object, logo as string) as object
     c = exploreChip(text, cat)
-    if mono
-        c.logoUrl = logo
-    else
-        ' Every service tile is square, logo or not, so the Row lines up.
-        c.HDPosterUrl = logo
-        c.cardW = t.brandIcon
-        c.cardH = t.brandIcon
-    end if
+    c.logoUrl = logo
     return c
 end function
 

@@ -292,7 +292,7 @@ What an Explore chip on Discover opens: a Hero for the Focused title and Rows fo
 _Avoid_: Discover screen, category page
 
 **Brand Tile**:
-A streaming service, network or studio in Discover's Explore Rows, shown by its own logo the way a TV's home screen shows apps. It opens that Discover category. When there's no logo, the name shows instead.
+A network or studio in Discover's Explore Rows, shown by its own white logo. It opens that Discover category. When there's no logo, the name shows instead. Streaming services show their names, not logos.
 _Avoid_: Logo (that's a Title's), Card (that's a Title), chip, pill
 
 **See all**:

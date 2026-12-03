@@ -37,7 +37,6 @@ sub init()
 
     m.query = ""
     m.searched = "-"
-    m.keyIndex = 0
     m.libItems = []
     m.seerrItems = []
     m.flat = []
@@ -56,7 +55,8 @@ end sub
 ' ---------- Drawing ----------
 
 ' The query bar: a magnifier, what's typed (or said), and the mic at the
-' right end.
+' right end. The mic is Roku's own, drawn by the voice box, which spans the
+' bar so it lands there.
 sub buildBar()
     t = th()
     w = m.right - m.left
@@ -73,13 +73,11 @@ sub buildBar()
     padX = (h - mic) \ 2 + 12
     glass = makeIcon(bar, "search", 30, t.muted)
     glass.translation = [padX, (h - 30) \ 2]
-    micX = w - padX - mic
-    disc = makeShape(bar, "pkg:/images/circle_fill.png", mic, mic, t.accent)
-    disc.translation = [micX, (h - mic) \ 2]
-    ic = makeIcon(bar, "mic", 28, t.onAccent)
-    ic.translation = [micX + (mic - 28) \ 2, (h - 28) \ 2]
     m.queryX = padX + 30 + 20
-    m.queryW = micX - 24 - m.queryX
+    ' The voice box runs to the bar's right edge; its mic takes the last
+    ' 80 px, so the typed text stops short of it.
+    m.voiceW = w - 16 - m.queryX
+    m.queryW = m.voiceW - 80
     m.queryLabel = makeLabel(bar, "", 34, "medium", t.faint)
     m.queryLabel.translation = [m.queryX, 0]
     m.queryLabel.width = m.queryW
@@ -90,12 +88,13 @@ sub buildBar()
     m.ghost.height = h
     m.ghost.vertAlign = "center"
 
-    ' The voice box only takes what's said into the mic; the bar's labels
-    ' show the text. It sits off screen, because Roku draws its own panel
-    ' ("Press & hold to speak") around it whenever it has Focus.
+    ' The voice box sits over the query, drawn clear: the labels above show
+    ' the text, and the box only takes what's said into the mic. It must be
+    ' on screen to hear the mic, so Roku's "Press & hold to speak" panel
+    ' shows briefly when it takes Focus.
     v = m.voice
-    v.translation = [-4000, t.searchBarTop]
-    v.width = m.queryW
+    v.translation = [m.left + m.queryX, t.searchBarTop + (h - 60) \ 2]
+    v.width = m.voiceW
     v.maxTextLength = 40
     v.clearOnDownKey = false
     v.textColor = t.clear
@@ -114,7 +113,9 @@ sub paintBar()
     m.barLift.visible = focused
 end sub
 
-' The keys: A-Z in 7 columns, then Space and Delete.
+' The keys, laid out like Roku's own search keyboard: Space, Delete and
+' Clear across the top (two keys wide each), then A to Z and 0 to 9 in rows
+' of six. m.grid[row][col] is the key at each spot.
 sub buildKeys()
     t = th()
     cols = t.searchKeyCols
@@ -123,19 +124,47 @@ sub buildKeys()
     m.keysTop = t.searchTop
     m.keyCols = cols
     m.keys = []
-    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    for i = 0 to 27
-        x = m.left + (i mod cols) * (keyW + gap)
-        y = m.keysTop + (i \ cols) * (t.searchKeyH + gap)
-        if i < 26
-            m.keys.Push(makeKey(Mid(chars, i + 1, 1), "", keyW, x, y))
-        else if i = 26
-            m.keys.Push(makeKey(" ", "space", keyW, x, y))
+    m.grid = []
+    wideW = keyW * 2 + gap
+    top = []
+    for i = 0 to 2
+        kind = ["space", "backspace", "clear"][i]
+        k = invalid
+        x = m.left + i * 2 * (keyW + gap)
+        if kind = "clear"
+            k = makeKey("Clear", "", wideW, x, m.keysTop)
         else
-            m.keys.Push(makeKey("", "backspace", keyW, x, y))
+            k = makeKey("", kind, wideW, x, m.keysTop)
         end if
+        k.kind = kind
+        k.row = 0
+        k.col = i * 2
+        k.span = 2
+        m.keys.Push(k)
+        top.Push(i)
+        top.Push(i)
     end for
-    m.keyRows = (m.keys.Count() + cols - 1) \ cols
+    m.grid.Push(top)
+    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+    m.firstChar = m.keys.Count()
+    for i = 0 to Len(chars) - 1
+        row = 1 + i \ cols
+        col = i mod cols
+        if col = 0 then m.grid.Push([])
+        x = m.left + col * (keyW + gap)
+        y = m.keysTop + row * (t.searchKeyH + gap)
+        k = makeKey(Mid(chars, i + 1, 1), "", keyW, x, y)
+        k.kind = "char"
+        k.row = row
+        k.col = col
+        k.span = 1
+        m.grid[row].Push(m.keys.Count())
+        m.keys.Push(k)
+    end for
+    m.delKey = 1
+    m.keyIndex = m.firstChar
+    m.keyMemo = 0
+    m.keyRows = m.grid.Count()
     m.keysBottom = m.keysTop + m.keyRows * (t.searchKeyH + gap) - gap
 end sub
 
@@ -321,10 +350,13 @@ sub pickSuggestion()
 end sub
 
 sub pressKey()
-    if m.keyIndex < 26
-        if Len(m.query) < 40 then m.query = m.query + LCase(m.keys[m.keyIndex].text)
-    else if m.keyIndex = 26
+    k = m.keys[m.keyIndex]
+    if k.kind = "char"
+        if Len(m.query) < 40 then m.query = m.query + LCase(k.text)
+    else if k.kind = "space"
         if m.query <> "" and Right(m.query, 1) <> " " then m.query = m.query + " "
+    else if k.kind = "clear"
+        m.query = ""
     else
         if m.query <> "" then m.query = Left(m.query, Len(m.query) - 1)
     end if
@@ -345,37 +377,39 @@ sub onVoiceText()
     queryChanged()
 end sub
 
-' Move around the keys: rows of 7, the last one ending in Space and Delete.
+' Move around the keys. Up and Down keep to the column you were in, so
+' passing through the wide top keys brings you back to the same letter.
 sub moveKey(key as string)
+    k = m.keys[m.keyIndex]
+    row = k.row
     i = m.keyIndex
-    cols = m.keyCols
-    row = i \ cols
-    col = i mod cols
-    last = m.keys.Count() - 1
     if key = "left"
-        if col = 0 then return
-        i = i - 1
+        if k.col = 0 then return
+        i = m.grid[row][k.col - 1]
+        m.keyMemo = m.keys[i].col
     else if key = "right"
-        if col = cols - 1 or i = last
+        c = k.col + k.span
+        if c >= m.keyCols
             goRight()
             return
         end if
-        i = i + 1
+        i = m.grid[row][c]
+        m.keyMemo = m.keys[i].col
     else if key = "up"
         if row = 0
             setZone("voice")
             return
         end if
-        i = i - cols
+        i = m.grid[row - 1][m.keyMemo]
     else if key = "down"
-        if i + cols > last
+        if row = m.keyRows - 1
             if m.suggestions.Count() > 0
                 m.sugIndex = 0
                 setZone("suggest")
             end if
             return
         end if
-        i = i + cols
+        i = m.grid[row + 1][m.keyMemo]
     end if
     m.keyIndex = i
     paintKeys()
@@ -653,7 +687,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
             moveKey(key)
             return true
         else if key = "replay"
-            m.keyIndex = m.keys.Count() - 1
+            m.keyIndex = m.delKey
             paintKeys()
             pressKey()
             return true
@@ -685,7 +719,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 m.sugIndex = m.sugIndex - 1
                 paintSuggestions()
             else
-                m.keyIndex = m.keys.Count() - 1
+                m.keyIndex = m.grid[m.keyRows - 1][m.keyMemo]
                 setZone("keys")
             end if
         else if key = "down"
@@ -696,7 +730,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "left" or key = "back"
             setZone("keys")
         else if key = "replay"
-            m.keyIndex = m.keys.Count() - 1
+            m.keyIndex = m.delKey
             setZone("keys")
             pressKey()
         else

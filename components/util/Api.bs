@@ -482,7 +482,7 @@ function themeTokens(prefs as object) as object
     t.searchMic = 56
     t.searchTop = 284
     t.searchKeysW = 496
-    t.searchKeyCols = 7
+    t.searchKeyCols = 6
     t.searchKeyH = 60
     t.searchKeyGap = 8
     t.searchKeyR = 12
@@ -565,9 +565,8 @@ function themeTokens(prefs as object) as object
     t.rankSize = 180
     t.exploreW = 260
     t.exploreH = 96
-    ' Brand Tiles: a streaming service's square icon, and how far a studio's
-    ' or network's wordmark sits inside its tile.
-    t.brandIcon = 150
+    ' Brand Tiles: how far a studio's or network's wordmark sits inside its
+    ' tile.
     t.brandPadX = 34
     t.brandPadY = 20
     t.discFetchMax = 3

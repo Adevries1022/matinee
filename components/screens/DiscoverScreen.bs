@@ -295,7 +295,9 @@ sub exploreRows(defs as object)
     for each sv in serviceList()
         key = sv.id.ToStr()
         if offered.Count() = 0 or offered.DoesExist(key)
-            services.Push(brandTile(sv.name, { kind: "service", id: key, name: sv.name, region: region }, brandLogoUrl(offered[key], false), false))
+            ' Services show their names, like Genres (the Viewer preferred
+            ' that to app icons); studios and networks keep their logos.
+            services.Push(exploreChip(sv.name, { kind: "service", id: key, name: sv.name, region: region }))
         end if
     end for
     defs.Push({ title: "Streaming services", kind: "cards", cards: services })
@@ -322,12 +324,12 @@ sub exploreRows(defs as object)
     makers = []
     if mt = "tv"
         for each n in networkList()
-            makers.Push(brandTile(n.name, { kind: "network", name: n.name, mediaType: mt, query: { "network": n.id } }, brandLogoUrl(brandLogoPath("network", n), true), true))
+            makers.Push(brandTile(n.name, { kind: "network", name: n.name, mediaType: mt, query: { "network": n.id } }, brandLogoUrl(brandLogoPath("network", n), true)))
         end for
         defs.Push({ title: "Networks", kind: "cards", cards: makers })
     else
         for each s in studioList()
-            makers.Push(brandTile(s.name, { kind: "studio", name: s.name, mediaType: mt, query: { "studio": s.id } }, brandLogoUrl(brandLogoPath("studio", s), true), true))
+            makers.Push(brandTile(s.name, { kind: "studio", name: s.name, mediaType: mt, query: { "studio": s.id } }, brandLogoUrl(brandLogoPath("studio", s), true)))
         end for
         defs.Push({ title: "Studios", kind: "cards", cards: makers })
     end if
