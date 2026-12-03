@@ -16,8 +16,11 @@
   <script type="text/brightscript" uri="CardItem.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <children>
-    <!-- Top 10: the title's rank, large, to the left of its poster. -->
-    <Label id="rank" vertAlign="bottom" horizAlign="right" visible="false" />
+    <!-- Top 10: the title's rank, large and outlined, tucked behind the left
+         edge of its poster. Labels can't stroke text, so the outline is the
+         numeral drawn eight times a few pixels apart, with one in the
+         background color on top (built in init). -->
+    <Group id="rank" visible="false" />
     <!-- The Focused Card's soft Accent glow and shadow, behind it. -->
     <Poster id="glow" uri="pkg:/images/glow.png" loadDisplayMode="scaleToFill" opacity="0" />
     <Poster id="lift" uri="pkg:/images/shadow_b32.9.png" opacity="0" />

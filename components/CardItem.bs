@@ -78,9 +78,22 @@ sub init()
     m.brandPadX = t.brandPadX
     m.brandPadY = t.brandPadY
     m.rankW = t.rankW
-    m.rank.font = makeFont(t.rankSize, "display")
-    m.rank.color = t.faint
-    m.rank.opacity = 0.55
+    m.rankTuck = t.rankTuck
+    ' The outline copies, then the fill that hollows them out.
+    m.rankLabels = []
+    rankFont = makeFont(t.rankSize, "display")
+    s = t.rankStroke
+    shifts = [[-s, 0], [s, 0], [0, -s], [0, s], [-s, -s], [s, -s], [-s, s], [s, s], [0, 0]]
+    for each shift in shifts
+        lbl = m.rank.createChild("Label")
+        lbl.font = rankFont
+        lbl.horizAlign = "right"
+        lbl.vertAlign = "bottom"
+        lbl.color = t.faint
+        lbl.translation = shift
+        m.rankLabels.Push(lbl)
+    end for
+    m.rankLabels[m.rankLabels.Count() - 1].color = t.bg
     ' How far a ranked Card sits right of its cell's edge.
     m.offX = 0
 end sub
@@ -211,10 +224,15 @@ sub layout()
     m.rank.visible = ranked
     if ranked
         m.offX = m.rankW
-        m.rank.text = c.rank.ToStr()
-        m.rank.translation = [m.padX - 30, m.padY]
-        m.rank.width = m.rankW + 10
-        m.rank.height = h + 24
+        ' The numeral's right edge runs rankTuck under the poster; its foot
+        ' sits on the poster's bottom edge.
+        rw = m.rankW + m.rankTuck + 60
+        m.rank.translation = [m.padX + m.rankW + m.rankTuck - rw, m.padY]
+        for each lbl in m.rankLabels
+            lbl.text = c.rank.ToStr()
+            lbl.width = rw
+            lbl.height = h + 24
+        end for
     end if
     m.card.translation = [m.padX + m.offX, m.padY]
     m.w = w

@@ -560,7 +560,10 @@ function themeTokens(prefs as object) as object
     t.discHeroShift = 36
     t.discBtnY = 522
     t.rankW = 118
-    t.rankSize = 180
+    t.rankSize = 200
+    ' How far each numeral runs under its poster, and its outline's width.
+    t.rankTuck = 26
+    t.rankStroke = 3
     t.exploreW = 280
     t.exploreH = 128
     ' Brand Tiles: how far a studio's or network's wordmark sits inside its
