@@ -1,7 +1,7 @@
 ' The Header menu: the Matinee mark, then Home, Search, Films, Shows and Discover as
 ' pills, with the profile button at the right (it opens the Profile Menu).
-' The current screen's pill has a soft glass fill; while the Header menu has
-' focus, the Focused pill turns solid. For people who can approve, the
+' The current screen is underlined in the Accent; while the Header menu has
+' focus, the Focused pill turns solid. Search carries its magnifier icon. For people who can approve, the
 ' profile button carries how many Requests wait for Approval.
 sub init()
     m.layer = m.top.findNode("layer")
@@ -46,7 +46,13 @@ sub build()
         l.translation = [t.headerPillPadX + iconW, 0]
         l.height = t.headerPillH
         l.vertAlign = "center"
-        m.pills.Push({ bg: bg, icon: ic, label: l, key: it.key })
+        under = g.CreateChild("Rectangle")
+        under.translation = [t.headerPillPadX, t.headerPillH - 5]
+        under.width = w - t.headerPillPadX * 2
+        under.height = 3
+        under.color = t.accent
+        under.visible = false
+        m.pills.Push({ bg: bg, icon: ic, label: l, under: under, key: it.key })
         x = x + w + 8
     end for
 
@@ -110,7 +116,10 @@ sub paint()
         focused = isOpen and i = m.index
         current = p.key = m.top.currentKey
         fg = t.meta
-        p.bg.visible = focused or current
+        ' High contrast keeps the glass pill: a thin line is harder to see.
+        pill = current and t.highContrast
+        p.bg.visible = focused or pill
+        p.under.visible = current and not focused and not pill
         if focused
             p.bg.blendColor = t.solid
             p.bg.opacity = 1.0

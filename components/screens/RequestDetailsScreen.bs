@@ -159,11 +159,12 @@ sub onTitle(event as object)
 
     name = safeStr(d.title)
     if name = "" then name = safeStr(d.name)
+    name = headText(name)
     size = 96
     if measureText(name, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(name, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = name
+    m.title.text = headText(name)
     ' Seerr has no Logos, but Jellyfin does for what's already on the server.
     logo = ""
     jf = jellyfinId()

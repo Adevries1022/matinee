@@ -22,6 +22,7 @@
   <children>
     <Group id="heroLayer" />
     <RowList
+      rowTitleComponentName="RowTitle"
       id="rows"
       itemComponentName="CardItem"
       numRows="3"

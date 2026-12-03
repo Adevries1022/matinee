@@ -124,12 +124,12 @@ sub onItem(event as object)
     m.trailerCount = safeInt(item.LocalTrailerCount)
 
     drawStateChip(m.chip, "available", eyebrowText(item))
-    title = safeStr(item.Name)
+    title = headText(safeStr(item.Name))
     size = 96
     if measureText(title, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(title, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = title
+    m.title.text = headText(title)
     t = th()
     showLogo(m.logo, m.title, logoUrl(item, t.detailLogoW, t.detailLogoH), m.logoBox)
 

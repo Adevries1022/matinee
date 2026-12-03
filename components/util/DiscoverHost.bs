@@ -91,6 +91,7 @@ sub buildHero()
 end sub
 
 sub heroText(eyebrow as string, title as string, meta as string, blurb as string)
+    title = headText(title)
     size = 88
     ' measureText runs a little short of the drawn width, so step down early.
     if measureText(title, 88, "display") > 1100 then size = 64
@@ -459,6 +460,7 @@ sub onItemFocused(event as object)
     ' The Header menu (Discover's, not a category's) tucks away below the
     ' first Row.
     if m.menu <> invalid and idx <> invalid then tuckChrome(m.menu, idx[0] >= 1)
+    if idx <> invalid then markCurrentRow(m.rows, idx[0])
     c = cardAt(idx)
     if c <> invalid and Left(c.itemType, 6) = "seerr-" then heroShow(c)
 end sub

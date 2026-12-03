@@ -138,7 +138,7 @@ The Card, menu item or control the remote's highlight is on. A Focused button is
 _Avoid_: Hover, hovered, selected (selecting means pressing OK)
 
 **Spotlight**:
-The large area at the top of Home that takes turns showing up to five picks, each with a short eyebrow saying why it's there: Up Next, one Picked for you, one Just arrived, one Hidden gem and one Trending Title that is Requestable. Left and Right past its buttons, or every 10 seconds on its own, move to the next pick. It stays put while the Viewer moves through the Rows below; Focusing a Card doesn't change it.
+The large area at the top of Home that takes turns showing up to five picks, each with a short eyebrow saying why it's there: Up Next, one Picked for you, one Just arrived, one Hidden gem and one Trending Title that is Requestable. Left and Right past its buttons, or every 10 seconds on its own, move to the next pick. While the Viewer moves through the Rows below, the Hero follows the Focused Card instead; the Spotlight returns, on the same pick, once Focus is back on its buttons.
 _Avoid_: Hero (on Home), featured, carousel, billboard
 
 **Up Next**:
@@ -154,11 +154,11 @@ A chip on Home (Feel-good, Edge of your seat...) standing for a fixed set of gen
 _Avoid_: Category (that's Discover), genre (one genre)
 
 **Hero**:
-The large area at the top of a Discover category showing the Focused Title's artwork, name, details and actions. Home shows the Spotlight there instead, and Films and Shows are poster grids without one.
+The large area at the top of Discover and its categories showing the Focused Title's artwork, name, details and actions. On Home it shows the Spotlight while its buttons are Focused, and follows the Focused Card once Focus moves into the Rows. Films and Shows are poster grids without one.
 _Avoid_: Banner, billboard, spotlight
 
 **Logo**:
-A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
+A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on wide Cards, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
 _Avoid_: Title art, clear logo, wordmark
 
 **Row**:

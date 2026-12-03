@@ -23,6 +23,11 @@ sub init()
     m.brand = m.top.findNode("brand")
     m.brandIn = m.top.findNode("brandIn")
     m.brand.observeField("loadStatus", "onBrandStatus")
+    m.glow = m.top.findNode("glow")
+    m.edge = m.top.findNode("edge")
+    m.logo = m.top.findNode("logo")
+    m.logo.observeField("loadStatus", "onLogoStatus")
+    m.logoBox = invalid
 
     t = th()
     ' Read once: these are used on every focus step.
@@ -30,6 +35,13 @@ sub init()
     m.shadowOpacity = t.shadowOpacity
     m.lift.blendColor = t.black
     m.ringOn = t.focusRing
+    m.glow.blendColor = t.accent
+    m.glowOn = t.focusGlow
+    m.edge.uri = "pkg:/images/ring_r" + (t.cardRadius + 2).ToStr() + "_w2.9.png"
+    m.edge.blendColor = t.text
+    m.edgeOn = t.focusEdge
+    m.dim = t.cardDim
+    m.shownGray = -1
     m.padX = t.cellPadX
     m.padY = t.cellPadY
     m.w = 0
@@ -104,7 +116,18 @@ sub showContent()
         m.poster.opacity = 0
         m.poster.uri = c.HDPosterUrl
     end if
+    ' Chips (moods, Explore, See all) keep their names as written.
     m.fallback.text = c.heading
+    if not isChip(c) then m.fallback.text = headText(c.heading)
+    ' A landscape title Card shows the title's own Logo in place of its name.
+    logoUri = ""
+    if not isChip(c) and not c.textBelow and c.cardW > c.cardH then logoUri = safeStr(c.logoUrl)
+    if m.logo.uri <> logoUri
+        m.logo.visible = false
+        m.logo.loadWidth = Int(c.cardW * 0.62)
+        m.logo.loadHeight = Int(c.cardH * 0.3)
+        m.logo.uri = logoUri
+    end if
     m.fallback.visible = true
     ' A studio's or network's Brand Tile: its wordmark replaces the name
     ' once it loads.
@@ -126,7 +149,7 @@ sub showContent()
         m.fallback.color = m.mutedColor
         m.fallback.font = m.fallbackFont
     end if
-    m.caption.text = c.heading
+    m.caption.text = headText(c.heading)
     m.captionSub.text = c.subtitle
     m.badgeText.text = c.badge
     m.belowTitle.text = c.heading
@@ -143,6 +166,37 @@ sub onBrandStatus()
     if m.brand.loadStatus = "ready"
         m.fallback.visible = false
         m.brandIn.control = "start"
+    end if
+end sub
+
+sub onLogoStatus()
+    placeCardLogo()
+end sub
+
+' The Logo keeps its shape, as large as fits the area, on the area's bottom
+' left. The name shows until it loads, and again if it fails.
+sub placeCardLogo()
+    area = m.logoBox
+    if area = invalid or m.logo.uri = "" then return
+    st = m.logo.loadStatus
+    if st = "ready"
+        bw = m.logo.bitmapWidth
+        bh = m.logo.bitmapHeight
+        if bw <= 0 or bh <= 0 then return
+        h = area[3]
+        w = Int(h * bw / bh)
+        if w > area[2]
+            w = area[2]
+            h = Int(w * bh / bw)
+        end if
+        m.logo.width = w
+        m.logo.height = h
+        m.logo.translation = [area[0], area[1] + area[3] - h]
+        m.logo.visible = area[4]
+        if area[4] then m.caption.visible = false
+    else if st = "failed"
+        m.logo.visible = false
+        m.caption.visible = area[4]
     end if
 end sub
 
@@ -213,6 +267,10 @@ sub layout()
     m.caption.height = 30
     m.shade.visible = showCap or showTrack
     m.caption.visible = showCap
+    lh = Int(h * 0.3)
+    m.logoBox = [20, bottom - lh, Int(w * 0.62), lh, showCap]
+    if not showCap then m.logo.visible = false
+    placeCardLogo()
     m.captionSub.visible = showSub
     shadeH = 100
     if showSub then shadeH = 110
@@ -258,6 +316,20 @@ sub updateFocus()
     m.ring.opacity = 0
     if m.ringOn then m.ring.opacity = pct
     m.lift.opacity = pct * m.shadowOpacity
+    m.glow.opacity = pct * m.glowOn
+    m.edge.opacity = pct * m.edgeOn
+    ' Cards that aren't Focused are a little dimmer.
+    if m.dim < 1
+        gray = Int(255 * (m.dim + (1 - m.dim) * pct) + 0.5)
+        if gray <> m.shownGray
+            m.shownGray = gray
+            hx = StrI(gray, 16)
+            if Len(hx) < 2 then hx = "0" + hx
+            col = "0x" + hx + hx + hx + "FF"
+            m.poster.blendColor = col
+            m.logo.blendColor = col
+        end if
+    end if
     if m.w = 0 or m.h = 0 then return
     ' Grow by whole pixels on each side, so the Card's rounded corners land
     ' on whole pixels.
@@ -274,4 +346,11 @@ sub updateFocus()
     m.lift.translation = [m.padX + m.offX - gx - 32, m.padY - gy - 32 + 14]
     m.lift.width = m.w + (gx + 32) * 2
     m.lift.height = m.h + (gy + 32) * 2
+    ' The 2 px edge hugs the grown Card; the glow spreads 70 px past it.
+    m.edge.translation = [m.padX + m.offX - gx - 2, m.padY - gy - 2]
+    m.edge.width = m.w + (gx + 2) * 2
+    m.edge.height = m.h + (gy + 2) * 2
+    m.glow.translation = [m.padX + m.offX - gx - 70, m.padY - gy - 70 + 10]
+    m.glow.width = m.w + (gx + 70) * 2
+    m.glow.height = m.h + (gy + 70) * 2
 end sub

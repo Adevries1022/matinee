@@ -171,7 +171,7 @@ end function
 ' Condensed). Body text is Inter in every Theme.
 function themePalette(name as string) as object
     if name = "oled"
-        return { name: "oled", label: "OLED Black", bg: "0x000000FF", bg2: "0x06070AFF", glow: "0x94A3B8FF", glowOpacity: 0.10, panel: "0x121214FF", raised: "0x1C1C1FFF", card: "0x161618FF", text: "0xFFFFFFFF", muted: "0xA3A3A3FF", secondary: "0xCBD5E1FF", accent: "0x7DD3FCFF", accents: ["ice", "silver", "crimson"], cardR: 4, btnR: 4, head: "condensed" }
+        return { name: "oled", label: "OLED Black", bg: "0x000000FF", bg2: "0x06070AFF", glow: "0x94A3B8FF", glowOpacity: 0.10, panel: "0x121214FF", raised: "0x1C1C1FFF", card: "0x161618FF", text: "0xFFFFFFFF", muted: "0xA3A3A3FF", secondary: "0xCBD5E1FF", accent: "0x7DD3FCFF", accents: ["ice", "silver", "crimson"], cardR: 4, btnR: 4, head: "condensed", upper: true }
     else if name = "slate"
         return { name: "slate", label: "Slate", bg: "0x18202CFF", bg2: "0x22304AFF", glow: "0x7DD3FCFF", glowOpacity: 0.16, panel: "0x222C3CFF", raised: "0x2C384BFF", card: "0x253043FF", text: "0xEEF1F6FF", muted: "0xAAB4C3FF", secondary: "0x94A3B8FF", accent: "0x7DD3FCFF", accents: ["sky", "gold", "tangerine"], cardR: 8, btnR: 8, head: "space" }
     else if name = "forest"
@@ -335,6 +335,13 @@ function themeTokens(prefs as object) as object
     t.cardLift = 1.08
     t.shadowOpacity = 0.55
     t.focusRing = false
+    ' The Focused Card and button also glow softly in the Accent, and a
+    ' Card gets a faint edge. Cards that aren't Focused are a little dimmer.
+    t.focusGlow = 0.45
+    t.focusEdge = 0.18
+    t.cardDim = 0.86
+    ' Headings in capitals (OLED Black).
+    t.upper = isTrue(t.upper)
     t.solid = t.text
     t.onSolid = t.bg
     t.primaryFill = 0.24
@@ -383,10 +390,13 @@ function themeTokens(prefs as object) as object
     t.artFade = 0.45
     t.screenIn = 0.32
     t.tuckSeconds = 0.3
+    ' How long Focus rests on a Card before Home's Hero shows it.
+    t.heroFollowSeconds = 0.12
     if t.motion = "light"
         t.artFade = 0.3
         t.screenIn = 0
         t.tuckSeconds = 0.2
+        t.heroFollowSeconds = 0.3
     else if t.motion = "off"
         t.artFade = 0
         t.screenIn = 0
@@ -411,6 +421,9 @@ function themeTokens(prefs as object) as object
         t.glowOpacity = 0.0
         t.onAccent = t.bg
         t.focusRing = true
+        t.focusGlow = 0.0
+        t.focusEdge = 0.0
+        t.cardDim = 1.0
         t.glassOpacity = 1.0
         t.glassEdge = 0.3
         t.solid = t.text
@@ -743,8 +756,16 @@ function makeLabel(parent as object, text as string, size as integer, style as d
     l = parent.CreateChild("Label")
     l.font = makeFont(size, style)
     l.text = text
+    st = safeStr(style)
+    if st = "display" or st = "displayMedium" then l.text = headText(text)
     l.color = color
     return l
+end function
+
+' A heading's text as the Theme sets it: in capitals for OLED Black.
+function headText(text as string) as string
+    if th().upper then return UCase(text)
+    return text
 end function
 
 ' A tinted shape from one of the white 9-patch images.
@@ -1536,6 +1557,19 @@ function avatarColor(name as string) as string
     end for
     return colors[total mod colors.Count()]
 end function
+
+' Mark Row idx as the one holding Focus, so its RowTitle is full strength
+' and the others are muted. rows is a RowList using RowTitle.
+sub markCurrentRow(rows as object, idx as integer)
+    root = rows.content
+    if root = invalid then return
+    for i = 0 to root.getChildCount() - 1
+        r = root.getChild(i)
+        want = (i = idx)
+        if not r.hasField("current") then r.addFields({ current: true })
+        if r.current <> want then r.current = want
+    end for
+end sub
 
 ' A round avatar: colored circle with an initial, and the User's picture on
 ' top if they have one. The picture is clipped with a MaskGroup, because the

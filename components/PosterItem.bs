@@ -27,6 +27,15 @@ sub init()
     m.shadowOpacity = t.shadowOpacity
     m.lift.blendColor = t.black
     m.ringOn = t.focusRing
+    m.glow = m.top.findNode("glow")
+    m.glow.blendColor = t.accent
+    m.glowOn = t.focusGlow
+    m.edge = m.top.findNode("edge")
+    m.edge.uri = "pkg:/images/ring_r" + (t.cardRadius + 2).ToStr() + "_w2.9.png"
+    m.edge.blendColor = t.text
+    m.edgeOn = t.focusEdge
+    m.dim = t.cardDim
+    m.shownGray = -1
     m.pad = t.cellPadX
     m.w = t.libPosterW
     m.h = t.libPosterH
@@ -183,4 +192,23 @@ sub updateFocus()
     m.lift.translation = [m.pad - gx - 32, m.pad - gy - 32 + 14]
     m.lift.width = m.w + (gx + 32) * 2
     m.lift.height = m.h + (gy + 32) * 2
+    ' A faint 2 px edge and a soft Accent glow; Cards that aren't Focused
+    ' are a little dimmer.
+    m.edge.opacity = pct * m.edgeOn
+    m.edge.translation = [m.pad - gx - 2, m.pad - gy - 2]
+    m.edge.width = m.w + (gx + 2) * 2
+    m.edge.height = m.h + (gy + 2) * 2
+    m.glow.opacity = pct * m.glowOn
+    m.glow.translation = [m.pad - gx - 70, m.pad - gy - 70 + 10]
+    m.glow.width = m.w + (gx + 70) * 2
+    m.glow.height = m.h + (gy + 70) * 2
+    if m.dim < 1
+        gray = Int(255 * (m.dim + (1 - m.dim) * pct) + 0.5)
+        if gray <> m.shownGray
+            m.shownGray = gray
+            hx = StrI(gray, 16)
+            if Len(hx) < 2 then hx = "0" + hx
+            m.poster.blendColor = "0x" + hx + hx + hx + "FF"
+        end if
+    end if
 end sub

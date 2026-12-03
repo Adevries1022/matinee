@@ -80,7 +80,7 @@ sub loadMood(md as object)
     m.gen = m.gen + 1
     m.status.visible = false
     m.title.font = makeFont(96, "display")
-    m.title.text = safeStr(md.name)
+    m.title.text = headText(safeStr(md.name))
     m.blurb.text = safeStr(md.blurb)
     m.rowLabel.text = "Films and Shows"
     q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Genres": safeStr(md.genres), "SortBy": "CommunityRating,SortName", "SortOrder": "Descending", "Limit": "40", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount", "EnableTotalRecordCount": "false" }
@@ -103,7 +103,7 @@ sub onItem(event as object)
     if measureText(title, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(title, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = title
+    m.title.text = headText(title)
     t = th()
     showLogo(m.logo, m.title, logoUrl(item, t.detailLogoW, t.detailLogoH), m.logoBox)
     m.blurb.text = safeStr(item.Overview)

@@ -64,6 +64,11 @@ sub init()
     m.spotTimer.duration = t.spotlightSeconds
     m.spotTimer.repeat = true
     m.spotTimer.observeField("fire", "onSpotTimer")
+    ' The Hero follows the Focused Card once Focus rests on it a moment.
+    m.followTimer = m.top.CreateChild("Timer")
+    m.followTimer.duration = t.heroFollowSeconds
+    m.followTimer.observeField("fire", "onFollowTimer")
+    m.heroFollowing = false
     ratingsInit()
     ' Home follows Just Arrived, On its way and Seerr signing in (see homeChanged()).
     m.global.observeField("readyItems", "onReadyChanged")
@@ -150,16 +155,18 @@ sub showSpot(i as integer)
     m.spotIndex = i
     trailerStop()
     m.heroItem = m.spots[i].card
-    applyHero()
+    m.heroFollowing = false
+    applyHero(m.spots[i].eyebrow)
 end sub
 
-sub applyHero()
+' Draw m.heroItem in the Hero under eyebrow. While it follows a Focused
+' Card (m.heroFollowing) the Spotlight's buttons and dots are hidden.
+sub applyHero(eyebrow as string)
     c = m.heroItem
     if c = invalid then return
-    sp = m.spots[m.spotIndex]
     m.heroText.visible = true
-    m.heroEyebrow.text = UCase(sp.eyebrow)
-    title = c.heading
+    m.heroEyebrow.text = UCase(eyebrow)
+    title = headText(c.heading)
     size = 104
     maxW = m.heroTitle.width
     if measureText(title, 104, "display") > maxW then size = 80
@@ -180,8 +187,14 @@ sub applyHero()
     drawHeroMeta()
     m.heroBlurb.text = c.description
 
-    heroButtonsFor(c)
-    drawDots()
+    if m.heroFollowing
+        m.btnPlay.group.visible = false
+        m.btnDetails.group.visible = false
+        m.dots.visible = false
+    else
+        heroButtonsFor(c)
+        drawDots()
+    end if
     ' The Spotlight's trailer and Auto-play wait for its buttons.
     if m.zone = "buttons" then heroArm(c)
     if c.backdropUrl <> m.heroArt.uri
@@ -320,6 +333,7 @@ sub heroButtonsFor(c as object)
         end if
     end if
     m.btnPlay.group.visible = showPlay
+    m.btnDetails.group.visible = true
     m.buttons = []
     m.heroActions = []
     if showPlay
@@ -1407,9 +1421,35 @@ sub onItemFocused(event as object)
     if row = invalid then return
     c = row.getChild(idx[1])
     if c = invalid then return
-    ' The Spotlight stays put; the Header menu tucks away below the first Row.
+    ' The Hero follows the Focused Card (see onFollowTimer); the Header menu
+    ' tucks away below the first Row.
     m.focused = c
+    m.focusedRow = row.title
     tuckChrome(m.menu, idx[0] >= 1)
+    markCurrentRow(m.rows, idx[0])
+    if m.zone = "rows" then followSoon()
+end sub
+
+' Show the Focused Card in the Hero once Focus rests on it, so a quick run
+' along a Row doesn't load every backdrop on the way.
+sub followSoon()
+    m.followTimer.control = "stop"
+    m.followTimer.control = "start"
+end sub
+
+sub onFollowTimer()
+    c = m.focused
+    if m.zone <> "rows" or c = invalid then return
+    ' Moods and See all have no artwork of their own: keep what's there.
+    k = c.itemType
+    if k = "mood" or k = "seeall" or Left(k, 8) = "explore-" then return
+    if m.heroFollowing and m.heroItem <> invalid
+        if m.heroItem.isSameNode(c) then return
+    end if
+    trailerStop()
+    m.heroFollowing = true
+    m.heroItem = c
+    applyHero(safeStr(m.focusedRow))
 end sub
 
 sub onItemSelected(event as object)
@@ -1513,6 +1553,16 @@ end sub
 sub setZone(zone as string)
     was = m.zone
     m.zone = zone
+    ' Back on the buttons, the Hero shows the Spotlight again.
+    if zone <> "rows" and m.heroFollowing
+        m.followTimer.control = "stop"
+        m.heroFollowing = false
+        if m.spots.Count() > 0
+            trailerStop()
+            m.heroItem = m.spots[m.spotIndex].card
+            applyHero(m.spots[m.spotIndex].eyebrow)
+        end if
+    end if
     focusIndex = -1
     if zone = "buttons" then focusIndex = m.btnIndex
     paintBtns(m.buttons, focusIndex)
@@ -1527,6 +1577,7 @@ sub setZone(zone as string)
     end if
     if zone = "rows"
         restoreRows()
+        followSoon()
     else
         m.sink.setFocus(true)
     end if

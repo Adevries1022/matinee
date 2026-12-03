@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- A Row's title, drawn in place of RowList's own label: full strength on
+     the Row that holds Focus, muted on the others. The screen marks the
+     current Row with markCurrentRow(). -->
+<component name="RowTitle" extends="Group">
+  <interface>
+    <field id="content" type="node" onChange="bind" />
+  </interface>
+  <script type="text/brightscript" uri="RowTitle.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+  <children>
+    <Label id="label" vertAlign="bottom" />
+  </children>
+</component>

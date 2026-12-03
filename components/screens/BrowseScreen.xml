@@ -23,6 +23,7 @@
     <Group id="heroLayer" />
     <Label id="status" wrap="true" />
     <RowList
+      rowTitleComponentName="RowTitle"
       id="rows"
       itemComponentName="CardItem"
       numRows="3"

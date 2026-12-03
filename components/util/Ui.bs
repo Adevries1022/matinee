@@ -34,6 +34,14 @@ function makeBtn(parent as object, opts as object) as object
     if r <= 0 or r > b.h \ 2 or b.kind = "round" or b.kind = "pill" then r = b.h \ 2
     if opts.r <> invalid then r = opts.r
     b.r = r
+    ' The Focused button's soft Accent glow, behind it.
+    b.glow = g.CreateChild("Poster")
+    b.glow.uri = "pkg:/images/glow.png"
+    b.glow.loadDisplayMode = "scaleToFill"
+    b.glow.blendColor = t.accent
+    b.glow.translation = [-40, -30]
+    b.glow.height = b.h + 60
+    b.glow.visible = false
     b.bg = makeBox(g, 10, b.h, r, t.white, 0.14)
     b.ring = makeRing(g, 10, b.h, r, t.accent)
     b.ring.visible = false
@@ -79,6 +87,7 @@ sub layoutBtn(b as object)
     if w < b.minW then w = b.minW
     b.w = w
     b.bg.width = w
+    b.glow.width = w + 80
     b.ring.width = w + 8
     x = (w - inner) \ 2
     if b.align = "left" then x = b.padX
@@ -142,6 +151,8 @@ sub paintBtn(b as object, focused as boolean)
     if b.label <> invalid then b.label.color = fg
     if b.icon <> invalid then b.icon.blendColor = fg
     b.ring.visible = focused and t.focusRing
+    b.glow.visible = focused and b.kind <> "nav" and t.focusGlow > 0
+    b.glow.opacity = t.focusGlow
     if focused and b.kind <> "nav"
         b.group.scale = [t.focusScale, t.focusScale]
     else
