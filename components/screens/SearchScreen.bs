@@ -30,6 +30,9 @@ sub init()
 
     m.debounce.observeField("fire", "doSearch")
     m.results.observeField("itemSelected", "onResultSelected")
+    ' Seerr results show their TMDB Logo when the Admin added a key.
+    logosInit()
+    m.results.observeField("itemFocused", "onResultFocused")
     m.kb.observeField("text", "onKeyboardText")
     m.top.observeField("focusedChild", "onFocusChanged")
     m.global.observeField("seerrState", "onSeerrState")
@@ -442,6 +445,7 @@ sub render()
     paintScope()
     m.results.content = root
     m.results.visible = n > 0 and not showDisc
+    if m.results.visible then resultLogos(0)
     discoverShow(showDisc)
     if not showDisc and n = 0 and m.libDone and q <> ""
         showEmpty("Nothing found for that", "Try fewer letters, or another word from the title.")
@@ -459,6 +463,17 @@ sub render()
     else
         paintSuggestions()
     end if
+end sub
+
+' Ask for the Logos of the results from i on that are about to show.
+sub resultLogos(i as integer)
+    for j = i to i + 6
+        if j >= 0 and j < m.flat.Count() then logoWant(m.flat[j])
+    end for
+end sub
+
+sub onResultFocused()
+    resultLogos(m.results.itemFocused)
 end sub
 
 sub showEmpty(title as string, body as string)

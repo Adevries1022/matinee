@@ -491,6 +491,9 @@ function themeTokens(prefs as object) as object
     t.searchRowR = 16
     t.searchThumbW = 192
     t.searchThumbH = 108
+    ' A result's Logo, in place of its name.
+    t.searchLogoW = 300
+    t.searchLogoH = 46
     t.searchChipH = 40
     t.chipShade = 0.35
     ' Discover's Cards and pills on Search.
@@ -1350,6 +1353,22 @@ function tmdbImage(path as dynamic, size as string) as string
     if p = "" then return ""
     return "https://image.tmdb.org/t/p/" + size + p
 end function
+
+' A request to TMDB's own API with the Admin's TMDB key (only Title Logos
+' and the Services test use it; everything else comes through Seerr). A
+' v4 read access token goes in a header; a v3 API key (32 characters) in
+' the query.
+sub tmdbRequest(key as string, path as string, query as object, callback as string, tag as dynamic)
+    q = {}
+    q.Append(query)
+    auth = ""
+    if Len(key) > 40
+        auth = "Bearer " + key
+    else
+        q["api_key"] = key
+    end if
+    startRequest("https://api.themoviedb.org/3", path, q, callback, "GET", invalid, tag, auth, {})
+end sub
 
 ' Whether Seerr approves this person's request by itself. Seerr's permissions:
 ' 2 admin, 16 manage requests; then auto-approve 128 (all), 256 (movies) and

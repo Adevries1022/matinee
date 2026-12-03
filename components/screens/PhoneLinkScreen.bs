@@ -39,6 +39,8 @@ sub init()
     m.canForce = false
     m.stopText = ""
     m.homeId = ""
+    m.isAway = false
+    m.isTmdb = false
     m.look = invalid
     m.lookState = ""
     m.prefill = ""
@@ -52,8 +54,12 @@ sub onBegin()
     m.opened = true
     n = m.top.service
     m.isAway = (n = "away")
+    ' TMDB takes only a key: its address never changes.
+    m.isTmdb = (n = "tmdb")
     m.name = linkName(n)
-    if m.isAway
+    if m.isTmdb
+        if readSetting("tmdbKey") <> "" then m.prefillKind = "current"
+    else if m.isAway
         cur = readAway(readSetting("server"))
         if cur <> "" and m.top.mode = "change" then setPrefill(linkShort(cur), "current")
         ' Jellyfin's id for this Home Server, so an away address that reaches
@@ -73,6 +79,7 @@ end sub
 function linkName(n as string) as string
     if n = "radarr" then return "Radarr"
     if n = "sonarr" then return "Sonarr"
+    if n = "tmdb" then return "TMDB"
     return "Away-from-home address"
 end function
 
@@ -208,11 +215,14 @@ sub onReceived()
     r = m.task.received
     if r = invalid then return
     addr = safeStr(r.address)
+    if m.isTmdb then addr = "api.themoviedb.org"
     if addr = "" then return
     m.sent = true
     m.testSeq = m.testSeq + 1
     tries = []
-    if m.isAway and Instr(1, addr, "://") = 0
+    if m.isTmdb
+        tries.Push("https://api.themoviedb.org")
+    else if m.isAway and Instr(1, addr, "://") = 0
         ' An away address usually sits behind https; try it first.
         tries.Push(normalizeUrl("https://" + addr))
         tries.Push(normalizeUrl("http://" + addr))
@@ -229,7 +239,9 @@ sub tryTest()
     tt = m.test
     url = tt.tries[tt.index]
     m.clock = CreateObject("roTimespan")
-    if m.isAway
+    if m.isTmdb
+        tmdbRequest(tt.key, "/configuration", {}, "onTested", tt.seq)
+    else if m.isAway
         startRequest(url, "/System/Info/Public", {}, "onTested", "GET", invalid, tt.seq, clientHeader(), {})
     else
         startRequest(url + "/api/v3", "/system/status", {}, "onTested", "GET", invalid, tt.seq, "", { "X-Api-Key": tt.key })
@@ -264,7 +276,9 @@ sub onTested(event as object)
         tryTest()
         return
     end if
-    if m.isAway
+    if m.isTmdb
+        linkFailed("This TV couldn" + ap + "t reach TMDB. Check that it" + ap + "s online, then send the key again.", false)
+    else if m.isAway
         linkFailed("This TV couldn" + ap + "t reach " + tt.typed + ". Some home routers don" + ap + "t let a TV at home use the away address, so it may still work away from home.", true)
     else
         linkFailed("This TV couldn" + ap + "t reach " + m.name + " at " + tt.typed + ". Check the address on your phone and send it again.", false)
@@ -298,7 +312,9 @@ end sub
 ' Save it with the same registry keys as the Services screen.
 sub linkSave(url as string, key as string, via as string)
     n = m.top.service
-    if m.isAway
+    if m.isTmdb
+        writeSetting("tmdbKey", key)
+    else if m.isAway
         writeAway(readSetting("server"), url)
     else
         writeSetting(n + "Url", url)
@@ -470,6 +486,10 @@ sub paintFocus()
 end sub
 
 function headingText() as string
+    if m.isTmdb
+        if m.top.mode = "change" then return "Change the TMDB API key"
+        return "Add a TMDB API key"
+    end if
     if m.isAway
         if m.top.mode = "change" then return "Change the away-from-home address"
         return "Add the away-from-home address"
@@ -481,6 +501,11 @@ end function
 function leadText() as string
     ap = Chr(8217)
     n = m.name
+    if m.isTmdb
+        s = "With a TMDB API key, Discover, Search and Request Details show each title" + ap + "s own logo instead of its name. Keys are free with a TMDB account."
+        if m.prefillKind = "current" then s = "This TV has a TMDB API key, for title logos. Send a new one from your phone."
+        return s
+    end if
     if m.isAway
         s = "The address you use to reach your Home Server from outside the house. Type it on your phone instead of with the remote."
         if m.prefillKind = "current" then s = s + " This TV uses " + m.prefill + " now."
@@ -503,7 +528,10 @@ function stepTexts() as object
     n = m.name
     where = n + " " + Chr(8250) + " Settings " + Chr(8250) + " General"
     list = ["On your phone, on your home Wi-Fi, open the address below."]
-    if m.isAway
+    if m.isTmdb
+        list.Push("Paste the API key or read access token from themoviedb.org " + Chr(8250) + " Settings " + Chr(8250) + " API.")
+        list.Push("Tap Send. This TV tests it and this screen updates by itself.")
+    else if m.isAway
         list.Push("Type the away-from-home address, or paste it.")
         list.Push("Tap Send. This TV tests it and this screen updates by itself.")
     else
@@ -595,7 +623,9 @@ sub drawDone(L as object)
     makeIcon(mark, "check", 52, t.ok).translation = [22, 22]
     title = m.name + " is connected"
     body = ""
-    if m.isAway
+    if m.isTmdb
+        body = "Discover, Search and Request Details now show each title" + Chr(8217) + "s own logo, where TMDB has one."
+    else if m.isAway
         title = "Away-from-home address added"
         if m.top.mode = "change" then title = "Away-from-home address changed"
         body = "This TV now reaches your Home Server away from home too, and switches between the two addresses by itself."

@@ -38,6 +38,8 @@ sub init()
     m.logoBox = [m.x, 204, t.detailLogoW, t.detailLogoH]
     m.logo = makeLogo(m.layer)
     m.logo.observeField("loadStatus", "onLogoStatus")
+    logosInit()
+    m.logoNode = invalid
     m.metaHost = m.layer.CreateChild("Group")
     m.metaHost.translation = [m.x, 330]
     m.blurb = makeLabel(m.layer, "", 24, "regular", t.soft)
@@ -165,10 +167,21 @@ sub onTitle(event as object)
     if size = 76 and measureText(name, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
     m.title.text = headText(name)
-    ' Seerr has no Logos, but Jellyfin does for what's already on the server.
+    ' Seerr has no Logos, but Jellyfin does for what's already on the server;
+    ' for the rest, TMDB's when the Admin added a TMDB API key.
     logo = ""
     jf = jellyfinId()
-    if jf <> "" then logo = m.global.serverUrl + "/Items/" + jf + "/Images/Logo?maxWidth=" + t.detailLogoW.ToStr() + "&maxHeight=" + t.detailLogoH.ToStr() + "&quality=90"
+    if jf <> ""
+        logo = m.global.serverUrl + "/Items/" + jf + "/Images/Logo?maxWidth=" + t.detailLogoW.ToStr() + "&maxHeight=" + t.detailLogoH.ToStr() + "&quality=90"
+    else if m.logoNode = invalid
+        m.logoNode = newContent()
+        m.logoNode.itemType = "seerr-" + mediaKind()
+        m.logoNode.tmdbId = safeStr(d.id)
+        m.logoNode.observeFieldScoped("logoUrl", "onTmdbLogo")
+        logoWant(m.logoNode, true)
+    else
+        logo = safeStr(m.logoNode.logoUrl)
+    end if
     showLogo(m.logo, m.title, logo, m.logoBox)
 
     m.blurb.text = safeStr(d.overview)
@@ -970,6 +983,11 @@ sub episodePicked()
             return
         end if
     end for
+end sub
+
+sub onTmdbLogo()
+    if m.logoNode = invalid or jellyfinId() <> "" then return
+    showLogo(m.logo, m.title, safeStr(m.logoNode.logoUrl), m.logoBox)
 end sub
 
 sub onLogoStatus()

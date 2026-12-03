@@ -7,7 +7,8 @@
 ' The screen has m.heroLayer and m.rows nodes, sets m.heroShift (how far
 ' down the Hero sits) if it needs to, calls discoverInit(), then
 ' fetchRows(defs) with defs made by addRow() (or { title, kind: "cards",
-' cards }), and defines noRows() and rowsBuilt().
+' cards }), and defines noRows() and rowsBuilt(). With a TMDB API key, the
+' Hero and wide Cards show each Title's Logo (TitleLogos.bs).
 
 sub discoverInit()
     m.gen = 0
@@ -23,6 +24,9 @@ sub discoverInit()
     m.queue = []
     m.inFlight = 0
     ratingsInit()
+    logosInit()
+    m.logoRows = {}
+    m.heroLogoNode = invalid
     buildHero()
     styleRows()
     m.rows.observeField("rowItemFocused", "onItemFocused")
@@ -71,6 +75,10 @@ sub buildHero()
     m.heroTitle.width = 1600
     m.heroTitle.height = 116
     m.heroTitle.vertAlign = "center"
+    ' The Title's Logo in place of its name, on the name's bottom line.
+    m.heroLogoBox = [x, 344 + m.heroShift - t.heroLogoH, t.heroLogoW, t.heroLogoH]
+    m.heroLogo = makeLogo(layer)
+    m.heroLogo.observeField("loadStatus", "onHeroLogoStatus")
     m.heroMetaHost = layer.CreateChild("Group")
     m.heroMetaHost.translation = [x, 360 + m.heroShift]
     m.heroBlurb = makeLabel(layer, "", 26, "regular", t.soft)
@@ -102,6 +110,10 @@ sub heroText(eyebrow as string, title as string, meta as string, blurb as string
     end if
     m.heroEyebrow.text = UCase(eyebrow)
     m.heroTitle.text = title
+    ' The Logo, if any, comes back in applyHero (its address is kept, so
+    ' it shows again without reloading).
+    m.heroLogo.visible = false
+    m.heroTitle.visible = true
     drawHeroMeta([meta])
     m.heroBlurb.text = blurb
 end sub
@@ -121,6 +133,7 @@ sub applyHero()
     c = m.heroItem
     if c = invalid then return
     heroText(c.rowTitle, c.heading, c.meta, c.description)
+    heroLogoFor(c)
     m.heroRatings = invalid
     if Left(c.itemType, 6) = "seerr-"
         m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score)
@@ -132,6 +145,39 @@ sub applyHero()
         m.heroArt.opacity = 0
         m.heroArt.uri = c.backdropUrl
     end if
+end sub
+
+' The Hero's Title Logo: Jellyfin's, or TMDB's once it arrives.
+sub heroLogoFor(c as object)
+    if m.heroLogoNode <> invalid then m.heroLogoNode.unobserveFieldScoped("logoUrl")
+    m.heroLogoNode = c
+    if Left(c.itemType, 6) = "seerr-"
+        c.observeFieldScoped("logoUrl", "onHeroLogoUrl")
+        logoWant(c, true)
+    end if
+    showLogo(m.heroLogo, m.heroTitle, safeStr(c.logoUrl), m.heroLogoBox)
+end sub
+
+sub onHeroLogoUrl()
+    c = m.heroLogoNode
+    if c = invalid or c <> m.heroItem then return
+    showLogo(m.heroLogo, m.heroTitle, safeStr(c.logoUrl), m.heroLogoBox)
+end sub
+
+sub onHeroLogoStatus()
+    placeLogo(m.heroLogo, m.heroTitle, m.heroLogoBox)
+end sub
+
+' Ask for the Logos of a Row's wide Cards (poster Cards show none), once.
+sub logosForRow(r as integer)
+    if m.rows.content = invalid or m.logoRows.DoesExist(r.ToStr()) then return
+    row = m.rows.content.getChild(r)
+    if row = invalid then return
+    m.logoRows[r.ToStr()] = true
+    for i = 0 to row.getChildCount() - 1
+        c = row.getChild(i)
+        if c.cardW > c.cardH then logoWant(c)
+    end for
 end sub
 
 sub drawHeroMeta(parts as object)
@@ -401,6 +447,9 @@ sub buildRows()
     m.rows.rowItemSize = sizes
     m.rows.rowHeights = heights
     m.rows.content = root
+    m.logoRows = {}
+    logosForRow(0)
+    logosForRow(1)
     m.rows.visible = true
     first = invalid
     for r = 0 to root.getChildCount() - 1
@@ -451,7 +500,11 @@ sub onItemFocused(event as object)
     ' The Header menu (Discover's, not a category's) tucks away below the
     ' first Row.
     if m.menu <> invalid and idx <> invalid then tuckChrome(m.menu, idx[0] >= 1)
-    if idx <> invalid then markCurrentRow(m.rows, idx[0])
+    if idx <> invalid
+        markCurrentRow(m.rows, idx[0])
+        logosForRow(idx[0])
+        logosForRow(idx[0] + 1)
+    end if
     c = cardAt(idx)
     if c <> invalid and Left(c.itemType, 6) = "seerr-" then heroShow(c)
 end sub

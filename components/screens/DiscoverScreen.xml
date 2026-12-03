@@ -13,6 +13,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverHost.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/TitleLogos.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/DiscoverQueries.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />

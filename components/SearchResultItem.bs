@@ -7,6 +7,10 @@ sub init()
     m.corners = m.top.findNode("corners")
     m.nameLabel = m.top.findNode("name")
     m.metaLabel = m.top.findNode("meta")
+    m.logo = m.top.findNode("logo")
+    m.logo.observeField("loadStatus", "onLogoStatus")
+    ' A Seerr Title's TMDB Logo can arrive after the row is drawn.
+    m.watched = invalid
     m.chip = m.top.findNode("chip")
     m.chipBg = m.top.findNode("chipBg")
     m.chipDot = m.top.findNode("chipDot")
@@ -47,6 +51,8 @@ sub init()
     m.metaLabel.color = t.muted
     m.metaLabel.translation = [m.textX, 66]
     m.metaLabel.height = 30
+    ' [x, y, w, h, shown]: the Logo sits on the name's line, bottom left.
+    m.logoBox = [m.textX, 16, t.searchLogoW, t.searchLogoH, true]
 
     ch = t.searchChipH
     m.chipH = ch
@@ -71,6 +77,8 @@ sub showContent()
     t = th()
     m.thumb.uri = c.HDPosterUrl
     m.nameLabel.text = c.heading
+    watchLogo(c)
+    showRowLogo(safeStr(c.logoUrl))
     m.metaLabel.text = c.subtitle
     st = titleState(c)
     label = "Requestable"
@@ -89,6 +97,64 @@ sub showContent()
     m.chipBg.width = m.chipW
     m.chipText.width = m.chipW - 36
     layout()
+end sub
+
+sub watchLogo(c as object)
+    if m.watched <> invalid
+        if m.watched.isSameNode(c) then return
+        m.watched.unobserveFieldScoped("logoUrl")
+        m.watched = invalid
+    end if
+    if Left(c.itemType, 6) = "seerr-"
+        c.observeFieldScoped("logoUrl", "onLogoUrl")
+        m.watched = c
+    end if
+end sub
+
+sub onLogoUrl()
+    c = m.top.itemContent
+    if c = invalid then return
+    showRowLogo(safeStr(c.logoUrl))
+end sub
+
+sub onLogoStatus()
+    placeRowLogo()
+end sub
+
+' The name shows until the Logo loads, and again if it fails or there's
+' none.
+sub showRowLogo(url as string)
+    if m.logo.uri = url
+        placeRowLogo()
+        return
+    end if
+    m.logo.visible = false
+    m.nameLabel.visible = true
+    m.logo.uri = url
+end sub
+
+' The Logo keeps its shape, as large as fits the area, on its bottom left.
+sub placeRowLogo()
+    if m.logo.uri = "" or m.logo.loadStatus <> "ready"
+        m.logo.visible = false
+        m.nameLabel.visible = true
+        return
+    end if
+    bw = m.logo.bitmapWidth
+    bh = m.logo.bitmapHeight
+    if bw <= 0 or bh <= 0 then return
+    area = m.logoBox
+    h = area[3]
+    w = Int(h * bw / bh)
+    if w > area[2]
+        w = area[2]
+        h = Int(w * bh / bw)
+    end if
+    m.logo.width = w
+    m.logo.height = h
+    m.logo.translation = [area[0], area[1] + area[3] - h]
+    m.logo.visible = true
+    m.nameLabel.visible = false
 end sub
 
 sub layout()

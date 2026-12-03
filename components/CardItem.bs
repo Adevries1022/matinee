@@ -28,6 +28,9 @@ sub init()
     m.logo = m.top.findNode("logo")
     m.logo.observeField("loadStatus", "onLogoStatus")
     m.logoBox = invalid
+    ' The Seerr Title whose logoUrl is watched: its TMDB Logo can arrive
+    ' after the Card is drawn.
+    m.watched = invalid
 
     t = th()
     ' Read once: these are used on every focus step.
@@ -122,6 +125,7 @@ sub showContent()
     m.card.visible = true
     m.ring.visible = true
     m.lift.visible = true
+    watchLogo(c)
     if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
         m.poster.opacity = 1
     else
@@ -168,6 +172,18 @@ sub showContent()
     m.belowTitle.text = c.heading
     m.belowText.text = c.description
     layout()
+end sub
+
+sub watchLogo(c as object)
+    if m.watched <> invalid
+        if m.watched.isSameNode(c) then return
+        m.watched.unobserveFieldScoped("logoUrl")
+        m.watched = invalid
+    end if
+    if Left(c.itemType, 6) = "seerr-"
+        c.observeFieldScoped("logoUrl", "showContent")
+        m.watched = c
+    end if
 end sub
 
 sub onPosterStatus()

@@ -158,7 +158,7 @@ The large area at the top of Discover and its categories showing the Focused Tit
 _Avoid_: Banner, billboard, spotlight
 
 **Logo**:
-A Title's own name artwork from Jellyfin (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on wide Cards, on Detail and in the Player header. Episodes use their Show's Logo; Titles without one, such as Seerr results, keep the text title.
+A Title's own name artwork (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on wide Cards, on Detail, Request Details and the Collection screen, in Search results and in the Player header (never on poster Cards). Titles on the Home Server use Jellyfin's Logo, and Episodes their Show's. Seerr has none, so Titles not on the server get TMDB's Logo when the Admin has added a TMDB API key in Admin Area › Services; without one, or when TMDB has none, the text title stays.
 _Avoid_: Title art, clear logo, wordmark
 
 **Row**:
