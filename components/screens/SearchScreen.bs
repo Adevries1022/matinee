@@ -55,7 +55,8 @@ end sub
 
 ' ---------- Drawing ----------
 
-' The query bar: the mic, what's typed (or said), and the voice hint.
+' The query bar: a magnifier, what's typed (or said), and the mic at the
+' right end.
 sub buildBar()
     t = th()
     w = m.right - m.left
@@ -70,19 +71,15 @@ sub buildBar()
     m.barRing.visible = false
     mic = t.searchMic
     padX = (h - mic) \ 2 + 12
+    glass = makeIcon(bar, "search", 30, t.muted)
+    glass.translation = [padX, (h - 30) \ 2]
+    micX = w - padX - mic
     disc = makeShape(bar, "pkg:/images/circle_fill.png", mic, mic, t.accent)
-    disc.translation = [padX, (h - mic) \ 2]
+    disc.translation = [micX, (h - mic) \ 2]
     ic = makeIcon(bar, "mic", 28, t.onAccent)
-    ic.translation = [padX + (mic - 28) \ 2, (h - 28) \ 2]
-    m.queryX = padX + mic + 24
-    hintW = 640
-    m.hint = makeLabel(bar, "", 20, "regular", t.muted)
-    m.hint.translation = [w - padX - hintW, 0]
-    m.hint.width = hintW
-    m.hint.height = h
-    m.hint.horizAlign = "right"
-    m.hint.vertAlign = "center"
-    m.queryW = w - padX - hintW - 24 - m.queryX
+    ic.translation = [micX + (mic - 28) \ 2, (h - 28) \ 2]
+    m.queryX = padX + 30 + 20
+    m.queryW = micX - 24 - m.queryX
     m.queryLabel = makeLabel(bar, "", 34, "medium", t.faint)
     m.queryLabel.translation = [m.queryX, 0]
     m.queryLabel.width = m.queryW
@@ -93,10 +90,11 @@ sub buildBar()
     m.ghost.height = h
     m.ghost.vertAlign = "center"
 
-    ' The voice box sits over the query, drawn clear: the labels above show
-    ' the text, and the box only takes what's said into the mic.
+    ' The voice box only takes what's said into the mic; the bar's labels
+    ' show the text. It sits off screen, because Roku draws its own panel
+    ' ("Press & hold to speak") around it whenever it has Focus.
     v = m.voice
-    v.translation = [m.left + m.queryX, t.searchBarTop + (h - 60) \ 2]
+    v.translation = [-4000, t.searchBarTop]
     v.width = m.queryW
     v.maxTextLength = 40
     v.clearOnDownKey = false
@@ -106,8 +104,6 @@ sub buildBar()
     v.backgroundUri = "pkg:/images/clear.png"
     v.voiceEnabled = true
     v.voiceEntryType = "generic"
-    ' No Roku tooltip box over the bar: the hint at the right says it.
-    v.voiceToolTipWidth = 0
     v.active = false
     paintBar()
 end sub
@@ -116,11 +112,6 @@ sub paintBar()
     focused = m.zone = "voice"
     m.barRing.visible = focused and th().focusRing
     m.barLift.visible = focused
-    if focused
-        m.hint.text = "Hold the mic button on your remote and say a title"
-    else
-        m.hint.text = "Move up here and hold the mic button to say a title"
-    end if
 end sub
 
 ' The keys: A-Z in 7 columns, then Space and Delete.
@@ -129,10 +120,7 @@ sub buildKeys()
     cols = t.searchKeyCols
     gap = t.searchKeyGap
     keyW = (t.searchKeysW - (cols - 1) * gap) \ cols
-    lbl = makeLabel(m.layer, "Or type", 20, "semibold", t.muted)
-    lbl.translation = [m.left, t.searchTop]
-    lbl.height = 24
-    m.keysTop = t.searchTop + 24 + 14
+    m.keysTop = t.searchTop
     m.keyCols = cols
     m.keys = []
     chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -524,7 +512,8 @@ sub render()
     n = m.flat.Count()
     showDisc = (q = "" and m.global.seerrState = "ready")
     if showDisc
-        m.heading.text = "Titles you can ask for"
+        ' Discover's own Row titles say what these are.
+        m.heading.text = ""
     else if q = ""
         m.heading.text = "Popular on your Home Server"
     else
@@ -564,12 +553,9 @@ sub paintScope()
     st = m.global.seerrState
     color = t.muted
     note = ""
+    ' Only when something is missing: signed out of Seerr, or Seerr down.
     if st = "ready"
-        if m.searched = ""
-            note = "Start typing to search your Home Server too"
-        else
-            note = "On your Home Server first, then what can be asked for"
-        end if
+        note = ""
     else if st = "signedOut"
         note = "Sign in to Seerr in Playback & Home to include what can be asked for"
         color = t.accent
