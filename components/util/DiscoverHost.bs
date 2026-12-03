@@ -139,12 +139,12 @@ sub drawHeroMeta(parts as object)
     makeMeta(m.heroMetaHost, parts, 22)
 end sub
 
-' "2026 · Movie" and the title's scores.
+' "2026 · Film" and the title's scores.
 sub drawTitleMeta()
     c = m.heroItem
     if c = invalid then return
-    kind = "Movie"
-    if c.itemType = "seerr-tv" then kind = "Series"
+    kind = "Film"
+    if c.itemType = "seerr-tv" then kind = "Show"
     parts = [c.year, kind]
     parts.Append(ratingParts(m.heroRatings))
     drawHeroMeta(parts)
@@ -159,15 +159,15 @@ end sub
 sub noteFor(c as object)
     m.heroNote.color = th().muted
     s = c.requestStatus
-    text = "Press OK for details"
+    text = ""
     if s = 5
-        text = "On your server " + Chr(183) + " press OK for details"
+        text = "On your server"
     else if s = 2
         text = "Requested " + Chr(183) + " waiting for approval"
     else if s = 3
         text = "Requested " + Chr(183) + " downloading"
     else if s = 4
-        text = "Partly on your server " + Chr(183) + " press OK for details"
+        text = "Partly on your server"
     end if
     m.heroNote.text = text
 end sub
@@ -487,20 +487,20 @@ end function
 ' differ); 210024 is TMDB's anime keyword.
 function serviceGenreRows() as object
     return [
-        { title: "Crime series", mt: "tv", id: "80" }
-        { title: "Comedy movies", mt: "movie", id: "35" }
+        { title: "Crime shows", mt: "tv", id: "80" }
+        { title: "Comedy films", mt: "movie", id: "35" }
         { title: "Anime", mt: "tv", id: "", keyword: "210024" }
-        { title: "Action movies", mt: "movie", id: "28" }
-        { title: "Sci-fi and fantasy series", mt: "tv", id: "10765" }
+        { title: "Action films", mt: "movie", id: "28" }
+        { title: "Sci-fi and fantasy shows", mt: "tv", id: "10765" }
         { title: "Thrillers", mt: "movie", id: "53" }
-        { title: "Comedy series", mt: "tv", id: "35" }
+        { title: "Comedy shows", mt: "tv", id: "35" }
         { title: "Documentaries", mt: "movie", id: "99" }
         { title: "Docuseries", mt: "tv", id: "99" }
-        { title: "Drama series", mt: "tv", id: "18" }
-        { title: "Horror movies", mt: "movie", id: "27" }
+        { title: "Drama shows", mt: "tv", id: "18" }
+        { title: "Horror films", mt: "movie", id: "27" }
         { title: "Kids", mt: "tv", id: "10762" }
         { title: "Reality TV", mt: "tv", id: "10764" }
-        { title: "Romance movies", mt: "movie", id: "10749" }
+        { title: "Romance films", mt: "movie", id: "10749" }
     ]
 end function
 

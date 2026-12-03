@@ -1406,9 +1406,9 @@ function seerrToContent(r as object) as object
         parts.Push(c.year)
     end if
     if mediaType = "tv"
-        parts.Push("Series")
+        parts.Push("Show")
     else
-        parts.Push("Movie")
+        parts.Push("Film")
     end if
     rt = ratingText(r.voteAverage)
     if rt <> "" then parts.Push(rt)

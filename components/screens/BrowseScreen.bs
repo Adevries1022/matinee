@@ -272,9 +272,9 @@ sub drawHeroMeta()
     else if isSeerrCard(c)
         parts.Push(c.year)
         if c.itemType = "seerr-tv"
-            parts.Push("Series")
+            parts.Push("Show")
         else
-            parts.Push("Movie")
+            parts.Push("Film")
         end if
         parts.Append(ratingParts(m.heroRatings))
     else
