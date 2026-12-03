@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Search's keys: Roku's own voice keyboard with Matinee's layout
+     (components/data/searchKeys.json) and the Theme's colours. Its text box
+     is hidden: the query bar shows what's typed or said. While it has
+     Focus, the voice remote's mic types into it, not Roku's own search. -->
+<component name="SearchKeyboard" extends="DynamicCustomKeyboard">
+  <interface>
+    <function name="keySelected" />
+  </interface>
+  <script type="text/brightscript" uri="SearchKeyboard.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
+</component>

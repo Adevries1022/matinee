@@ -1,0 +1,34 @@
+sub init()
+    t = th()
+    m.top.hideTextBox = true
+    m.top.domain = "generic"
+    editBox = m.top.textEditBox
+    editBox.maxTextLength = 40
+    editBox.voiceEnabled = true
+    editBox.voiceEntryType = "generic"
+    grid = m.top.keyGrid
+    grid.keyDefinitionUri = "pkg:/components/data/searchKeys.json"
+    grid.mode = "Letters"
+    palette = CreateObject("roSGNode", "RSGPalette")
+    palette.colors = {
+        KeyboardColor: t.raised,
+        PrimaryTextColor: t.heading,
+        SecondaryItemColor: t.faint,
+        FocusColor: t.solid,
+        FocusItemColor: t.onSolid
+    }
+    grid.palette = palette
+end sub
+
+' 123 and ABC swap the letters for numbers and symbols; Roku handles the
+' rest (letters, Space, Delete).
+function keySelected(key as string) as boolean
+    if key = "ToNumbers"
+        m.top.keyGrid.mode = "Numbers"
+        return true
+    else if key = "ToLetters"
+        m.top.keyGrid.mode = "Letters"
+        return true
+    end if
+    return false
+end function

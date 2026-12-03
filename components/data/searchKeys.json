@@ -1,0 +1,231 @@
+{
+  "keyboardWidthFHD": 504,
+  "keyboardHeightFHD": 340,
+  "keyboardWidthHD": 336,
+  "keyboardHeightHD": 226,
+  "sections": [
+    {
+      "grids": [
+        {
+          "modes": "Letters",
+          "rows": [
+            {
+              "keys": [
+                {
+                  "label": "A"
+                },
+                {
+                  "label": "B"
+                },
+                {
+                  "label": "C"
+                },
+                {
+                  "label": "D"
+                },
+                {
+                  "label": "E"
+                },
+                {
+                  "label": "F"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "G"
+                },
+                {
+                  "label": "H"
+                },
+                {
+                  "label": "I"
+                },
+                {
+                  "label": "J"
+                },
+                {
+                  "label": "K"
+                },
+                {
+                  "label": "L"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "M"
+                },
+                {
+                  "label": "N"
+                },
+                {
+                  "label": "O"
+                },
+                {
+                  "label": "P"
+                },
+                {
+                  "label": "Q"
+                },
+                {
+                  "label": "R"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "S"
+                },
+                {
+                  "label": "T"
+                },
+                {
+                  "label": "U"
+                },
+                {
+                  "label": "V"
+                },
+                {
+                  "label": "W"
+                },
+                {
+                  "label": "X"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "Y"
+                },
+                {
+                  "label": "Z"
+                },
+                {
+                  "icon": "pkg:/images/icon_space.png",
+                  "focusIcon": "pkg:/images/icon_space.png",
+                  "strOut": "space",
+                  "keyWidthFHD": 168,
+                  "keyWidthHD": 112
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1
+                },
+                {
+                  "label": "123",
+                  "strOut": "ToNumbers"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "modes": "Numbers",
+          "rows": [
+            {
+              "keys": [
+                {
+                  "label": "1"
+                },
+                {
+                  "label": "2"
+                },
+                {
+                  "label": "3"
+                },
+                {
+                  "label": "4"
+                },
+                {
+                  "label": "5"
+                },
+                {
+                  "label": "6"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "7"
+                },
+                {
+                  "label": "8"
+                },
+                {
+                  "label": "9"
+                },
+                {
+                  "label": "0"
+                },
+                {
+                  "label": "-"
+                },
+                {
+                  "label": "'"
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": ":"
+                },
+                {
+                  "label": "&"
+                },
+                {
+                  "label": "."
+                },
+                {
+                  "label": ","
+                },
+                {
+                  "label": "!"
+                },
+                {
+                  "label": "?"
+                }
+              ]
+            },
+            null,
+            {
+              "keys": [
+                {
+                  "label": "("
+                },
+                {
+                  "label": ")"
+                },
+                {
+                  "icon": "pkg:/images/icon_space.png",
+                  "focusIcon": "pkg:/images/icon_space.png",
+                  "strOut": "space",
+                  "keyWidthFHD": 168,
+                  "keyWidthHD": 112
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1
+                },
+                {
+                  "label": "ABC",
+                  "strOut": "ToLetters"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

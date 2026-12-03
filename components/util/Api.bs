@@ -482,10 +482,8 @@ function themeTokens(prefs as object) as object
     t.searchMic = 56
     t.searchTop = 284
     t.searchKeysW = 496
-    t.searchKeyCols = 6
-    t.searchKeyH = 60
-    t.searchKeyGap = 8
     t.searchKeyR = 12
+    t.searchKeysH = 340
     t.searchGap = 80
     ' A result: its height, the gap under it, its artwork and rounding.
     t.searchRowH = 120

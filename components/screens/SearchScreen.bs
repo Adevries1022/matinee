@@ -1,7 +1,7 @@
 ' Search (the Find board), lined up with the Header menu at leftPad. The
-' query bar runs across the top: Focus it (Up from the keys) and hold the
-' voice remote's mic button to say a title. Under it, Matinee's own keys (A-Z
-' in 7 columns, then Space and Delete) on the left, with up to three
+' query bar runs across the top and lights up while the keys have Focus;
+' then the voice remote's mic types into it too. Under it, the keys (Roku's
+' voice keyboard: A-Z in rows of six, then Space, Delete and 123), with up to three
 ' Suggestions below them that finish what's being typed (the top one also
 ' shows faintly in the bar). On the right, one list of results, each with
 ' its Title State: Home Server Titles first, then Arriving and Requestable
@@ -14,7 +14,7 @@ sub init()
     m.layer = m.top.findNode("layer")
     m.results = m.top.findNode("results")
     m.discover = m.top.findNode("discover")
-    m.voice = m.top.findNode("voice")
+    m.kb = m.top.findNode("keyboard")
     m.debounce = m.top.findNode("debounce")
     m.zone = "keys"
     m.zoneBeforeHeader = "keys"
@@ -30,7 +30,7 @@ sub init()
 
     m.debounce.observeField("fire", "doSearch")
     m.results.observeField("itemSelected", "onResultSelected")
-    m.voice.observeField("text", "onVoiceText")
+    m.kb.observeField("text", "onKeyboardText")
     m.top.observeField("focusedChild", "onFocusChanged")
     m.global.observeField("seerrState", "onSeerrState")
 
@@ -53,9 +53,8 @@ end sub
 
 ' ---------- Drawing ----------
 
-' The query bar: a magnifier, what's typed (or said), and the mic at the
-' right end. The mic is Roku's own, drawn by the voice box, which spans the
-' bar so it lands there.
+' The query bar: a magnifier, what's typed (or said), and a mic at the
+' right end.
 sub buildBar()
     t = th()
     w = m.right - m.left
@@ -73,10 +72,9 @@ sub buildBar()
     glass = makeIcon(bar, "search", 30, t.muted)
     glass.translation = [padX, (h - 30) \ 2]
     m.queryX = padX + 30 + 20
-    ' The voice box runs to the bar's right edge; its mic takes the last
-    ' 80 px, so the typed text stops short of it.
-    m.voiceW = w - 16 - m.queryX
-    m.queryW = m.voiceW - 80
+    ' What's typed runs to the mic, a reminder that the voice remote's mic
+    ' types here while the keys have Focus.
+    m.queryW = w - m.queryX - padX - mic - 20
     m.queryLabel = makeLabel(bar, "", 34, "medium", t.faint)
     m.queryLabel.translation = [m.queryX, 0]
     m.queryLabel.width = m.queryW
@@ -86,110 +84,25 @@ sub buildBar()
     m.ghost = makeLabel(bar, "", 34, "medium", t.faint)
     m.ghost.height = h
     m.ghost.vertAlign = "center"
-
-    ' The voice box sits over the query, drawn clear: the labels above show
-    ' the text, and the box only takes what's said into the mic. It must be
-    ' on screen to hear the mic, so Roku's "Press & hold to speak" panel
-    ' shows briefly when it takes Focus.
-    v = m.voice
-    v.translation = [m.left + m.queryX, t.searchBarTop + (h - 60) \ 2]
-    v.width = m.voiceW
-    v.maxTextLength = 40
-    v.clearOnDownKey = false
-    v.textColor = t.clear
-    v.hintTextColor = t.clear
-    v.hintText = ""
-    v.backgroundUri = "pkg:/images/clear.png"
-    v.voiceEnabled = true
-    v.voiceEntryType = "generic"
-    ' Its text is clear but its cursor shows, so it uses the bar's font.
-    v.fontUri = "pkg:/fonts/Inter-Medium.ttf"
-    v.fontSize = 34
-    v.active = false
-    paintBar()
+    micIcon = makeIcon(bar, "mic", mic, t.muted)
+    micIcon.translation = [w - padX - mic, (h - mic) \ 2]
 end sub
 
 sub paintBar()
-    focused = m.zone = "voice"
+    ' The bar lights up while the keys type into it.
+    focused = m.zone = "keys"
     m.barRing.visible = focused and th().focusRing
     m.barLift.visible = focused
 end sub
 
-' The keys, laid out like Roku's own search keyboard: Space, Delete and
-' Clear across the top (two keys wide each), then A to Z and 0 to 9 in rows
-' of six. m.grid[row][col] is the key at each spot.
+' The keys: Roku's own voice keyboard (SearchKeyboard) with A to Z in rows
+' of six over Space, Delete and 123, which swaps in numbers and symbols.
 sub buildKeys()
     t = th()
-    cols = t.searchKeyCols
-    gap = t.searchKeyGap
-    keyW = (t.searchKeysW - (cols - 1) * gap) \ cols
     m.keysTop = t.searchTop
-    m.keyCols = cols
-    m.keys = []
-    m.grid = []
-    wideW = keyW * 2 + gap
-    top = []
-    for i = 0 to 2
-        kind = ["space", "backspace", "clear"][i]
-        k = invalid
-        x = m.left + i * 2 * (keyW + gap)
-        if kind = "clear"
-            k = makeKey("Clear", "", wideW, x, m.keysTop)
-        else
-            k = makeKey("", kind, wideW, x, m.keysTop)
-        end if
-        k.kind = kind
-        k.row = 0
-        k.col = i * 2
-        k.span = 2
-        m.keys.Push(k)
-        top.Push(i)
-        top.Push(i)
-    end for
-    m.grid.Push(top)
-    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
-    m.firstChar = m.keys.Count()
-    for i = 0 to Len(chars) - 1
-        row = 1 + i \ cols
-        col = i mod cols
-        if col = 0 then m.grid.Push([])
-        x = m.left + col * (keyW + gap)
-        y = m.keysTop + row * (t.searchKeyH + gap)
-        k = makeKey(Mid(chars, i + 1, 1), "", keyW, x, y)
-        k.kind = "char"
-        k.row = row
-        k.col = col
-        k.span = 1
-        m.grid[row].Push(m.keys.Count())
-        m.keys.Push(k)
-    end for
-    m.delKey = 1
-    m.keyIndex = m.firstChar
-    m.keyMemo = 0
-    m.keyRows = m.grid.Count()
-    m.keysBottom = m.keysTop + m.keyRows * (t.searchKeyH + gap) - gap
+    m.kb.translation = [m.left, m.keysTop]
+    m.keysBottom = m.keysTop + t.searchKeysH
 end sub
-
-function makeKey(text as string, iconName as string, w as integer, x as integer, y as integer) as object
-    t = th()
-    h = t.searchKeyH
-    g = m.layer.CreateChild("Group")
-    g.translation = [x, y]
-    bg = makeBox(g, w, h, t.searchKeyR, t.raised)
-    lbl = invalid
-    ic = invalid
-    if iconName <> ""
-        ic = makeIcon(g, iconName, 28, t.heading)
-        ic.translation = [(w - 28) \ 2, (h - 28) \ 2]
-    else
-        lbl = makeLabel(g, text, 24, "semibold", t.heading)
-        lbl.width = w
-        lbl.height = h
-        lbl.horizAlign = "center"
-        lbl.vertAlign = "center"
-    end if
-    return { bg: bg, label: lbl, icon: ic, text: text }
-end function
 
 ' Suggestions: up to three titles under the keys that finish the query.
 sub buildSuggestions()
@@ -245,20 +158,7 @@ sub buildRight()
 end sub
 
 sub paintKeys()
-    t = th()
-    for i = 0 to m.keys.Count() - 1
-        k = m.keys[i]
-        focused = (m.zone = "keys" and i = m.keyIndex)
-        fg = t.heading
-        if focused
-            k.bg.blendColor = t.solid
-            fg = t.onSolid
-        else
-            k.bg.blendColor = t.raised
-        end if
-        if k.label <> invalid then k.label.color = fg
-        if k.icon <> invalid then k.icon.blendColor = fg
-    end for
+    m.kb.keyGrid.focusVisible = (m.zone = "keys")
 end sub
 
 sub showQuery()
@@ -346,22 +246,9 @@ sub pickSuggestion()
     m.query = LCase(m.suggestions[m.sugIndex])
     m.jumpToResults = true
     m.debounce.control = "stop"
+    syncKeyboard()
     showQuery()
     doSearch()
-end sub
-
-sub pressKey()
-    k = m.keys[m.keyIndex]
-    if k.kind = "char"
-        if Len(m.query) < 40 then m.query = m.query + LCase(k.text)
-    else if k.kind = "space"
-        if m.query <> "" and Right(m.query, 1) <> " " then m.query = m.query + " "
-    else if k.kind = "clear"
-        m.query = ""
-    else
-        if m.query <> "" then m.query = Left(m.query, Len(m.query) - 1)
-    end if
-    queryChanged()
 end sub
 
 sub queryChanged()
@@ -370,54 +257,48 @@ sub queryChanged()
     m.debounce.control = "start"
 end sub
 
-' The voice remote filled the box: search for what was said.
-' What's said into the mic lands in the voice box and becomes the query.
-' The box is emptied again straight away: with no text in it, Left and
-' Right pass through to the keys instead of moving its cursor.
-sub onVoiceText()
-    said = m.voice.text
-    if said = "" then return
-    m.voice.text = ""
-    m.query = Left(said, 40)
+' The keyboard's text changed, from its keys or the voice remote's mic:
+' it becomes the query (lower case, as the keys always typed it).
+sub onKeyboardText()
+    said = LCase(Left(m.kb.text, 40))
+    if said = m.query then return
+    m.query = said
+    if m.kb.text <> said then syncKeyboard()
     queryChanged()
 end sub
 
-' Move around the keys. Up and Down keep to the column you were in, so
-' passing through the wide top keys brings you back to the same letter.
-sub moveKey(key as string)
-    k = m.keys[m.keyIndex]
-    row = k.row
-    i = m.keyIndex
-    if key = "left"
-        if k.col = 0 then return
-        i = m.grid[row][k.col - 1]
-        m.keyMemo = m.keys[i].col
-    else if key = "right"
-        c = k.col + k.span
-        if c >= m.keyCols
-            goRight()
-            return
-        end if
-        i = m.grid[row][c]
-        m.keyMemo = m.keys[i].col
+' Puts the query in the keyboard, with its cursor at the end, after the
+' query changes some other way (a Suggestion, Back, Instant Replay).
+sub syncKeyboard()
+    if m.kb.text <> m.query then m.kb.text = m.query
+    m.kb.textEditBox.cursorPosition = Len(m.query)
+end sub
+
+' The keyboard passes on arrows that leave it: Right to the results, Up to
+' the Header menu, Down to the Suggestions.
+sub leaveKeys(key as string)
+    if key = "right"
+        goRight()
     else if key = "up"
-        if row = 0
-            setZone("voice")
-            return
-        end if
-        i = m.grid[row - 1][m.keyMemo]
+        openHeader()
     else if key = "down"
-        if row = m.keyRows - 1
-            if m.suggestions.Count() > 0
-                m.sugIndex = 0
-                setZone("suggest")
-            end if
-            return
+        if m.suggestions.Count() > 0
+            m.sugIndex = 0
+            setZone("suggest")
         end if
-        i = m.grid[row + 1][m.keyMemo]
     end if
-    m.keyIndex = i
-    paintKeys()
+end sub
+
+' Delete one letter (Instant Replay) or the whole query (Back).
+sub trimQuery(all as boolean)
+    if m.query = "" then return
+    if all
+        m.query = ""
+    else
+        m.query = Left(m.query, Len(m.query) - 1)
+    end if
+    syncKeyboard()
+    queryChanged()
 end sub
 
 ' Right from the keys, the Suggestions or the query bar: the results, or
@@ -660,22 +541,19 @@ sub restoreContentFocus()
         paintSuggestions()
         paintBar()
     end if
-    ' The keys, the suggestions and the bar all keep focus on the voice box:
-    ' Roku gives the mic to an app only while a voice box has focus, and
-    ' sends it to its own search otherwise. Keys still reach onKeyEvent.
-    if m.zone = "voice"
-        m.voice.setFocus(true)
-    else if m.zone = "results" and m.results.visible
+    ' Only the keys hold the keyboard's Focus, so only there does the mic
+    ' type into Matinee. The Suggestions keep Focus on the screen's layer.
+    if m.zone = "results" and m.results.visible
         m.results.setFocus(true)
     else if m.zone = "discover" and discoverShown()
         m.discover.setFocus(true)
     else if m.zone = "suggest" and m.suggestions.Count() > 0
-        m.voice.setFocus(true)
+        m.layer.setFocus(true)
     else
         m.zone = "keys"
         paintKeys()
         paintBar()
-        m.voice.setFocus(true)
+        m.kb.setFocus(true)
     end if
 end sub
 
@@ -688,36 +566,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press or menuIsOpen() then return false
     z = m.zone
     if z = "keys"
-        if key = "OK"
-            pressKey()
-            return true
-        else if key = "left" or key = "right" or key = "up" or key = "down"
-            moveKey(key)
+        if key = "left" or key = "right" or key = "up" or key = "down"
+            leaveKeys(key)
             return true
         else if key = "replay"
-            m.keyIndex = m.delKey
-            paintKeys()
-            pressKey()
+            trimQuery(false)
+            return true
+        else if key = "back" and m.query <> ""
+            trimQuery(true)
             return true
         end if
         return false
-    end if
-    if z = "voice"
-        if key = "up"
-            openHeader()
-        else if key = "down" or key = "back"
-            setZone("keys")
-        else if key = "right"
-            goRight()
-        else if key = "replay"
-            if m.query <> ""
-                m.query = Left(m.query, Len(m.query) - 1)
-                queryChanged()
-            end if
-        else if key <> "left" and key <> "OK"
-            return false
-        end if
-        return true
     end if
     if z = "suggest"
         if key = "OK"
@@ -727,7 +586,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 m.sugIndex = m.sugIndex - 1
                 paintSuggestions()
             else
-                m.keyIndex = m.grid[m.keyRows - 1][m.keyMemo]
                 setZone("keys")
             end if
         else if key = "down"
@@ -738,9 +596,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "left" or key = "back"
             setZone("keys")
         else if key = "replay"
-            m.keyIndex = m.delKey
             setZone("keys")
-            pressKey()
+            trimQuery(false)
         else
             return false
         end if
@@ -756,7 +613,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         setZone("keys")
         return true
     else if key = "up"
-        setZone("voice")
+        openHeader()
         return true
     end if
     return false

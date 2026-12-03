@@ -180,7 +180,7 @@ function discoverKey(key as string) as boolean
         setZone("keys")
         return true
     else if key = "up"
-        setZone("voice")
+        openHeader()
         return true
     else if key = "back"
         f = m.discover.rowItemFocused

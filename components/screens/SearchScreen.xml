@@ -17,8 +17,8 @@
   <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
   <children>
     <Group id="layer" />
-    <!-- Takes the Roku voice remote's dictation while the query bar is Focused. -->
-    <VoiceTextEditBox id="voice" />
+    <!-- The keys, which also take the voice remote's dictation. -->
+    <SearchKeyboard id="keyboard" />
     <MarkupGrid
       id="results"
       itemComponentName="SearchResultItem"
