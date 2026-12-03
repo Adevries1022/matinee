@@ -360,10 +360,10 @@ save('circle_dashed.png', 216, 216, raster(216, 216, 1, [(x, y) => {
 save('spinner_arc.png', 96, 96, raster(96, 96, 1, [P.arc(48, 48, 42, -90, 0, 7)]));
 save('spinner_track.png', 96, 96, raster(96, 96, 1, [P.circle(48, 48, 42, 7)]));
 
-// Horizontal: Home Hero (0.7 at 22%, clear at 50%, so the artwork and
-// Trailer Preview show from about x 960) and the Detail art fade (solid
-// only up to the art's left edge at x 640, clear by x 1270).
-gradient('grad_hero.png', 256, 2, stops([[0, 0.9], [0.22, 0.7], [0.5, 0]]));
+// Horizontal: Home Hero (0.8 at 30% under the text, clear at 58%, so the
+// artwork and Trailer Preview show from about x 1110) and the Detail art
+// fade (solid only up to the art's left edge at x 640, clear by x 1270).
+gradient('grad_hero.png', 256, 2, stops([[0, 0.94], [0.3, 0.8], [0.58, 0]]));
 gradient('grad_detail.png', 256, 2, stops([[0, 1], [0.33, 1], [0.42, 0.75], [0.55, 0.25], [0.66, 0]]));
 gradient('grad_h.png', 256, 2, (t) => 1 - t);
 // Vertical: clear at the top to solid at the bottom, and the reverse.

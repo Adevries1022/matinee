@@ -427,6 +427,10 @@ function themeTokens(prefs as object) as object
     t.headerPillH = 56
     t.headerPillPadX = 22
     t.headerAvatar = 60
+    ' The shade behind the Header menu: how far down it reaches and how dark
+    ' it starts at the top edge.
+    t.headerShadeH = 220
+    t.headerShade = 0.75
     ' Films and Shows (the Library board): the toolbar under the Header
     ' menu (the kind's name, the count and the chips), then the poster grid
     ' from libGridTop: libCols posters a row, each drawn libPosterW by
@@ -715,10 +719,10 @@ function makeFont(size as integer, style = "regular" as dynamic) as object
     }
     head = ""
     if t <> invalid then head = safeStr(t.head)
-    if head = "serif" and fontPresent("DMSerifDisplay-Regular.ttf")
+    if head = "serif"
         files.display = "DMSerifDisplay-Regular.ttf"
         files.displayMedium = "DMSerifDisplay-Regular.ttf"
-    else if head = "condensed" and fontPresent("BarlowCondensed-Bold.ttf")
+    else if head = "condensed"
         files.display = "BarlowCondensed-Bold.ttf"
         files.displayMedium = "BarlowCondensed-SemiBold.ttf"
     end if
@@ -733,15 +737,6 @@ function makeFont(size as integer, style = "regular" as dynamic) as object
     f.size = px
     m.fontCache[key] = f
     return f
-end function
-
-' Whether a font file is in the package (checked once per component).
-function fontPresent(file as string) as boolean
-    if m.fontFiles = invalid then m.fontFiles = {}
-    if not m.fontFiles.DoesExist(file)
-        m.fontFiles[file] = CreateObject("roFileSystem").Exists("pkg:/fonts/" + file)
-    end if
-    return m.fontFiles[file]
 end function
 
 function makeLabel(parent as object, text as string, size as integer, style as dynamic, color as string) as object

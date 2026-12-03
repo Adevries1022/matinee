@@ -8,6 +8,7 @@ sub setupMenu(currentKey as string, parent = invalid as dynamic)
     m.menuKey = currentKey
     m.menu = CreateObject("roSGNode", "HeaderMenu")
     m.menu.id = "headerMenu"
+    m.menu.shaded = currentKey = "home" or currentKey = "discover"
     m.menu.currentKey = currentKey
     m.menu.items = menuItems()
     m.menuSig = ""
@@ -58,7 +59,7 @@ end function
 function profileMenuItems() as object
     name = m.global.userName
     items = []
-    items.Push({ key: "themes", label: "Theme & accessibility", note: name + Chr(8217) + "s colours, text size and posters", icon: "settings" })
+    items.Push({ key: "themes", label: "Theme & accessibility", note: name + Chr(8217) + "s look, text size and posters", icon: "settings" })
     items.Push({ key: "playbackHome", label: "Playback & Home", note: "Quality, Auto-play, trailers and Home" + Chr(8217) + "s Rows", icon: "play" })
     seerrOn = m.global.seerrState <> "none" and m.global.seerrState <> ""
     if seerrOn then items.Push({ key: "onItsWay", label: "On its way", note: "What you" + Chr(8217) + "ve asked for", icon: "downloads" })

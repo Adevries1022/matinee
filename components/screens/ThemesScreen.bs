@@ -41,7 +41,7 @@ sub build()
     m.back.group.translation = [96, 48]
 
     makeTitle(L, viewerName() + " Theme", 60).translation = [96, 140]
-    sub1 = makeLabel(L, "Just colours. Each Viewer picks their own, and it changes right away.", 24, "regular", t.muted)
+    sub1 = makeLabel(L, "Font, shape and colour. Each Viewer picks their own.", 24, "regular", t.muted)
     sub1.translation = [96, 216]
 
     ' Theme cards: 3 x 2 across 900 px.

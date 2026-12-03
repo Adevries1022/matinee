@@ -16,6 +16,15 @@ sub build()
     m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
     m.pills = []
     top = t.headerTop
+    ' A soft shade from the top edge, so the pills read over bright artwork.
+    shade = m.layer.CreateChild("Poster")
+    shade.uri = "pkg:/images/grad_vd.png"
+    shade.loadDisplayMode = "scaleToFill"
+    shade.width = 1920
+    shade.height = t.headerShadeH
+    shade.blendColor = t.bg
+    shade.opacity = 0
+    if m.top.shaded then shade.opacity = t.headerShade
     wm = makeWordmark(m.layer)
     wm.translation = [t.leftPad, top + (t.headerH - 34) \ 2]
     x = t.leftPad + t.headerNavX
