@@ -12,36 +12,47 @@ function seerrRegion(settings as dynamic) as string
     return "US"
 end function
 
-' The streaming services offered as pills, in this order, when Seerr's
-' region has them. Ids are TMDB watch providers.
+' The streaming services offered as Brand Tiles, in this order, when
+' Seerr's region has them. Ids are TMDB watch providers; net is the
+' service's TMDB network, whose wordmark the tile draws (logo is its path,
+' or "" when Discover asks Seerr for it).
 function serviceList() as object
     return [
-        { id: 8, name: "Netflix" }
-        { id: 9, name: "Prime Video" }
-        { id: 337, name: "Disney+" }
-        { id: 1899, name: "Max" }
-        { id: 15, name: "Hulu" }
-        { id: 350, name: "Apple TV+" }
-        { id: 531, name: "Paramount+" }
-        { id: 386, name: "Peacock" }
+        { id: 8, name: "Netflix", net: "213", logo: "/wwemzKWzjKYJFfCeiB57q3r4Bcm.png" }
+        { id: 9, name: "Prime Video", net: "1024", logo: "/ifhbNuuVnlwYy5oXA5VIb2YR8AZ.png" }
+        { id: 337, name: "Disney+", net: "2739", logo: "/gJ8VX6JSu3ciXHuC2dDGAo2lvwM.png" }
+        { id: 1899, name: "Max", net: "3186", logo: "" }
+        { id: 15, name: "Hulu", net: "453", logo: "/pqUTCleNUiTLAVlelGxUgWn1ELh.png" }
+        { id: 350, name: "Apple TV+", net: "2552", logo: "/4KAy34EHvRM25Ih8wb82AuGU7zJ.png" }
+        { id: 531, name: "Paramount+", net: "4330", logo: "" }
+        { id: 386, name: "Peacock", net: "3353", logo: "" }
     ]
 end function
 
-' Film studios for Discover's Studios Row. Ids are TMDB companies.
+' A Brand Tile's logo from its TMDB path: a streaming service's app icon as
+' it is, a studio's or network's wordmark recolored white (TMDB's duotone
+' filter, as Seerr does), so it reads on any Theme.
+function brandLogoUrl(path as dynamic, mono as boolean) as string
+    if mono then return tmdbImage(path, "w300_filter(duotone,ffffff,bababa)")
+    return tmdbImage(path, "w185")
+end function
+
+' Film studios for Discover's Studios Row. Ids are TMDB companies; logo is
+' its TMDB logo path, or "" when Discover asks Seerr for it.
 function studioList() as object
     return [
-        { id: "41077", name: "A24" }
-        { id: "3", name: "Pixar" }
-        { id: "10342", name: "Studio Ghibli" }
-        { id: "420", name: "Marvel Studios" }
-        { id: "1", name: "Lucasfilm" }
-        { id: "2", name: "Walt Disney Pictures" }
-        { id: "174", name: "Warner Bros." }
-        { id: "33", name: "Universal" }
-        { id: "3172", name: "Blumhouse" }
-        { id: "90733", name: "Neon" }
-        { id: "1632", name: "Lionsgate" }
-        { id: "521", name: "DreamWorks Animation" }
+        { id: "41077", name: "A24", logo: "/1ZXsGaFPgrgS6ZZGS37AqD5uU12.png" }
+        { id: "3", name: "Pixar", logo: "/1TjvGVDMYsj6JBxOAkUHpPEwLf7.png" }
+        { id: "10342", name: "Studio Ghibli", logo: "" }
+        { id: "420", name: "Marvel Studios", logo: "/hUzeosd33nzE5MCNsZxCGEKTXaQ.png" }
+        { id: "1", name: "Lucasfilm", logo: "" }
+        { id: "2", name: "Walt Disney Pictures", logo: "/wdrCwmRnLFJhEoH8GSfymY85KHT.png" }
+        { id: "174", name: "Warner Bros.", logo: "/ky0xOc5OrhzkZ1N6KyUxacfQsCk.png" }
+        { id: "33", name: "Universal", logo: "/8lvHyhjr8oUKOOy2dKXoALWKdp0.png" }
+        { id: "3172", name: "Blumhouse", logo: "" }
+        { id: "90733", name: "Neon", logo: "" }
+        { id: "1632", name: "Lionsgate", logo: "" }
+        { id: "521", name: "DreamWorks Animation", logo: "/kP7t6RwGz2AvvTkvnI1uteEwHet.png" }
     ]
 end function
 
@@ -49,15 +60,15 @@ end function
 ' for studioList.
 function networkList() as object
     return [
-        { id: "49", name: "HBO" }
-        { id: "174", name: "AMC" }
-        { id: "88", name: "FX" }
-        { id: "4", name: "BBC One" }
-        { id: "67", name: "Showtime" }
-        { id: "80", name: "Adult Swim" }
-        { id: "47", name: "Comedy Central" }
-        { id: "56", name: "Cartoon Network" }
-        { id: "14", name: "PBS" }
+        { id: "49", name: "HBO", logo: "/tuomPhY2UtuPTqqFnKMVHvSb724.png" }
+        { id: "174", name: "AMC", logo: "/pmvRmATOCaDykE6JrVoeYxlFHw3.png" }
+        { id: "88", name: "FX", logo: "" }
+        { id: "4", name: "BBC One", logo: "/mVn7xESaTNmjBUyUtGNvDQd3CT1.png" }
+        { id: "67", name: "Showtime", logo: "/Allse9kbjiP6ExaQrnSpIhkurEi.png" }
+        { id: "80", name: "Adult Swim", logo: "/9AKyspxVzywuaMuZ1Bvilu8sXly.png" }
+        { id: "47", name: "Comedy Central", logo: "" }
+        { id: "56", name: "Cartoon Network", logo: "/c5OC6oVCg6QP4eqzW6XIq17CQjI.png" }
+        { id: "14", name: "PBS", logo: "" }
     ]
 end function
 

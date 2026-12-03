@@ -184,7 +184,8 @@ sub onSettings(event as object)
     for j = 0 to n - 1
         m.wayCards.Push(invalid)
     end for
-    m.prepLeft = 2 + n
+    missing = missingBrandLogos()
+    m.prepLeft = 2 + n + missing.Count()
     gen = m.loadGen
     plural = "movies"
     if m.kind = "tv" then plural = "tv"
@@ -194,7 +195,39 @@ sub onSettings(event as object)
         w = ways[j]
         seerrRequest("/" + w.mediaType + "/" + w.tmdbId.ToStr(), {}, "onPrep", "GET", invalid, { gen: gen, what: "way", j: j, way: w })
     end for
+    for each b in missing
+        seerrRequest("/" + b.kind + "/" + b.id, {}, "onPrep", "GET", invalid, { gen: gen, what: "logo", key: b.kind + ":" + b.id })
+    end for
 end sub
+
+' Studios (Films) or networks (Shows) with no logo path of their own whose
+' logo Seerr hasn't been asked for yet. Answers are kept while Discover is
+' open, so the Films | Shows switch doesn't ask again.
+function missingBrandLogos() as object
+    if m.brandLogos = invalid then m.brandLogos = {}
+    out = []
+    kind = "studio"
+    list = studioList()
+    if m.kind = "tv"
+        kind = "network"
+        list = networkList()
+    end if
+    for each b in list
+        if b.logo = "" and not m.brandLogos.DoesExist(kind + ":" + b.id) then out.Push({ kind: kind, id: b.id })
+    end for
+    ' Streaming services draw their network's wordmark.
+    for each sv in serviceList()
+        if sv.logo = "" and not m.brandLogos.DoesExist("network:" + sv.net) then out.Push({ kind: "network", id: sv.net })
+    end for
+    return out
+end function
+
+' A studio's or network's logo path: its own, or what Seerr answered.
+function brandLogoPath(kind as string, b as object) as string
+    if b.logo <> "" then return b.logo
+    if m.brandLogos = invalid then return ""
+    return safeStr(m.brandLogos[kind + ":" + b.id])
+end function
 
 sub onPrep(event as object)
     res = event.getData()
@@ -205,6 +238,8 @@ sub onPrep(event as object)
             m.providers = res.data
         else if tag.what = "genres"
             m.genres = res.data
+        else if tag.what = "logo"
+            m.brandLogos[tag.key] = safeStr(res.data.logoPath)
         else
             r = res.data
             r.mediaType = tag.way.mediaType
@@ -214,6 +249,8 @@ sub onPrep(event as object)
             if isTrue(tag.way.downloading) then c.progress = tag.way.pct
             m.wayCards[tag.j] = c
         end if
+    else if tag.what = "logo"
+        m.brandLogos[tag.key] = ""
     else if res.code = 401 or res.code = 403
         m.top.navigate = { action: "seerrSignedOut" }
     end if
@@ -262,9 +299,10 @@ sub exploreRows(defs as object)
     for each sv in serviceList()
         key = sv.id.ToStr()
         if offered.Count() = 0 or offered.DoesExist(key)
-            ' Every Explore tile shows its name (the Viewer preferred that
-            ' to logos), so the Rows all match.
-            services.Push(exploreChip(sv.name, { kind: "service", id: key, name: sv.name, region: region }))
+            ' Services draw their white wordmark, like studios and networks
+            ' (not their app icons), so every Brand Tile matches.
+            wordmark = brandLogoUrl(brandLogoPath("network", { id: sv.net, logo: sv.logo }), true)
+            services.Push(brandTile(sv.name, { kind: "service", id: key, name: sv.name, region: region }, wordmark))
         end if
     end for
     defs.Push({ title: "Streaming services", kind: "cards", cards: services })
@@ -291,12 +329,12 @@ sub exploreRows(defs as object)
     makers = []
     if mt = "tv"
         for each n in networkList()
-            makers.Push(exploreChip(n.name, { kind: "network", name: n.name, mediaType: mt, query: { "network": n.id } }))
+            makers.Push(brandTile(n.name, { kind: "network", name: n.name, mediaType: mt, query: { "network": n.id } }, brandLogoUrl(brandLogoPath("network", n), true)))
         end for
         defs.Push({ title: "Networks", kind: "cards", cards: makers })
     else
         for each s in studioList()
-            makers.Push(exploreChip(s.name, { kind: "studio", name: s.name, mediaType: mt, query: { "studio": s.id } }))
+            makers.Push(brandTile(s.name, { kind: "studio", name: s.name, mediaType: mt, query: { "studio": s.id } }, brandLogoUrl(brandLogoPath("studio", s), true)))
         end for
         defs.Push({ title: "Studios", kind: "cards", cards: makers })
     end if

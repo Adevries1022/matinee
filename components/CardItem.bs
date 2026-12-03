@@ -20,6 +20,9 @@ sub init()
     m.rank = m.top.findNode("rank")
     m.lift = m.top.findNode("lift")
     m.poster.observeField("loadStatus", "onPosterStatus")
+    m.brand = m.top.findNode("brand")
+    m.brandIn = m.top.findNode("brandIn")
+    m.brand.observeField("loadStatus", "onBrandStatus")
     m.glow = m.top.findNode("glow")
     m.edge = m.top.findNode("edge")
     m.logo = m.top.findNode("logo")
@@ -72,6 +75,8 @@ sub init()
     m.belowTitle.color = t.text
     m.belowText.font = makeFont(18)
     m.belowText.color = t.muted
+    m.brandPadX = t.brandPadX
+    m.brandPadY = t.brandPadY
     m.rankW = t.rankW
     m.rank.font = makeFont(t.rankSize, "display")
     m.rank.color = t.faint
@@ -82,6 +87,7 @@ end sub
 
 ' Chips have no artwork: a Browse by mood chip, an Explore chip on Discover
 ' and the See all Card at the end of a Discover Row show their name alone.
+' A Brand Tile is a chip whose logo covers its name once it loads.
 function isChip(c as object) as boolean
     k = c.itemType
     return k = "mood" or k = "seeall" or Left(k, 8) = "explore-"
@@ -123,6 +129,18 @@ sub showContent()
         m.logo.uri = logoUri
     end if
     m.fallback.visible = true
+    ' A studio's or network's Brand Tile: its wordmark replaces the name
+    ' once it loads.
+    brandUri = ""
+    if Left(c.itemType, 8) = "explore-" then brandUri = c.logoUrl
+    if m.brand.uri <> brandUri
+        m.brandIn.control = "stop"
+        m.brand.opacity = 0
+        m.brand.uri = brandUri
+    else if brandUri <> "" and m.brand.loadStatus = "ready"
+        m.brand.opacity = 1
+        m.fallback.visible = false
+    end if
     ' A chip is its name alone, in full-strength text.
     if isChip(c)
         m.fallback.color = m.textColor
@@ -141,6 +159,14 @@ end sub
 
 sub onPosterStatus()
     if m.poster.loadStatus = "ready" then m.fadeIn.control = "start"
+end sub
+
+sub onBrandStatus()
+    if m.brand.uri = "" then return
+    if m.brand.loadStatus = "ready"
+        m.fallback.visible = false
+        m.brandIn.control = "start"
+    end if
 end sub
 
 sub onLogoStatus()
@@ -201,6 +227,11 @@ sub layout()
     m.poster.loadHeight = h
     m.corners.width = w
     m.corners.height = h
+    m.brand.translation = [m.brandPadX, m.brandPadY]
+    m.brand.width = w - m.brandPadX * 2
+    m.brand.height = h - m.brandPadY * 2
+    m.brand.loadWidth = m.brand.width
+    m.brand.loadHeight = m.brand.height
     m.fallback.translation = [16, 0]
     m.fallback.width = w - 32
     m.fallback.height = h
