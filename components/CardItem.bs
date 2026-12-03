@@ -18,6 +18,7 @@ sub init()
     m.belowTitle = m.top.findNode("belowTitle")
     m.belowText = m.top.findNode("belowText")
     m.rank = m.top.findNode("rank")
+    m.lift = m.top.findNode("lift")
     m.poster.observeField("loadStatus", "onPosterStatus")
     m.brand = m.top.findNode("brand")
     m.brandIn = m.top.findNode("brandIn")
@@ -25,12 +26,15 @@ sub init()
 
     t = th()
     ' Read once: these are used on every focus step.
-    m.focusScale = t.focusScale
+    m.focusScale = t.cardLift
+    m.shadowOpacity = t.shadowOpacity
+    m.lift.blendColor = t.black
+    m.ringOn = t.focusRing
     m.padX = t.cellPadX
     m.padY = t.cellPadY
     m.w = 0
     m.h = 0
-    m.placeholder.uri = "pkg:/images/fill_r14.9.png"
+    m.placeholder.uri = "pkg:/images/fill_r" + t.cardRadius.ToStr() + ".9.png"
     m.placeholder.blendColor = t.raised
     m.fallback.font = makeFont(22, "display")
     m.fallback.color = t.muted
@@ -45,10 +49,10 @@ sub init()
     m.shade.blendColor = t.black
     m.trackBg.color = t.trackOver
     m.track.color = t.accent
-    m.ring.uri = "pkg:/images/ring_r18_w4.9.png"
+    m.ring.uri = "pkg:/images/ring_r" + (t.cardRadius + 4).ToStr() + "_w4.9.png"
     m.ring.blendColor = t.accent
     ' Covers the artwork's square corners in the background color.
-    m.corners.uri = "pkg:/images/corners_r14.9.png"
+    m.corners.uri = "pkg:/images/corners_r" + t.cardRadius.ToStr() + ".9.png"
     m.corners.blendColor = t.bg
     m.badgeBg.uri = "pkg:/images/fill_r8.9.png"
     m.badgeBg.blendColor = t.black
@@ -85,12 +89,14 @@ sub showContent()
     if c.cardW = invalid or c.cardH = invalid
         m.card.visible = false
         m.ring.visible = false
+        m.lift.visible = false
         m.w = 0
         m.h = 0
         return
     end if
     m.card.visible = true
     m.ring.visible = true
+    m.lift.visible = true
     if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
         m.poster.opacity = 1
     else
@@ -249,10 +255,12 @@ sub updateFocus()
     if m.top.rowListHasFocus or m.top.gridHasFocus
         pct = m.top.focusPercent * m.top.rowFocusPercent
     end if
-    m.ring.opacity = pct
+    m.ring.opacity = 0
+    if m.ringOn then m.ring.opacity = pct
+    m.lift.opacity = pct * m.shadowOpacity
     if m.w = 0 or m.h = 0 then return
-    ' Grow by whole pixels on each side, so the Card's rounded corners and the
-    ' ring line up exactly instead of landing on fractional pixels.
+    ' Grow by whole pixels on each side, so the Card's rounded corners land
+    ' on whole pixels.
     gx = Int((m.focusScale - 1) * m.w / 2 * pct + 0.5)
     gy = Int((m.focusScale - 1) * m.h / 2 * pct + 0.5)
     m.card.scale = [(m.w + gx * 2) / m.w, (m.h + gy * 2) / m.h]
@@ -262,4 +270,8 @@ sub updateFocus()
     m.ring.translation = [m.padX + m.offX - ox, m.padY - oy]
     m.ring.width = m.w + ox * 2
     m.ring.height = m.h + oy * 2
+    ' The shadow: the grown Card plus its 32 px blur, a little lower.
+    m.lift.translation = [m.padX + m.offX - gx - 32, m.padY - gy - 32 + 14]
+    m.lift.width = m.w + (gx + 32) * 2
+    m.lift.height = m.h + (gy + 32) * 2
 end sub

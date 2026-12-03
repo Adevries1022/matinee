@@ -7,6 +7,7 @@
 sub setupMenu(currentKey as string, parent = invalid as dynamic)
     m.menuKey = currentKey
     m.menu = CreateObject("roSGNode", "HeaderMenu")
+    m.menu.id = "headerMenu"
     m.menu.currentKey = currentKey
     m.menu.items = menuItems()
     m.menuSig = ""
@@ -93,6 +94,7 @@ end function
 
 ' backExits: Back on Home opened the Header menu, so Back again leaves the app.
 sub openMenu(backExits = false as boolean)
+    tuckChrome(m.menu, false)
     m.menu.backExits = backExits
     m.menu.open = true
     m.menu.setFocus(true)

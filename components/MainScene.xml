@@ -11,7 +11,12 @@
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/WatchlistFetch.bs" />
   <children>
+    <!-- The Theme's background: its color, with bg2 across the top and its
+         glow at the top left. Both stay above where Cards sit, because Card
+         corners are painted in the plain background color. -->
     <Rectangle id="bg" width="1920" height="1080" color="0x0B0D12FF" />
+    <Poster id="bgDeep" width="1920" height="360" uri="pkg:/images/grad_vd.png" loadDisplayMode="scaleToFill" />
+    <Poster id="bgGlow" translation="[-500,-600]" width="1400" height="1000" uri="pkg:/images/glow.png" loadDisplayMode="scaleToFill" />
     <Group id="screens" />
   </children>
 </component>

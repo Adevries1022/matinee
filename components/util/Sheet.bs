@@ -54,7 +54,7 @@ function drawSheet(p as object, head as string, lines as object, rows as object,
     if shown > room then shown = room
 
     panelH = (y - 80) + shown * rowH + 24
-    bg = makeBox(p, w, panelH, 24, t.panel, 0.96)
+    bg = makeGlass(p, w, panelH, 24)
     bg.translation = [px, 80]
     ' The panel goes under the text drawn above it.
     p.removeChild(bg)

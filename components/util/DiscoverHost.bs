@@ -53,7 +53,7 @@ sub buildHero()
     below.color = t.bg
 
     m.heroFade = layer.CreateChild("Animation")
-    m.heroFade.duration = 0.35
+    m.heroFade.duration = artFadeSeconds()
     m.heroFade.easeFunction = "outQuad"
     interp = m.heroFade.CreateChild("FloatFieldInterpolator")
     interp.key = [0.0, 1.0]
@@ -455,7 +455,11 @@ end function
 ' ---------- Choosing ----------
 
 sub onItemFocused(event as object)
-    c = cardAt(event.getData())
+    idx = event.getData()
+    ' The Header menu (Discover's, not a category's) tucks away below the
+    ' first Row.
+    if m.menu <> invalid and idx <> invalid then tuckChrome(m.menu, idx[0] >= 1)
+    c = cardAt(idx)
     if c <> invalid and Left(c.itemType, 6) = "seerr-" then heroShow(c)
 end sub
 

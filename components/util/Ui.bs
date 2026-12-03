@@ -1,7 +1,8 @@
 ' The Lumen component kit: buttons, pills, tags, toggles, fields, panels,
 ' the wordmark, setup steps and the meta line. Every color and size comes
-' from th(). Focus is an Accent ring, a slight zoom and a solid light fill
-' with dark text; only the Focused control is solid.
+' from th(). Focus is a slight zoom and a solid light fill with dark text
+' (plus an Accent ring with High contrast); only the Focused control is
+' solid. Corners follow the Theme's button rounding.
 ' Needs Api.bs in the same component.
 
 ' ================= Buttons =================
@@ -29,8 +30,8 @@ function makeBtn(parent as object, opts as object) as object
         focused: false,
         enabled: true
     }
-    r = 14
-    if b.kind = "round" or b.kind = "pill" then r = b.h \ 2
+    r = t.btnRadius
+    if r <= 0 or r > b.h \ 2 or b.kind = "round" or b.kind = "pill" then r = b.h \ 2
     if opts.r <> invalid then r = opts.r
     b.r = r
     b.bg = makeBox(g, 10, b.h, r, t.white, 0.14)
@@ -140,7 +141,7 @@ sub paintBtn(b as object, focused as boolean)
     end if
     if b.label <> invalid then b.label.color = fg
     if b.icon <> invalid then b.icon.blendColor = fg
-    b.ring.visible = focused
+    b.ring.visible = focused and t.focusRing
     if focused and b.kind <> "nav"
         b.group.scale = [t.focusScale, t.focusScale]
     else
@@ -168,7 +169,7 @@ end function
 
 ' A rounded "‹ Home" pill at the top left of screens without the rail.
 function makeBackPill(parent as object, text as string) as object
-    b = makeBtn(parent, { kind: "ghost", icon: "back", text: text, h: 56, size: 20, style: "medium", padX: 20, iconSize: 26, r: 14 })
+    b = makeBtn(parent, { kind: "ghost", icon: "back", text: text, h: 56, size: 20, style: "medium", padX: 20, iconSize: 26 })
     b.group.translation = [96, 48]
     return b
 end function

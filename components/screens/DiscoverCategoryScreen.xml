@@ -27,7 +27,7 @@
       numRows="3"
       drawFocusFeedback="false"
       vertFocusAnimationStyle="fixedFocus"
-      rowFocusAnimationStyle="floatingFocus"
+      rowFocusAnimationStyle="fixedFocus"
       showRowLabel="[true]"
       visible="false" />
     <Group id="layer" />

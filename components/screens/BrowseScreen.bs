@@ -99,7 +99,7 @@ sub buildHero()
     setupTrailer(layer, 1, [t.trailerX, t.trailerY, t.trailerW, t.trailerH], m.heroArt, m.chrome)
 
     m.heroFade = layer.CreateChild("Animation")
-    m.heroFade.duration = 0.35
+    m.heroFade.duration = artFadeSeconds()
     m.heroFade.easeFunction = "outQuad"
     interp = m.heroFade.CreateChild("FloatFieldInterpolator")
     interp.key = [0.0, 1.0]
@@ -1407,8 +1407,9 @@ sub onItemFocused(event as object)
     if row = invalid then return
     c = row.getChild(idx[1])
     if c = invalid then return
-    ' The Spotlight stays put.
+    ' The Spotlight stays put; the Header menu tucks away below the first Row.
     m.focused = c
+    tuckChrome(m.menu, idx[0] >= 1)
 end sub
 
 sub onItemSelected(event as object)

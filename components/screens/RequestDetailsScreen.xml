@@ -31,7 +31,7 @@
         numRows="1"
         showRowLabel="[false]"
         drawFocusFeedback="false"
-        rowFocusAnimationStyle="floatingFocus"
+        rowFocusAnimationStyle="fixedFocus"
         visible="false" />
       <RowList
         id="cards"
@@ -39,7 +39,7 @@
         numRows="1"
         showRowLabel="[false]"
         drawFocusFeedback="false"
-        rowFocusAnimationStyle="floatingFocus"
+        rowFocusAnimationStyle="fixedFocus"
         visible="false" />
     </Group>
     <Group id="sink" focusable="true" />

@@ -148,7 +148,7 @@ sub draw()
     end if
     y = y + 24
     panelH = (y - 80) + m.rows.Count() * 72 + 24
-    bg = makeBox(p, w, panelH, 24, t.panel, 0.96)
+    bg = makeGlass(p, w, panelH, 24)
     bg.translation = [px, 80]
     ' The panel goes under the text drawn above it.
     p.removeChild(bg)

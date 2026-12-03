@@ -131,22 +131,20 @@ end function
 
 function accentColors() as object
     return {
-        amber: "0xFFB547FF",
-        sky: "0x5CC8FFFF",
-        coral: "0xFF7A59FF",
-        lime: "0xB9F27CFF",
-        violet: "0xA78BFAFF"
+        amber: "0xFFB547FF", rose: "0xFF7A9CFF", mint: "0x5EEAD4FF",
+        ice: "0x7DD3FCFF", silver: "0xE5E7EBFF", crimson: "0xF43F5EFF",
+        sky: "0x7DD3FCFF", gold: "0xFCD34DFF", tangerine: "0xFB923CFF",
+        lime: "0xB9F27CFF", brass: "0xE8C267FF", sage: "0x86EFACFF",
+        coral: "0xFF7A59FF", honey: "0xFFC56BFF", orchid: "0xF472B6FF",
+        lavender: "0xC4A7FFFF", blush: "0xF9A8D4FF", teal: "0x5EEAD4FF"
     }
 end function
 
+' The Accents the signed-in Viewer's Theme offers: "" is its own (the first
+' of its palette's accents), then the two others chosen to suit it.
 function accentNames() as object
-    return ["", "amber", "sky", "coral", "lime", "violet"]
-end function
-
-function accentLabel(name as string) as string
-    labels = { amber: "Amber", sky: "Sky", coral: "Coral", lime: "Lime", violet: "Violet" }
-    if labels.DoesExist(name) then return labels[name]
-    return "Theme default"
+    pal = themePalette(legacyTheme(safeStr(m.global.prefs.theme)))
+    return ["", pal.accents[1], pal.accents[2]]
 end function
 
 ' Accents and Themes saved by earlier versions, mapped to today's names.
@@ -163,22 +161,94 @@ function legacyTheme(name as string) as string
     return name
 end function
 
-' The six Themes, from the Lumen boards: background, panel and raised
-' surfaces, the lighter card color used in Theme previews, text, muted
-' text and the default Accent.
+' The six Themes. Each is a whole look, not just a background: bg and bg2
+' (the background, and the deeper color across its top), glow (the soft light behind
+' the top left), panel and raised surfaces, the lighter card color used in
+' Theme previews, text and muted text, a secondary color for badges and
+' tracks, its three Accents (the first is its own), its rounding for Cards
+' and buttons (btnR 0 means pill-shaped), and its heading font: "space"
+' (Space Grotesk), "serif" (DM Serif Display) or "condensed" (Barlow
+' Condensed). Body text is Inter in every Theme.
 function themePalette(name as string) as object
     if name = "oled"
-        return { name: "oled", label: "OLED Black", bg: "0x000000FF", panel: "0x121212FF", raised: "0x1C1C1CFF", card: "0x161616FF", text: "0xFFFFFFFF", muted: "0xA3A3A3FF", accent: "0x5CC8FFFF" }
+        return { name: "oled", label: "OLED Black", bg: "0x000000FF", bg2: "0x06070AFF", glow: "0x94A3B8FF", glowOpacity: 0.10, panel: "0x121214FF", raised: "0x1C1C1FFF", card: "0x161618FF", text: "0xFFFFFFFF", muted: "0xA3A3A3FF", secondary: "0xCBD5E1FF", accent: "0x7DD3FCFF", accents: ["ice", "silver", "crimson"], cardR: 4, btnR: 4, head: "condensed" }
     else if name = "slate"
-        return { name: "slate", label: "Slate", bg: "0x18202CFF", panel: "0x222C3CFF", raised: "0x2C384BFF", card: "0x253043FF", text: "0xEEF1F6FF", muted: "0xAAB4C3FF", accent: "0x7DD3FCFF" }
+        return { name: "slate", label: "Slate", bg: "0x18202CFF", bg2: "0x22304AFF", glow: "0x7DD3FCFF", glowOpacity: 0.16, panel: "0x222C3CFF", raised: "0x2C384BFF", card: "0x253043FF", text: "0xEEF1F6FF", muted: "0xAAB4C3FF", secondary: "0x94A3B8FF", accent: "0x7DD3FCFF", accents: ["sky", "gold", "tangerine"], cardR: 8, btnR: 8, head: "space" }
     else if name = "forest"
-        return { name: "forest", label: "Forest", bg: "0x0E1A14FF", panel: "0x16261DFF", raised: "0x1F3328FF", card: "0x1A2C22FF", text: "0xECF3EEFF", muted: "0xA3B8AAFF", accent: "0xB9F27CFF" }
+        return { name: "forest", label: "Forest", bg: "0x0C1711FF", bg2: "0x16301FFF", glow: "0xB9F27CFF", glowOpacity: 0.14, panel: "0x16261DFF", raised: "0x1F3328FF", card: "0x1A2C22FF", text: "0xF3EEDCFF", muted: "0xB5C2AEFF", secondary: "0xD9C9A3FF", accent: "0xB9F27CFF", accents: ["lime", "brass", "sage"], cardR: 18, btnR: 18, head: "serif" }
     else if name = "ember"
-        return { name: "ember", label: "Ember", bg: "0x170E0AFF", panel: "0x241610FF", raised: "0x311F17FF", card: "0x2A1A13FF", text: "0xF7EEE9FF", muted: "0xC2AFA5FF", accent: "0xFF7A59FF" }
+        return { name: "ember", label: "Ember", bg: "0x140B08FF", bg2: "0x2E130AFF", glow: "0xFF7A59FF", glowOpacity: 0.22, panel: "0x241610FF", raised: "0x311F17FF", card: "0x2A1A13FF", text: "0xF7EEE9FF", muted: "0xC2AFA5FF", secondary: "0xFDBA74FF", accent: "0xFF7A59FF", accents: ["coral", "honey", "orchid"], cardR: 12, btnR: 12, head: "serif" }
     else if name = "dusk"
-        return { name: "dusk", label: "Dusk", bg: "0x14111CFF", panel: "0x1F1A2BFF", raised: "0x2A2339FF", card: "0x221C30FF", text: "0xF3F0FAFF", muted: "0xB3AAC6FF", accent: "0xC4A7FFFF" }
+        return { name: "dusk", label: "Dusk", bg: "0x14111CFF", bg2: "0x2A1745FF", glow: "0xC4A7FFFF", glowOpacity: 0.24, panel: "0x1F1A2BFF", raised: "0x2A2339FF", card: "0x221C30FF", text: "0xF3F0FAFF", muted: "0xB3AAC6FF", secondary: "0xA78BFAFF", accent: "0xC4A7FFFF", accents: ["lavender", "blush", "teal"], cardR: 20, btnR: 0, head: "condensed" }
     end if
-    return { name: "midnight", label: "Midnight", bg: "0x0B0D12FF", panel: "0x151922FF", raised: "0x1E2430FF", card: "0x1A1F29FF", text: "0xF2F3F5FF", muted: "0xA8B0BDFF", accent: "0xFFB547FF" }
+    return { name: "midnight", label: "Midnight", bg: "0x0B0D12FF", bg2: "0x141938FF", glow: "0x6366F1FF", glowOpacity: 0.26, panel: "0x151922FF", raised: "0x1E2430FF", card: "0x1A1F29FF", text: "0xF2F3F5FF", muted: "0xA8B0BDFF", secondary: "0x818CF8FF", accent: "0xFFB547FF", accents: ["amber", "rose", "mint"], cardR: 12, btnR: 12, head: "space" }
+end function
+
+' Seconds an artwork fade takes (Animations need more than zero).
+function artFadeSeconds() as float
+    d = th().artFade
+    if d < 0.01 then d = 0.01
+    return d
+end function
+
+' Tuck the Header menu (or any node) up and out of sight once Focus moves
+' down past the first Row, and bring it back. Its resting place is kept in
+' the node's own field the first time, so this can run on every move.
+sub tuckChrome(node as object, hidden as boolean)
+    if node = invalid then return
+    if m.tuckFrom = invalid then m.tuckFrom = {}
+    key = node.id
+    if key = "" then return
+    if not m.tuckFrom.DoesExist(key) then m.tuckFrom[key] = node.translation
+    if m.tuckHidden = invalid then m.tuckHidden = {}
+    if m.tuckHidden[key] = hidden then return
+    m.tuckHidden[key] = hidden
+    home = m.tuckFrom[key]
+    away = [home[0], home[1] - 40]
+    target = home
+    alpha = 1.0
+    if hidden
+        target = away
+        alpha = 0.0
+    end if
+    secs = th().tuckSeconds
+    if secs <= 0
+        node.translation = target
+        node.opacity = alpha
+        return
+    end if
+    anim = m.top.CreateChild("Animation")
+    anim.duration = secs
+    anim.easeFunction = "outCubic"
+    mv = anim.CreateChild("Vector2DFieldInterpolator")
+    mv.key = [0.0, 1.0]
+    mv.keyValue = [node.translation, target]
+    mv.fieldToInterp = key + ".translation"
+    op = anim.CreateChild("FloatFieldInterpolator")
+    op.key = [0.0, 1.0]
+    op.keyValue = [node.opacity, alpha]
+    op.fieldToInterp = key + ".opacity"
+    anim.observeField("state", "onTuckDone")
+    anim.control = "start"
+end sub
+
+sub onTuckDone(event as object)
+    anim = event.getRoSGNode()
+    if event.getData() = "stopped" and anim <> invalid then m.top.removeChild(anim)
+end sub
+
+' How much motion this TV gets: "full", or "light" on an entry-level TV.
+' Roku has no single "how capable" check, so this reads two signals and
+' picks "light" whenever either is doubtful: the graphics platform (only
+' OpenGL counts as capable; older and weaker Rokus report another one) and
+' the memory level Roku reports for the app ("normal", or lower when the
+' TV is short of memory).
+function motionTier() as string
+    di = CreateObject("roDeviceInfo")
+    if LCase(safeStr(di.GetGraphicsPlatform())) <> "opengl" then return "light"
+    level = LCase(safeStr(di.GetGeneralMemoryLevel()))
+    if level <> "" and level <> "normal" then return "light"
+    return "full"
 end function
 
 function themeNames() as object
@@ -222,9 +292,17 @@ function themeTokens(prefs as object) as object
     t = themePalette(legacyTheme(safeStr(prefs.theme)))
     accent = legacyAccent(safeStr(prefs.accent))
     colors = accentColors()
-    if accent <> "" and colors.DoesExist(accent) then t.accent = colors[accent]
+    ' An Accent another Theme offered falls back to this Theme's own.
+    offered = false
+    for each a in t.accents
+        if a = accent then offered = true
+    end for
+    if accent = t.accents[0] or not offered then accent = ""
+    if accent <> "" then t.accent = colors[accent]
     t.accentName = accent
     t.onAccent = t.bg
+    ' How strongly bg2 shows across the top of the background.
+    t.bgDeepOpacity = 0.8
 
     ' Fixed text shades from the boards, over any Theme.
     t.soft = "0xD5D9E0FF"      ' blurbs and pill text
@@ -253,6 +331,10 @@ function themeTokens(prefs as object) as object
     ' text. Only the Focused control is solid; primary and selected ones
     ' get a stronger glass fill while they aren't Focused.
     t.focusScale = 1.04
+    ' Cards lift: they grow by cardLift and cast a soft shadow, no ring.
+    t.cardLift = 1.08
+    t.shadowOpacity = 0.55
+    t.focusRing = false
     t.solid = t.text
     t.onSolid = t.bg
     t.primaryFill = 0.24
@@ -265,6 +347,9 @@ function themeTokens(prefs as object) as object
     t.optionsW = 600
     t.scrim = "0x050609FF"
     t.scrimOpacity = 0.6
+    ' Panels are tinted glass: this see-through, with a faint white edge.
+    t.glassOpacity = 0.88
+    t.glassEdge = 0.08
     t.modalScrimOpacity = 0.78
     t.holdSeconds = 0.6
     ' The request sheet and Report a problem: wider panels at the right,
@@ -284,7 +369,29 @@ function themeTokens(prefs as object) as object
     t.portraitPosters = isTrue(prefs.portraitPosters)
     t.textScale = [1.0, 1.15, 1.3][t.textSize]
     t.reduceMotion = isTrue(prefs.reduceMotion)
-    if t.reduceMotion then t.focusScale = 1.0
+    if t.reduceMotion
+        t.focusScale = 1.0
+        t.cardLift = 1.0
+    end if
+    ' Motion scales with the TV: "full" where it can carry it, "light" on
+    ' entry-level TVs (no screen transitions or staggered entrances), "off"
+    ' with Reduce motion. See motionTier().
+    t.motion = motionTier()
+    if t.reduceMotion then t.motion = "off"
+    ' Seconds: artwork crossfades, a screen sliding in, and the Header menu
+    ' tucking away once Focus moves past the first Row.
+    t.artFade = 0.45
+    t.screenIn = 0.32
+    t.tuckSeconds = 0.3
+    if t.motion = "light"
+        t.artFade = 0.3
+        t.screenIn = 0
+        t.tuckSeconds = 0.2
+    else if t.motion = "off"
+        t.artFade = 0
+        t.screenIn = 0
+        t.tuckSeconds = 0
+    end if
     t.highContrast = isTrue(prefs.highContrast)
     if t.highContrast
         t.bg = "0x000000FF"
@@ -300,7 +407,12 @@ function themeTokens(prefs as object) as object
         t.hint = "0xE6E6E6FF"
         t.faint = "0xBFBFBFFF"
         t.accent = "0xFFE14DFF"
+        t.bg2 = t.bg
+        t.glowOpacity = 0.0
         t.onAccent = t.bg
+        t.focusRing = true
+        t.glassOpacity = 1.0
+        t.glassEdge = 0.3
         t.solid = t.text
         t.onSolid = t.bg
     end if
@@ -455,7 +567,9 @@ function themeTokens(prefs as object) as object
     t.posterH = 330
     t.epW = 400
     t.epH = 225
-    t.cardRadius = 14
+    t.cardRadius = t.cardR
+    ' Buttons: the Theme's rounding (0 means pill-shaped).
+    t.btnRadius = t.btnR
     ' Title Logos: the box each one is fitted into, bottom left.
     t.heroLogoW = 640
     t.heroLogoH = 124
@@ -574,9 +688,10 @@ end sub
 
 ' ================= Drawing =================
 
-' Inter for text, Space Grotesk for titles. style: "regular", "medium",
-' "semibold", "display" (Space Grotesk Bold) or "displayMedium".
-' Earlier code passes true for bold, which means semibold.
+' Inter for text; titles ("display" and "displayMedium") in the Theme's
+' heading font: Space Grotesk, DM Serif Display or Barlow Condensed. style:
+' "regular", "medium", "semibold", "display" or "displayMedium". Earlier
+' code passes true for bold, which means semibold.
 function makeFont(size as integer, style = "regular" as dynamic) as object
     name = "regular"
     st = type(style)
@@ -591,9 +706,6 @@ function makeFont(size as integer, style = "regular" as dynamic) as object
         if t.textScale <> invalid then scale = t.textScale
     end if
     px = Int(size * scale + 0.5)
-    if m.fontCache = invalid then m.fontCache = {}
-    key = name + px.ToStr()
-    if m.fontCache.DoesExist(key) then return m.fontCache[key]
     files = {
         regular: "Inter-Regular.ttf",
         medium: "Inter-Medium.ttf",
@@ -601,13 +713,35 @@ function makeFont(size as integer, style = "regular" as dynamic) as object
         display: "SpaceGrotesk-Bold.ttf",
         displayMedium: "SpaceGrotesk-Medium.ttf"
     }
+    head = ""
+    if t <> invalid then head = safeStr(t.head)
+    if head = "serif" and fontPresent("DMSerifDisplay-Regular.ttf")
+        files.display = "DMSerifDisplay-Regular.ttf"
+        files.displayMedium = "DMSerifDisplay-Regular.ttf"
+    else if head = "condensed" and fontPresent("BarlowCondensed-Bold.ttf")
+        files.display = "BarlowCondensed-Bold.ttf"
+        files.displayMedium = "BarlowCondensed-SemiBold.ttf"
+    end if
     file = files[name]
     if file = invalid then file = files.regular
+    ' Keyed by file too, so a new Theme's heading font isn't served stale.
+    if m.fontCache = invalid then m.fontCache = {}
+    key = file + px.ToStr()
+    if m.fontCache.DoesExist(key) then return m.fontCache[key]
     f = CreateObject("roSGNode", "Font")
     f.uri = "pkg:/fonts/" + file
     f.size = px
     m.fontCache[key] = f
     return f
+end function
+
+' Whether a font file is in the package (checked once per component).
+function fontPresent(file as string) as boolean
+    if m.fontFiles = invalid then m.fontFiles = {}
+    if not m.fontFiles.DoesExist(file)
+        m.fontFiles[file] = CreateObject("roFileSystem").Exists("pkg:/fonts/" + file)
+    end if
+    return m.fontFiles[file]
 end function
 
 function makeLabel(parent as object, text as string, size as integer, style as dynamic, color as string) as object
@@ -645,6 +779,18 @@ function makeBox(parent as object, w as float, h as float, r as integer, color a
 end function
 
 ' A 2 px outline with the same rounding as makeBox.
+' A side panel or menu: the Theme's panel color, partly see-through so the
+' screen shows faintly behind it, with a hairline edge. One Group, so it can
+' be moved under what's drawn on it. Solid with High contrast.
+function makeGlass(parent as object, w as float, h as float, r as integer) as object
+    t = th()
+    g = parent.CreateChild("Group")
+    makeBox(g, w, h, r, t.panel, t.glassOpacity)
+    edge = makeOutline(g, w, h, r, t.white)
+    edge.opacity = t.glassEdge
+    return g
+end function
+
 function makeOutline(parent as object, w as float, h as float, r as integer, color as string) as object
     return makeShape(parent, "pkg:/images/ring_r" + snapRadius(r).ToStr() + "_w2.9.png", w, h, color)
 end function

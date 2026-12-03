@@ -1,6 +1,8 @@
 ' Owns the screen stack, the chosen server, saved sign-ins and Seerr.
 sub init()
     m.bg = m.top.findNode("bg")
+    m.bgDeep = m.top.findNode("bgDeep")
+    m.bgGlow = m.top.findNode("bgGlow")
     m.screens = m.top.findNode("screens")
     m.stack = []
     m.graveyard = []
@@ -113,8 +115,13 @@ sub onToast()
 end sub
 
 sub onPrefsChanged()
-    m.bg.color = th().bg
-    m.top.backgroundColor = th().bg
+    t = th()
+    m.bg.color = t.bg
+    m.top.backgroundColor = t.bg
+    m.bgDeep.blendColor = t.bg2
+    m.bgDeep.opacity = t.bgDeepOpacity
+    m.bgGlow.blendColor = t.glow
+    m.bgGlow.opacity = t.glowOpacity
 end sub
 
 ' v1 kept a single sign-in; move it into the per-User list.
@@ -831,6 +838,42 @@ sub pushScreen(s as object)
     m.screens.appendChild(s)
     m.stack.Push(s)
     s.setFocus(true)
+    slideIn(s)
+end sub
+
+' A new screen slides in from the right and fades up, on TVs with full
+' motion. Never the Player: video starts on its own black screen.
+sub slideIn(s as object)
+    secs = th().screenIn
+    if secs <= 0 or s.subtype() = "PlayerScreen" then return
+    if m.screenAnim = invalid
+        m.screenAnim = m.top.CreateChild("Animation")
+        m.screenAnim.easeFunction = "outCubic"
+        m.screenMove = m.screenAnim.CreateChild("Vector2DFieldInterpolator")
+        m.screenMove.key = [0.0, 1.0]
+        m.screenMove.keyValue = [[60, 0], [0, 0]]
+        m.screenFade = m.screenAnim.CreateChild("FloatFieldInterpolator")
+        m.screenFade.key = [0.0, 1.0]
+        m.screenFade.keyValue = [0.0, 1.0]
+    end if
+    m.screenAnim.control = "stop"
+    ' A screen still sliding in when the next one comes lands where it belongs.
+    if m.sliding <> invalid
+        m.sliding.translation = [0, 0]
+        m.sliding.opacity = 1
+    end if
+    m.sliding = s
+    ' Interpolators find their node by id.
+    if s.id = ""
+        m.screenSerial = safeInt(m.screenSerial) + 1
+        s.id = "screen" + m.screenSerial.ToStr()
+    end if
+    m.screenAnim.duration = secs
+    m.screenMove.fieldToInterp = s.id + ".translation"
+    m.screenFade.fieldToInterp = s.id + ".opacity"
+    s.translation = [60, 0]
+    s.opacity = 0
+    m.screenAnim.control = "start"
 end sub
 
 function popScreen(refreshTop = true as boolean) as boolean

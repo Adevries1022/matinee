@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- A Card in Rows and grids: rounded artwork, the title over a dark fade,
      an optional chip and progress bar. The Card sits inside a padded cell
-     so it can grow from its centre, with the Accent ring just outside it. -->
+     so it can lift from its centre when Focused, with a soft shadow under
+     it (and an Accent ring only with High contrast). -->
 <component name="CardItem" extends="Group">
   <interface>
     <field id="itemContent" type="node" onChange="showContent" />
@@ -17,6 +18,8 @@
   <children>
     <!-- Top 10: the title's rank, large, to the left of its poster. -->
     <Label id="rank" vertAlign="bottom" horizAlign="right" visible="false" />
+    <!-- The Focused Card's soft shadow, behind it. -->
+    <Poster id="lift" uri="pkg:/images/shadow_b32.9.png" opacity="0" />
     <Group id="card">
       <Poster id="placeholder" />
       <Label id="fallback" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" />
