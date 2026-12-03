@@ -63,6 +63,9 @@ sub buildBar()
     bar = m.layer.CreateChild("Group")
     bar.translation = [m.left, t.searchBarTop]
     makeBox(bar, w, h, t.searchBarR, t.panel)
+    ' Focused, the bar brightens a little; the ring is for High contrast.
+    m.barLift = makeBox(bar, w, h, t.searchBarR, t.white, 0.08)
+    m.barLift.visible = false
     m.barRing = makeRing(bar, w, h, t.searchBarR, t.accent)
     m.barRing.visible = false
     mic = t.searchMic
@@ -103,13 +106,16 @@ sub buildBar()
     v.backgroundUri = "pkg:/images/clear.png"
     v.voiceEnabled = true
     v.voiceEntryType = "generic"
+    ' No Roku tooltip box over the bar: the hint at the right says it.
+    v.voiceToolTipWidth = 0
     v.active = false
     paintBar()
 end sub
 
 sub paintBar()
     focused = m.zone = "voice"
-    m.barRing.visible = focused
+    m.barRing.visible = focused and th().focusRing
+    m.barLift.visible = focused
     if focused
         m.hint.text = "Hold the mic button on your remote and say a title"
     else
