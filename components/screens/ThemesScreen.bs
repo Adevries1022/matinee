@@ -129,41 +129,44 @@ sub buildPreview(t as object)
     tl = makeLabel(pv, heading, 44, "display", t.text)
     tl.translation = [36, 66]
     tl.width = 420
-    bh = Int(44 * scale)
-    bw = measureText("Resume", 18, "semibold") + 44
-    bt = 80 + Int(44 * scale) + 16
-    makeRing(pv, bw + 6, bh + 6, 13, t.white).translation = [33, bt - 3]
-    makeBox(pv, bw, bh, 10, t.text).translation = [36, bt]
-    bl = makeLabel(pv, "Resume", 18, "semibold", t.bg)
-    bl.translation = [36, bt]
-    bl.width = bw
-    bl.height = bh
-    bl.horizAlign = "center"
-    bl.vertAlign = "center"
+    ' Resume as Home draws it: the Focused button in this Theme's shape.
+    rb = makeBtn(pv, { kind: "primary", text: "Resume", icon: "play", h: Int(44 * scale), size: 18, iconSize: 18, padX: 22 })
+    rb.group.translation = [36, 80 + Int(44 * scale) + 16]
+    paintBtn(rb, true)
+    rt = makeLabel(pv, "Continue watching", 16, "semibold", t.text)
+    rt.translation = [36, 228]
+    ' Four Cards that fit the panel, with this Theme's corners scaled down.
+    cw = 156
+    ch = 88
+    gap = 14
+    cr = 4
+    for each r in [8, 10, 12]
+        if t.cardRadius * 0.6 >= r - 1 then cr = r
+    end for
     pcts = [0.62, 0.2, 0.82, 0.45]
     for i = 0 to 3
         g = pv.CreateChild("Group")
-        g.translation = [36 + i * 184, 250]
-        makeBox(g, 170, 96, 10, t.raised)
+        g.translation = [36 + i * (cw + gap), 260]
+        makeBox(g, cw, ch, cr, t.raised)
         if i < items.Count() and not t.highContrast
             img = g.CreateChild("Poster")
-            img.width = 170
-            img.height = 96
-            img.loadWidth = 170
-            img.loadHeight = 96
+            img.width = cw
+            img.height = ch
+            img.loadWidth = cw
+            img.loadHeight = ch
             img.loadDisplayMode = "scaleToZoom"
             img.uri = items[i].image
-            corners = makeShape(g, "pkg:/images/corners_r10.9.png", 170, 96, t.bg)
+            corners = makeShape(g, "pkg:/images/corners_r" + cr.ToStr() + ".9.png", cw, ch, t.bg)
             corners.loadDisplayMode = "scaleToFill"
         end if
         track = g.CreateChild("Rectangle")
-        track.translation = [10, 84]
-        track.width = 150
+        track.translation = [10, ch - 12]
+        track.width = cw - 20
         track.height = 4
         track.color = t.trackOver
         fill = g.CreateChild("Rectangle")
-        fill.translation = [10, 84]
-        fill.width = Int(150 * pcts[i])
+        fill.translation = [10, ch - 12]
+        fill.width = Int((cw - 20) * pcts[i])
         fill.height = 4
         fill.color = t.accent
     end for

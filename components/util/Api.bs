@@ -1538,10 +1538,10 @@ function avatarColor(name as string) as string
 end function
 
 ' A round avatar: colored circle with an initial, and the User's picture on
-' top if they have one. On the plain background a picture's corners are
-' covered in the background color. Over artwork (overArt) that would show as
-' a square, so the picture is clipped with a MaskGroup instead, and left out
-' on Rokus without OpenGL, which can't clip.
+' top if they have one. The picture is clipped with a MaskGroup, because the
+' background behind it (gradient, glow, glass, artwork) is never one flat
+' color. Rokus without OpenGL can't clip: there the corners are covered in
+' the background color, and over artwork (overArt) the picture is left out.
 function makeAvatar(userId as string, name as string, avatarTag as string, size as integer, overArt = false as boolean) as object
     g = CreateObject("roSGNode", "Group")
     makeShape(g, "pkg:/images/circle_fill.png", size, size, avatarColor(name))
@@ -1555,9 +1555,10 @@ function makeAvatar(userId as string, name as string, avatarTag as string, size 
     initial.text = UCase(Left(name, 1))
     if userId = "" or avatarTag = "" then return g
     holder = g
-    if overArt
-        di = CreateObject("roDeviceInfo")
-        if LCase(di.GetGraphicsPlatform()) <> "opengl" then return g
+    di = CreateObject("roDeviceInfo")
+    canClip = LCase(di.GetGraphicsPlatform()) = "opengl"
+    if overArt and not canClip then return g
+    if canClip
         holder = g.CreateChild("MaskGroup")
         holder.maskUri = "pkg:/images/circle_fill.png"
         ' maskSize is in screen pixels, not the 1920 wide design's.
@@ -1571,7 +1572,7 @@ function makeAvatar(userId as string, name as string, avatarTag as string, size 
     pic.loadHeight = size
     pic.loadDisplayMode = "scaleToZoom"
     pic.uri = m.global.serverUrl + "/Users/" + userId + "/Images/Primary?tag=" + avatarTag + "&fillWidth=" + size.ToStr() + "&fillHeight=" + size.ToStr() + "&quality=90"
-    if overArt then return g
+    if canClip then return g
     mask = g.CreateChild("Poster")
     mask.width = size
     mask.height = size
