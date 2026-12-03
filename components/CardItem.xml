@@ -25,8 +25,6 @@
       <Poster id="placeholder" />
       <Label id="fallback" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" />
       <Poster id="poster" loadDisplayMode="scaleToZoom" opacity="0" />
-      <!-- A studio's or network's Brand Tile: its white wordmark, inset. -->
-      <Poster id="brand" loadDisplayMode="scaleToFit" opacity="0" />
       <Poster id="shade" uri="pkg:/images/grad_v.png" loadDisplayMode="scaleToFill" visible="false" />
       <!-- The title's own Logo at the bottom left, in place of its name. -->
       <Poster id="logo" loadDisplayMode="scaleToFit" visible="false" />
@@ -49,9 +47,6 @@
     <Poster id="ring" opacity="0" />
     <Animation id="fadeIn" duration="0.2" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="poster.opacity" />
-    </Animation>
-    <Animation id="brandIn" duration="0.2" easeFunction="linear">
-      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="brand.opacity" />
     </Animation>
   </children>
 </component>

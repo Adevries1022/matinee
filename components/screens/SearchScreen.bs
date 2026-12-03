@@ -15,7 +15,6 @@ sub init()
     m.results = m.top.findNode("results")
     m.discover = m.top.findNode("discover")
     m.voice = m.top.findNode("voice")
-    m.sink = m.top.findNode("sink")
     m.debounce = m.top.findNode("debounce")
     m.zone = "keys"
     m.zoneBeforeHeader = "keys"
@@ -103,6 +102,9 @@ sub buildBar()
     v.backgroundUri = "pkg:/images/clear.png"
     v.voiceEnabled = true
     v.voiceEntryType = "generic"
+    ' Its text is clear but its cursor shows, so it uses the bar's font.
+    v.fontUri = "pkg:/fonts/Inter-Medium.ttf"
+    v.fontSize = 34
     v.active = false
     paintBar()
 end sub
@@ -268,7 +270,6 @@ sub showQuery()
         m.queryLabel.text = m.query
         m.queryLabel.color = t.text
     end if
-    if m.voice.text <> m.query then m.voice.text = m.query
     showGhost()
 end sub
 
@@ -370,9 +371,13 @@ sub queryChanged()
 end sub
 
 ' The voice remote filled the box: search for what was said.
+' What's said into the mic lands in the voice box and becomes the query.
+' The box is emptied again straight away: with no text in it, Left and
+' Right pass through to the keys instead of moving its cursor.
 sub onVoiceText()
     said = m.voice.text
-    if said = m.query then return
+    if said = "" then return
+    m.voice.text = ""
     m.query = Left(said, 40)
     queryChanged()
 end sub
@@ -655,6 +660,9 @@ sub restoreContentFocus()
         paintSuggestions()
         paintBar()
     end if
+    ' The keys, the suggestions and the bar all keep focus on the voice box:
+    ' Roku gives the mic to an app only while a voice box has focus, and
+    ' sends it to its own search otherwise. Keys still reach onKeyEvent.
     if m.zone = "voice"
         m.voice.setFocus(true)
     else if m.zone = "results" and m.results.visible
@@ -662,12 +670,12 @@ sub restoreContentFocus()
     else if m.zone = "discover" and discoverShown()
         m.discover.setFocus(true)
     else if m.zone = "suggest" and m.suggestions.Count() > 0
-        m.sink.setFocus(true)
+        m.voice.setFocus(true)
     else
         m.zone = "keys"
         paintKeys()
         paintBar()
-        m.sink.setFocus(true)
+        m.voice.setFocus(true)
     end if
 end sub
 

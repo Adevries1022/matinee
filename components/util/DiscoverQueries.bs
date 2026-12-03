@@ -27,30 +27,21 @@ function serviceList() as object
     ]
 end function
 
-' A Brand Tile's logo from its TMDB path: a streaming service's app icon as
-' it is, a studio's or network's wordmark recolored white (TMDB's duotone
-' filter, as Seerr does), so it reads on any Theme.
-function brandLogoUrl(path as dynamic, mono as boolean) as string
-    if mono then return tmdbImage(path, "w300_filter(duotone,ffffff,bababa)")
-    return tmdbImage(path, "w185")
-end function
-
-' Film studios for Discover's Studios Row. Ids are TMDB companies; logo is
-' its TMDB logo path, or "" when Discover asks Seerr for it.
+' Film studios for Discover's Studios Row. Ids are TMDB companies.
 function studioList() as object
     return [
-        { id: "41077", name: "A24", logo: "/1ZXsGaFPgrgS6ZZGS37AqD5uU12.png" }
-        { id: "3", name: "Pixar", logo: "/1TjvGVDMYsj6JBxOAkUHpPEwLf7.png" }
-        { id: "10342", name: "Studio Ghibli", logo: "" }
-        { id: "420", name: "Marvel Studios", logo: "/hUzeosd33nzE5MCNsZxCGEKTXaQ.png" }
-        { id: "1", name: "Lucasfilm", logo: "" }
-        { id: "2", name: "Walt Disney Pictures", logo: "/wdrCwmRnLFJhEoH8GSfymY85KHT.png" }
-        { id: "174", name: "Warner Bros.", logo: "/ky0xOc5OrhzkZ1N6KyUxacfQsCk.png" }
-        { id: "33", name: "Universal", logo: "/8lvHyhjr8oUKOOy2dKXoALWKdp0.png" }
-        { id: "3172", name: "Blumhouse", logo: "" }
-        { id: "90733", name: "Neon", logo: "" }
-        { id: "1632", name: "Lionsgate", logo: "" }
-        { id: "521", name: "DreamWorks Animation", logo: "/kP7t6RwGz2AvvTkvnI1uteEwHet.png" }
+        { id: "41077", name: "A24" }
+        { id: "3", name: "Pixar" }
+        { id: "10342", name: "Studio Ghibli" }
+        { id: "420", name: "Marvel Studios" }
+        { id: "1", name: "Lucasfilm" }
+        { id: "2", name: "Walt Disney Pictures" }
+        { id: "174", name: "Warner Bros." }
+        { id: "33", name: "Universal" }
+        { id: "3172", name: "Blumhouse" }
+        { id: "90733", name: "Neon" }
+        { id: "1632", name: "Lionsgate" }
+        { id: "521", name: "DreamWorks Animation" }
     ]
 end function
 
@@ -58,15 +49,15 @@ end function
 ' for studioList.
 function networkList() as object
     return [
-        { id: "49", name: "HBO", logo: "/tuomPhY2UtuPTqqFnKMVHvSb724.png" }
-        { id: "174", name: "AMC", logo: "/pmvRmATOCaDykE6JrVoeYxlFHw3.png" }
-        { id: "88", name: "FX", logo: "" }
-        { id: "4", name: "BBC One", logo: "/mVn7xESaTNmjBUyUtGNvDQd3CT1.png" }
-        { id: "67", name: "Showtime", logo: "/Allse9kbjiP6ExaQrnSpIhkurEi.png" }
-        { id: "80", name: "Adult Swim", logo: "/9AKyspxVzywuaMuZ1Bvilu8sXly.png" }
-        { id: "47", name: "Comedy Central", logo: "" }
-        { id: "56", name: "Cartoon Network", logo: "/c5OC6oVCg6QP4eqzW6XIq17CQjI.png" }
-        { id: "14", name: "PBS", logo: "" }
+        { id: "49", name: "HBO" }
+        { id: "174", name: "AMC" }
+        { id: "88", name: "FX" }
+        { id: "4", name: "BBC One" }
+        { id: "67", name: "Showtime" }
+        { id: "80", name: "Adult Swim" }
+        { id: "47", name: "Comedy Central" }
+        { id: "56", name: "Cartoon Network" }
+        { id: "14", name: "PBS" }
     ]
 end function
 

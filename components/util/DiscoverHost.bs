@@ -436,14 +436,6 @@ function exploreChip(text as string, cat as object) as object
     return c
 end function
 
-' A Brand Tile: a studio or network as its white wordmark on a wide tile.
-' With no logo (or until it loads) the name shows instead.
-function brandTile(text as string, cat as object, logo as string) as object
-    c = exploreChip(text, cat)
-    c.logoUrl = logo
-    return c
-end function
-
 ' ---------- Choosing ----------
 
 sub onItemFocused(event as object)
