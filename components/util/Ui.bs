@@ -508,17 +508,23 @@ function makeTitle(parent as object, text as string, size as integer, color = ""
     return makeLabel(parent, text, size, "display", color)
 end function
 
-' The ticket mark in the Accent and the MATINEE wordmark.
+' The Matinee mark: the word "Matinee" in the Accent, in the Theme's heading
+' font (capitals where the Theme's headings are). No icon. Its line is
+' centred 17 px below the Group's top, as the old ticket mark's was.
 function makeWordmark(parent as object) as object
     t = th()
     g = parent.CreateChild("Group")
-    ' The ticket fills the middle two thirds of its square icon.
-    makeIcon(g, "logo", 48, t.accent).translation = [-2, -7]
-    l = makeLabel(g, "MATINEE", 30, "display", t.text)
-    l.translation = [56, 0]
-    l.height = 34
+    lh = t.markSize + 14
+    l = makeLabel(g, "Matinee", t.markSize, "display", t.accent)
+    l.translation = [0, 17 - lh \ 2]
+    l.height = lh
     l.vertAlign = "center"
     return g
+end function
+
+' How wide the Matinee mark is drawn.
+function wordmarkWidth() as integer
+    return measureText(headText("Matinee"), th().markSize, "display")
 end function
 
 ' Setup's frame (the Setup board): the Matinee mark and a note at the top,
