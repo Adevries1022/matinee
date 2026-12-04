@@ -18,6 +18,7 @@ sub discoverInit()
     ' Rows with fewer titles than this are left out, and no title repeats.
     m.minRow = 6
     if m.heroShift = invalid then m.heroShift = 0
+    m.rowsLiftedTop = th().discRowsLifted
     ' What See all Cards and Explore chips open, by their itemId.
     m.seeAll = []
     m.exploreCats = []
@@ -64,12 +65,16 @@ sub buildHero()
     interp.keyValue = [0.0, 1.0]
     interp.fieldToInterp = "heroArt.opacity"
 
+    ' The Hero text, in one Group so it can rise when the Rows lift.
+    m.heroText = layer.CreateChild("Group")
+    m.heroText.id = "heroText"
+    tx = m.heroText
     x = t.leftPad
-    m.heroEyebrow = makeLabel(layer, "", 18, "semibold", t.accent)
+    m.heroEyebrow = makeLabel(tx, "", 19, "semibold", t.accent)
     m.heroEyebrow.translation = [x, 196 + m.heroShift]
     m.heroEyebrow.height = 22
     m.heroEyebrow.vertAlign = "center"
-    m.heroTitle = makeLabel(layer, "", 88, "display", t.text)
+    m.heroTitle = makeLabel(tx, "", 88, "display", t.text)
     m.heroTitle.translation = [x, 228 + m.heroShift]
     ' Discover has no Hero buttons, so long titles can run to the right edge.
     m.heroTitle.width = 1600
@@ -77,18 +82,18 @@ sub buildHero()
     m.heroTitle.vertAlign = "center"
     ' The Title's Logo in place of its name, on the name's bottom line.
     m.heroLogoBox = [x, 344 + m.heroShift - t.heroLogoH, t.heroLogoW, t.heroLogoH]
-    m.heroLogo = makeLogo(layer)
+    m.heroLogo = makeLogo(tx)
     m.heroLogo.observeField("loadStatus", "onHeroLogoStatus")
-    m.heroMetaHost = layer.CreateChild("Group")
+    m.heroMetaHost = tx.CreateChild("Group")
     m.heroMetaHost.translation = [x, 360 + m.heroShift]
-    m.heroBlurb = makeLabel(layer, "", 26, "regular", t.soft)
+    m.heroBlurb = makeLabel(tx, "", 26, "regular", t.soft)
     m.heroBlurb.translation = [x, 410 + m.heroShift]
     m.heroBlurb.width = 860
     m.heroBlurb.wrap = true
     m.heroBlurb.maxLines = 2
     m.heroBlurb.lineSpacing = 8
     ' What OK does.
-    m.heroNote = makeLabel(layer, "", 22, "semibold", t.muted)
+    m.heroNote = makeLabel(tx, "", 22, "semibold", t.muted)
     m.heroNote.translation = [x, 520 + m.heroShift]
     m.heroNote.width = 1400
 
@@ -108,7 +113,7 @@ sub heroText(eyebrow as string, title as string, meta as string, blurb as string
     if m.eyebrowPrefix <> "" and eyebrow <> ""
         eyebrow = m.eyebrowPrefix + " " + Chr(183) + " " + eyebrow
     end if
-    m.heroEyebrow.text = UCase(eyebrow)
+    m.heroEyebrow.text = spacedCaps(eyebrow)
     m.heroTitle.text = title
     ' The Logo, if any, comes back in applyHero (its address is kept, so
     ' it shows again without reloading).
@@ -245,7 +250,7 @@ end sub
 
 sub styleRows()
     t = th()
-    m.rows.translation = [t.leftPad - t.cellPadX, t.rowsTop]
+    m.rows.translation = [t.leftPad - t.cellPadX, rowsTopNow(m.rowsLiftedTop)]
     m.rows.itemSize = [1920 - t.leftPad + t.cellPadX, t.landH + t.cellPadY * 2 + 56]
     m.rows.rowItemSpacing = [[0, 0]]
     m.rows.itemSpacing = [0, 18]

@@ -417,6 +417,7 @@ sub setZone(z as string)
     if z = "hero" and m.spot.Count() = 0 then z = "rows"
     if z = "rows" and not m.rows.visible then z = "switch"
     m.zone = z
+    if z = "rows" or z = "hero" then liftRows(z = "rows", m.rows, m.heroText, m.rowsLiftedTop)
     if z = "rows"
         m.spotTimer.control = "stop"
         m.btnGroup.visible = false

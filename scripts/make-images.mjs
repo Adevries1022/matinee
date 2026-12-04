@@ -369,5 +369,8 @@ gradient('grad_h.png', 256, 2, (t) => 1 - t);
 // Vertical: clear at the top to solid at the bottom, and the reverse.
 gradient('grad_v.png', 2, 256, (_t, s) => s);
 gradient('grad_vd.png', 2, 256, (_t, s) => 1 - s);
+// Diagonal, solid at the top left to clear at the bottom right: a Genre
+// tile's Accent wash over its secondary color (CSS 135deg).
+gradient('grad_d.png', 128, 64, (u, v) => 1 - (u + v) / 2);
 
 console.log('Images written to images/');

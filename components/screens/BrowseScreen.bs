@@ -117,7 +117,7 @@ sub buildHero()
     m.heroText.id = "heroText"
     tx = m.heroText
     x = t.leftPad
-    m.heroEyebrow = makeLabel(tx, "", 18, "semibold", t.accent)
+    m.heroEyebrow = makeLabel(tx, "", 19, "semibold", t.accent)
     m.heroEyebrow.translation = [x, 196]
     m.heroEyebrow.height = 22
     m.heroEyebrow.vertAlign = "center"
@@ -165,7 +165,7 @@ sub applyHero(eyebrow as string)
     c = m.heroItem
     if c = invalid then return
     m.heroText.visible = true
-    m.heroEyebrow.text = UCase(eyebrow)
+    m.heroEyebrow.text = spacedCaps(eyebrow)
     title = headText(c.heading)
     size = 104
     maxW = m.heroTitle.width
@@ -440,7 +440,7 @@ end function
 
 sub styleRows()
     t = th()
-    m.rows.translation = [t.leftPad - t.cellPadX, t.rowsTop]
+    m.rows.translation = [t.leftPad - t.cellPadX, rowsTopNow(t.rowsTopLifted)]
     m.rows.itemSize = [1920 - t.leftPad + t.cellPadX, t.posterH + t.cellPadY * 2 + 56]
     m.rows.rowItemSpacing = [[0, 0]]
     m.rows.itemSpacing = [0, 18]
@@ -1563,6 +1563,7 @@ sub setZone(zone as string)
             applyHero(m.spots[m.spotIndex].eyebrow)
         end if
     end if
+    if zone = "rows" or zone = "buttons" then liftRows(zone = "rows", m.rows, m.heroText, th().rowsTopLifted)
     focusIndex = -1
     if zone = "buttons" then focusIndex = m.btnIndex
     paintBtns(m.buttons, focusIndex)

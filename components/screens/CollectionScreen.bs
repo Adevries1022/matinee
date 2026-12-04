@@ -20,7 +20,7 @@ sub init()
     makeFadeUp(m.layer, 1920, 1080 - t.detailFadeTop, t.bg).translation = [0, t.detailFadeTop]
     m.back = makeBackPill(m.layer, m.top.backLabel)
 
-    m.eyebrow = makeLabel(m.layer, "", 18, "semibold", t.accent)
+    m.eyebrow = makeLabel(m.layer, "", 19, "semibold", t.accent)
     m.eyebrow.translation = [m.x, 176]
     m.eyebrow.height = 22
     m.eyebrow.vertAlign = "center"
@@ -128,7 +128,7 @@ sub drawMeta()
     if m.top.mood <> invalid then eyebrow = "Browse by mood"
     if n = 1 then eyebrow = eyebrow + " " + Chr(183) + " 1 title"
     if n > 1 then eyebrow = eyebrow + " " + Chr(183) + " " + n.ToStr() + " titles"
-    m.eyebrow.text = UCase(eyebrow)
+    m.eyebrow.text = spacedCaps(eyebrow)
     first = 0
     last = 0
     for each it in m.children

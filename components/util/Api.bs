@@ -232,6 +232,52 @@ sub tuckChrome(node as object, hidden as boolean)
     anim.control = "start"
 end sub
 
+' Rows lift (see rowsTop in th()): the Rows rise to liftedTop and the Hero
+' text by heroLift while lifted, at the motion level's pace (at once with
+' Reduce motion, or when now is true).
+sub liftRows(lifted as boolean, rows as object, text as object, liftedTop as integer, now = false as boolean)
+    if isValid(m.rowsLifted)
+        if m.rowsLifted = lifted then return
+    end if
+    m.rowsLifted = lifted
+    t = th()
+    secs = t.tuckSeconds
+    if now then secs = 0
+    slideTo(rows, [rows.translation[0], rowsTopNow(liftedTop)], secs)
+    textY = 0
+    if lifted then textY = -t.heroLift
+    if text <> invalid then slideTo(text, [text.translation[0], textY], secs)
+end sub
+
+' Where the Rows sit now, lifted or not.
+function rowsTopNow(liftedTop as integer) as integer
+    if isTrue(m.rowsLifted) then return liftedTop
+    return th().rowsTop
+end function
+
+' Move a node (it needs an id) to a place, eased over secs.
+sub slideTo(node as object, target as object, secs as float)
+    if m.slides = invalid then m.slides = {}
+    key = node.id
+    if m.slides.DoesExist(key) then m.slides[key].control = "stop"
+    if secs <= 0 or key = ""
+        node.translation = target
+        return
+    end if
+    anim = m.slides[key]
+    if anim = invalid
+        anim = m.top.CreateChild("Animation")
+        anim.easeFunction = "outCubic"
+        mv = anim.CreateChild("Vector2DFieldInterpolator")
+        mv.key = [0.0, 1.0]
+        mv.fieldToInterp = key + ".translation"
+        m.slides[key] = anim
+    end if
+    anim.duration = secs
+    anim.getChild(0).keyValue = [node.translation, target]
+    anim.control = "start"
+end sub
+
 sub onTuckDone(event as object)
     anim = event.getRoSGNode()
     if event.getData() = "stopped" and anim <> invalid then m.top.removeChild(anim)
@@ -285,6 +331,20 @@ function skipLengthOf(prefs as object) as integer
     if prefs <> invalid then n = safeInt(prefs.skipLength)
     if n = 15 or n = 30 then return n
     return 10
+end function
+
+' Two "0xRRGGBBAA" colors mixed: frac of a over the rest of b, opaque.
+function mixColor(a as string, b as string, frac as float) as string
+    out = "0x"
+    for i = 0 to 2
+        ca = Val(Mid(a, 3 + i * 2, 2), 16)
+        cb = Val(Mid(b, 3 + i * 2, 2), 16)
+        v = Int(ca * frac + cb * (1 - frac) + 0.5)
+        hx = StrI(v, 16)
+        if Len(hx) < 2 then hx = "0" + hx
+        out = out + UCase(hx)
+    end for
+    return out + "FF"
 end function
 
 ' Every color, shape and size the screens use comes from here.
@@ -434,6 +494,15 @@ function themeTokens(prefs as object) as object
         t.solid = t.text
         t.onSolid = t.bg
     end if
+    ' Genre tiles (and mood chips): the Accent over the surface at the top
+    ' left, into the secondary color at the bottom right. Flat with High
+    ' contrast.
+    t.tileFrom = mixColor(t.accent, t.panel, 0.38)
+    t.tileTo = mixColor(t.secondary, t.panel, 0.30)
+    if t.highContrast
+        t.tileFrom = t.raised
+        t.tileTo = t.raised
+    end if
 
     ' Layout
     t.leftPad = 160
@@ -545,7 +614,13 @@ function themeTokens(prefs as object) as object
     ' The Profile Menu panel, at the top right.
     t.profileMenuW = 640
     t.profileRowH = 88
-    t.rowsTop = 640
+    ' Rows lift: on the Hero's buttons the Rows start at rowsTop; with Focus
+    ' in the Rows they rise to rowsTopLifted (Discover's to discRowsLifted)
+    ' and the Hero text rises by heroLift.
+    t.rowsTop = 700
+    t.rowsTopLifted = 600
+    t.discRowsLifted = 620
+    t.heroLift = 46
     ' Home's Spotlight: where its buttons sit, and how long each pick stays
     ' before the next (it holds still during a Trailer Preview, with Reduce
     ' motion, and while Auto-play is on).
@@ -712,6 +787,21 @@ sub writeSetting(key as string, value as string)
 end sub
 
 ' ================= Drawing =================
+
+' An eyebrow's text: capitals, letter-spaced like the prototype's 0.14em.
+' Labels can't letter-space, so a thin space (U+2009, 0.166em in Inter
+' SemiBold, the eyebrows' font) goes between letters.
+function spacedCaps(s as string) as string
+    s = UCase(s)
+    n = Len(s)
+    if n < 2 then return s
+    gap = Chr(&h2009)
+    out = Left(s, 1)
+    for i = 2 to n
+        out = out + gap + Mid(s, i, 1)
+    end for
+    return out
+end function
 
 ' Inter for text; titles ("display" and "displayMedium") in the Theme's
 ' heading font: Space Grotesk, DM Serif Display or Barlow Condensed. style:

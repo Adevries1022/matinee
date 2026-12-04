@@ -26,6 +26,8 @@
     <Poster id="lift" uri="pkg:/images/shadow_b32.9.png" opacity="0" />
     <Group id="card">
       <Poster id="placeholder" />
+      <!-- A Genre tile's (or mood chip's) Accent wash, over its secondary color. -->
+      <Poster id="wash" uri="pkg:/images/grad_d.png" loadDisplayMode="scaleToFill" visible="false" />
       <Label id="fallback" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" />
       <Poster id="poster" loadDisplayMode="scaleToZoom" opacity="0" />
       <!-- A studio's or network's Brand Tile: its white wordmark, inset. -->

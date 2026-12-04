@@ -19,6 +19,8 @@ sub init()
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("backLabel", "onBackLabel")
     discoverInit()
+    ' A category's Focus is always in the Rows, so they start lifted.
+    liftRows(true, m.rows, m.heroText, m.rowsLiftedTop, true)
 end sub
 
 sub onBackLabel()

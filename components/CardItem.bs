@@ -51,6 +51,11 @@ sub init()
     m.h = 0
     m.placeholder.uri = "pkg:/images/fill_r" + t.cardRadius.ToStr() + ".9.png"
     m.placeholder.blendColor = t.raised
+    m.raisedColor = t.raised
+    m.wash = m.top.findNode("wash")
+    m.wash.blendColor = t.tileFrom
+    m.tileTo = t.tileTo
+    m.tileFont = makeFont(30, "display")
     m.fallback.font = makeFont(22, "display")
     m.fallback.color = t.muted
     m.mutedColor = t.muted
@@ -107,6 +112,13 @@ end sub
 function isChip(c as object) as boolean
     k = c.itemType
     return k = "mood" or k = "seeall" or Left(k, 8) = "explore-"
+end function
+
+' Genre tiles: a gradient with the name at the bottom left. Browse by mood
+' chips and Discover's Genres, Decades and Languages.
+function isGenreTile(c as object) as boolean
+    k = c.itemType
+    return k = "mood" or k = "explore-genre" or k = "explore-decade" or k = "explore-language"
 end function
 
 sub showContent()
@@ -166,7 +178,10 @@ sub showContent()
         m.fallback.visible = false
     end if
     ' A chip is its name alone, in full-strength text.
-    if isChip(c)
+    if isGenreTile(c)
+        m.fallback.color = m.textColor
+        m.fallback.font = m.tileFont
+    else if isChip(c)
         m.fallback.color = m.textColor
         m.fallback.font = m.moodFont
     else
@@ -273,9 +288,25 @@ sub layout()
     m.brand.height = h - m.brandPadY * 2
     m.brand.loadWidth = m.brand.width
     m.brand.loadHeight = m.brand.height
-    m.fallback.translation = [16, 0]
-    m.fallback.width = w - 32
-    m.fallback.height = h
+    tile = isGenreTile(c)
+    m.wash.visible = tile
+    if tile
+        m.placeholder.blendColor = m.tileTo
+        m.wash.width = w
+        m.wash.height = h
+        m.fallback.translation = [20, 0]
+        m.fallback.width = w - 40
+        m.fallback.height = h - 20
+        m.fallback.horizAlign = "left"
+        m.fallback.vertAlign = "bottom"
+    else
+        m.placeholder.blendColor = m.raisedColor
+        m.fallback.translation = [16, 0]
+        m.fallback.width = w - 32
+        m.fallback.height = h
+        m.fallback.horizAlign = "center"
+        m.fallback.vertAlign = "center"
+    end if
 
     landscape = w > h
     m.below.visible = c.textBelow
