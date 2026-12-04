@@ -568,7 +568,9 @@ function themeTokens(prefs as object) as object
     ' The keys (components/data/searchKeys.json, keep the two in step): bare
     ' letters 58 wide in rows 60 high, with a 90-wide column at the right
     ' (Delete, 123), over a row of pills (Space, Clear, Search). Only the
-    ' Focused key is solid. The pills are drawn under the keys, muted.
+    ' Focused key is solid. The pills are drawn under the keys, muted. Delete
+    ' and 123 end the first two rows of the file's one section: Roku draws no
+    ' keys at all for a key file with a second section.
     t.searchKeyW = 58
     t.searchKeyRowH = 60
     t.searchKeyRows = 5

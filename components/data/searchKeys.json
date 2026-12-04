@@ -45,6 +45,14 @@
                   "label": "G",
                   "keyWidthFHD": 58,
                   "keyWidthHD": 39
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -84,6 +92,12 @@
                   "label": "N",
                   "keyWidthFHD": 58,
                   "keyWidthHD": 39
+                },
+                {
+                  "label": "123",
+                  "strOut": "ToNumbers",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -228,6 +242,14 @@
                   "label": "7",
                   "keyWidthFHD": 58,
                   "keyWidthHD": 39
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -267,6 +289,12 @@
                   "label": "&",
                   "keyWidthFHD": 58,
                   "keyWidthHD": 39
+                },
+                {
+                  "label": "ABC",
+                  "strOut": "ToLetters",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -304,7 +332,9 @@
                 }
               ]
             },
-            null,
+            {
+              "keys": []
+            },
             {
               "keys": [
                 {
@@ -327,70 +357,6 @@
                 }
               ]
             }
-          ]
-        }
-      ]
-    },
-    {
-      "grids": [
-        {
-          "modes": "Letters",
-          "rows": [
-            {
-              "keys": [
-                {
-                  "icon": "pkg:/images/icon_backspace.png",
-                  "focusIcon": "pkg:/images/icon_backspace.png",
-                  "strOut": "backspace",
-                  "autoRepeat": 1,
-                  "keyWidthFHD": 90,
-                  "keyWidthHD": 60
-                }
-              ]
-            },
-            {
-              "keys": [
-                {
-                  "label": "123",
-                  "strOut": "ToNumbers",
-                  "keyWidthFHD": 90,
-                  "keyWidthHD": 60
-                }
-              ]
-            },
-            null,
-            null,
-            null
-          ]
-        },
-        {
-          "modes": "Numbers",
-          "rows": [
-            {
-              "keys": [
-                {
-                  "icon": "pkg:/images/icon_backspace.png",
-                  "focusIcon": "pkg:/images/icon_backspace.png",
-                  "strOut": "backspace",
-                  "autoRepeat": 1,
-                  "keyWidthFHD": 90,
-                  "keyWidthHD": 60
-                }
-              ]
-            },
-            {
-              "keys": [
-                {
-                  "label": "ABC",
-                  "strOut": "ToLetters",
-                  "keyWidthFHD": 90,
-                  "keyWidthHD": 60
-                }
-              ]
-            },
-            null,
-            null,
-            null
           ]
         }
       ]
