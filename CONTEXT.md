@@ -130,7 +130,7 @@ _Avoid_: Poster mode, layout
 ### Getting around
 
 **Header menu**:
-The row at the top of the main screens: the Matinee mark, then Home, Search, Films, Shows and Discover (not for Child Viewers), with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so My List, My requests (now On its way), Activity and Settings (now Playback & Home) are no longer main screens.
+The row at the top of the main screens: the Matinee mark (the word Matinee in the Accent), then Home, Search, Films, Shows and Discover (not for Child Viewers), with the profile button at the right (it opens the Profile Menu). It replaces the Rail, so My List, My requests (now On its way), Activity and Settings (now Playback & Home) are no longer main screens.
 _Avoid_: Rail, Side Rail, sidebar, drawer, Top Bar, tabs
 
 **Focused**:
@@ -150,12 +150,16 @@ A highly rated Title on the Home Server (7.5 or more) that the Viewer hasn't sta
 _Avoid_: Underrated, recommended
 
 **Mood**:
-A chip on Home (Feel-good, Edge of your seat...) standing for a fixed set of genres; it opens the Films and Shows in any of them.
+A Genre tile on Home (Feel-good, Edge of your seat...) standing for a fixed set of genres; it opens the Films and Shows in any of them.
 _Avoid_: Category (that's Discover), genre (one genre)
 
 **Hero**:
 The large area at the top of Discover and its categories showing the Focused Title's artwork, name, details and actions. On Home it shows the Spotlight while its buttons are Focused, and follows the Focused Card once Focus moves into the Rows. Films and Shows are poster grids without one.
 _Avoid_: Banner, billboard, spotlight
+
+**Rows lift**:
+On Home, Discover and its categories, Focus moving from the Hero's buttons into the Rows raises the Rows and the Hero text, so more of the Rows shows; they settle again once Focus is back on the buttons. It follows the motion level (none with Reduce motion).
+_Avoid_: Scroll, collapse
 
 **Logo**:
 A Title's own name artwork (a transparent image), drawn in place of the text title in the Spotlight, the Hero, on wide Cards, on Detail, Request Details and the Collection screen, in Search results and in the Player header (never on poster Cards). Titles on the Home Server use Jellyfin's Logo, and Episodes their Show's. Seerr has none, so Titles not on the server get TMDB's Logo when the Admin has added a TMDB API key in Admin Area › Services; without one, or when TMDB has none, the text title stays.
@@ -296,8 +300,12 @@ What an Explore chip on Discover opens: a Hero for the Focused title and Rows fo
 _Avoid_: Discover screen, category page
 
 **Brand Tile**:
-A streaming service, network or studio in Discover's Explore Rows, shown by its own white wordmark centred on a wide tile (never an app icon). It opens that Discover category. When there's no logo, the name shows instead. Genres, Decades and Languages are tiles of the same size with their names.
+A streaming service, network or studio in Discover's Explore Rows, shown by its own white wordmark centred on a wide tile (never an app icon). It opens that Discover category. When there's no logo, the name shows instead. Genres, Decades and Languages are Genre tiles of the same size.
 _Avoid_: Logo (that's a Title's), Card (that's a Title), chip, pill
+
+**Genre tile**:
+A tile with no artwork, a gradient from the Accent into the Theme's secondary color with its name at the bottom left: Discover's Genres, Decades and Languages, and Home's Moods. Flat with High contrast.
+_Avoid_: Chip, mood chip, Brand Tile (that has a wordmark)
 
 **See all**:
 The last Card of a Discover Row: it opens every Title of that Row as a poster grid, loading 20 more as you move down, with a Popular, Newest or Top rated sort where Seerr can sort that list.
