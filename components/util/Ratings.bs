@@ -10,7 +10,7 @@
 '
 ' The scores are shown once: while Seerr is asked, ratingParts() gives
 ' nothing, and ratingsArrived(key) comes when Seerr answers or after 1.5
-' seconds, whichever is first. An answer after that is dropped, so a score
+' seconds (3 with details), whichever is first. An answer after that is dropped, so a score
 ' never changes source once it's on screen.
 
 sub ratingsInit()
@@ -59,6 +59,9 @@ function ratingsFor(kind as string, tmdbId as string, critic as integer, score a
     if m.global.seerrState = "ready"
         r.pending = true
         r.waiting = 1
+        ' Seerr's details fetch from TMDB the first time, so wait longer.
+        m.ratingsWait.duration = 1.5
+        if region <> "" then m.ratingsWait.duration = 3.0
         m.ratingsWait.control = "start"
         if region <> ""
             r.waiting = 2
@@ -139,11 +142,11 @@ sub onRatingsInfo(event as object)
     key = safeStr(res.tag)
     if not m.ratings.DoesExist(key) then return
     r = m.ratings[key]
-    if r.closed then return
     if res.ok and isValid(res.data)
+        ' Kept even when late, so the title's next visit shows the full line.
         r.info = seerrInfoParts(res.data, Left(key, 3) = "tv:", r.region)
     end if
-    ratingsPartDone(r)
+    if not r.closed then ratingsPartDone(r)
 end sub
 
 ' A Seerr title's details as makeMeta parts: year, certificate (boxed),

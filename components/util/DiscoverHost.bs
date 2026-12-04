@@ -43,8 +43,11 @@ sub buildHero()
     m.heroArt.id = "heroArt"
     m.heroArt.width = 1920
     m.heroArt.height = 780
-    m.heroArt.loadWidth = Int(1920 * t.artScale)
-    m.heroArt.loadHeight = Int(780 * t.artScale)
+    ' Decoded at 1280x720 and drawn full screen: Hero art is 1280 wide at
+    ' the source (TMDB w1280) or close to it, and a 1920x1080 decode takes
+    ' 8 MB of texture memory where this takes 3.5.
+    m.heroArt.loadWidth = Int(1280 * t.artScale)
+    m.heroArt.loadHeight = Int(720 * t.artScale)
     m.heroArt.loadDisplayMode = "scaleToZoom"
     m.heroArt.opacity = 0
     m.heroArt.observeField("loadStatus", "onHeroArtStatus")

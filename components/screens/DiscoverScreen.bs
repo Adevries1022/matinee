@@ -28,6 +28,8 @@ sub init()
     m.kind = safeStr(m.global.prefs.discoverKind)
     if m.kind <> "tv" then m.kind = "movie"
     sw = m.layer.CreateChild("Group")
+    sw.id = "kindSwitch"
+    m.switchGroup = sw
     sw.translation = [t.leftPad, t.discSwitchY]
     m.switch = makePills(sw, ["Films", "Shows"], kindIndex(), 52, 20)
     m.swIndex = kindIndex()
@@ -418,6 +420,8 @@ sub setZone(z as string)
     if z = "rows" and not m.rows.visible then z = "switch"
     m.zone = z
     if z = "rows" or z = "hero" then liftRows(z = "rows", m.rows, m.heroText, m.rowsLiftedTop)
+    ' The Films | Shows switch tucks away while the Hero text is lifted.
+    tuckChrome(m.switchGroup, z = "rows")
     if z = "rows"
         m.spotTimer.control = "stop"
         m.btnGroup.visible = false
