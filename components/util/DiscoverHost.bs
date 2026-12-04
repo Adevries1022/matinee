@@ -136,7 +136,9 @@ sub applyHero()
     heroLogoFor(c)
     m.heroRatings = invalid
     if Left(c.itemType, 6) = "seerr-"
-        m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score)
+        region = "US"
+        if m.region <> invalid then region = safeStr(m.region)
+        m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score, region)
         drawTitleMeta()
     end if
     noteFor(c)
@@ -185,14 +187,31 @@ sub drawHeroMeta(parts as object)
     makeMeta(m.heroMetaHost, parts, 22)
 end sub
 
-' "2026 · Film" and the title's scores.
+' "2023 · PG-13 · 2h 5m · Science Fiction" and the title's scores, drawn
+' once Seerr's details and scores are in (or "2026 · Film" without them).
 sub drawTitleMeta()
     c = m.heroItem
     if c = invalid then return
-    kind = "Film"
-    if c.itemType = "seerr-tv" then kind = "Show"
-    parts = [c.year, kind]
-    parts.Append(ratingParts(m.heroRatings))
+    r = m.heroRatings
+    if r <> invalid
+        ' Nothing until Seerr answers, so the line never changes once shown.
+        if r.pending
+            drawHeroMeta([])
+            return
+        end if
+    end if
+    parts = invalid
+    if r <> invalid then parts = r.info
+    if parts = invalid
+        kind = "Film"
+        if c.itemType = "seerr-tv" then kind = "Show"
+        parts = [c.year, kind]
+    else
+        shown = []
+        shown.Append(parts)
+        parts = shown
+    end if
+    parts.Append(ratingParts(r))
     drawHeroMeta(parts)
 end sub
 
