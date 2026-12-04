@@ -248,6 +248,7 @@ sub route(id as string, req as object)
         respond(id, 200, "text/html; charset=utf-8", formPage(values, {}), what)
     else if req.method = "POST"
         values = { address: safeText(form["address"]), apiKey: safeText(form["apikey"]) }
+        if not needsAddress() then values.address = ""
         errs = checkForm(values)
         if errs.Count() > 0
             respond(id, 200, "text/html; charset=utf-8", formPage(values, errs), what + " (not sent)")
@@ -278,13 +279,16 @@ sub wrongCode(id as string, what as string, tried as boolean)
     respond(id, 403, "text/html; charset=utf-8", expiredPage(), what + " (wrong code)")
 end sub
 
-' The board's checks: an address, and for Radarr and Sonarr a key.
+' The board's checks: an address (not for TMDB, which has only one), and
+' for Radarr, Sonarr and TMDB a key.
 function checkForm(values as object) as object
     errs = {}
-    if values.address = ""
-        errs.address = "Type the address first."
-    else if Instr(1, values.address, " ") > 0
-        errs.address = "Type the address without spaces."
+    if needsAddress()
+        if values.address = ""
+            errs.address = "Type the address first."
+        else if Instr(1, values.address, " ") > 0
+            errs.address = "Type the address without spaces."
+        end if
     end if
     if needsKey() and values.apiKey = "" then errs.apiKey = "Paste the API key first."
     return errs
@@ -292,6 +296,10 @@ end function
 
 function needsKey() as boolean
     return m.top.service <> "away"
+end function
+
+function needsAddress() as boolean
+    return m.top.service <> "tmdb"
 end function
 
 ' application/x-www-form-urlencoded: a=1&b=2, with + for spaces.
@@ -403,6 +411,14 @@ function pageWords() as object
         w.sentNote = "Look at your TV. It tests the address and shows whether your Home Server answered. You can close this page."
         return w
     end if
+    if n = "tmdb"
+        w = { name: "TMDB", heading: "Add a TMDB API key", addrLabel: "", example: "", addrHint: "" }
+        if m.top.mode = "change" then w.heading = "Change the TMDB API key"
+        w.keyHint = "Free with a TMDB account: in themoviedb.org &rsaquo; Settings &rsaquo; API, copy the API Key or the API Read Access Token. With it, Matinee shows each title&rsquo;s own logo instead of its name."
+        w.keyExample = "Paste the API key or read access token"
+        w.sentNote = "Look at your TV. It shows whether TMDB accepted the key. You can close this page."
+        return w
+    end if
     name = "Radarr"
     portNum = "7878"
     if n = "sonarr"
@@ -410,7 +426,8 @@ function pageWords() as object
         portNum = "8989"
     end if
     w = { name: name, heading: "Connect " + name + " to Matinee", addrLabel: name + " address", example: "For example 192.168.1.20:" + portNum }
-    w.where = name + " &rsaquo; Settings &rsaquo; General"
+    w.keyHint = "In " + name + " &rsaquo; Settings &rsaquo; General, copy the API key."
+    w.keyExample = "Paste the 32-character key"
     kind = m.top.prefillKind
     if kind = "found" and m.top.prefill <> ""
         w.addrHint = "Found on your Home Server. Change it only if it&rsquo;s wrong."
@@ -480,15 +497,17 @@ function formPage(values as object, errs as object) as string
     h = h + "<p>Your TV is showing this page itself, over your home Wi-Fi. What you send here goes straight to that TV and nowhere else.</p></div>"
     h = h + "<form method=""post"" action=""/?c=" + m.top.code + """ autocomplete=""off"">"
     h = h + "<input type=""hidden"" name=""c"" value=""" + m.top.code + """>"
-    h = h + "<div class=""f""><label for=""a"">" + w.addrLabel + "</label>"
-    h = h + "<input id=""a"" name=""address"" type=""text"" inputmode=""url"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.address) + """ placeholder=""" + w.example + """>"
-    h = h + "<span class=""h"">" + w.addrHint + "</span></div>"
+    if needsAddress()
+        h = h + "<div class=""f""><label for=""a"">" + w.addrLabel + "</label>"
+        h = h + "<input id=""a"" name=""address"" type=""text"" inputmode=""url"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.address) + """ placeholder=""" + w.example + """>"
+        h = h + "<span class=""h"">" + w.addrHint + "</span></div>"
+    end if
     if needsKey()
         cls = "k"
         if errs.apiKey <> invalid then cls = "k bad"
         h = h + "<div class=""f""><label for=""k"">API key</label>"
-        h = h + "<input id=""k"" class=""" + cls + """ name=""apikey"" type=""text"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.apiKey) + """ placeholder=""Paste the 32-character key"">"
-        h = h + "<span class=""h"">In " + w.where + ", copy the API key.</span>"
+        h = h + "<input id=""k"" class=""" + cls + """ name=""apikey"" type=""text"" autocapitalize=""off"" autocorrect=""off"" spellcheck=""false"" value=""" + htmlText(values.apiKey) + """ placeholder=""" + w.keyExample + """>"
+        h = h + "<span class=""h"">" + w.keyHint + "</span>"
         if errs.apiKey <> invalid then h = h + "<span class=""e"" role=""alert"">" + errs.apiKey + "</span>"
         h = h + "</div>"
     end if

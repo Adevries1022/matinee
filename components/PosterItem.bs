@@ -16,13 +16,26 @@ sub init()
     m.dot = m.top.findNode("dot")
     m.meta = m.top.findNode("meta")
     m.ring = m.top.findNode("ring")
+    m.lift = m.top.findNode("lift")
     m.fadeIn = m.top.findNode("fadeIn")
     m.poster.observeField("loadStatus", "onPosterStatus")
     m.shown = invalid
 
     t = th()
     ' Read once: these are used on every focus step.
-    m.focusScale = t.focusScale
+    m.focusScale = t.cardLift
+    m.shadowOpacity = t.shadowOpacity
+    m.lift.blendColor = t.black
+    m.ringOn = t.focusRing
+    m.glow = m.top.findNode("glow")
+    m.glow.blendColor = t.accent
+    m.glowOn = t.focusGlow
+    m.edge = m.top.findNode("edge")
+    m.edge.uri = "pkg:/images/ring_r" + (t.cardRadius + 2).ToStr() + "_w2.9.png"
+    m.edge.blendColor = t.text
+    m.edgeOn = t.focusEdge
+    m.dim = t.cardDim
+    m.shownGray = -1
     m.pad = t.cellPadX
     m.w = t.libPosterW
     m.h = t.libPosterH
@@ -107,16 +120,22 @@ sub showContent()
         m.card.visible = false
         m.meta.visible = false
         m.ring.visible = false
+        m.lift.visible = false
         return
     end if
     m.card.visible = true
     m.meta.visible = true
     m.ring.visible = true
+    m.lift.visible = true
     m.shown = c
     c.observeFieldScoped("unwatched", "paintDot")
     if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
         m.poster.opacity = 1
+        m.caption.visible = false
+        m.shade.visible = false
     else
+        m.caption.visible = true
+        m.shade.visible = true
         m.fadeIn.control = "stop"
         m.poster.opacity = 0
         m.poster.uri = c.HDPosterUrl
@@ -145,15 +164,20 @@ sub paintDot()
 end sub
 
 sub onPosterStatus()
-    if m.poster.loadStatus = "ready" then m.fadeIn.control = "start"
+    ready = m.poster.loadStatus = "ready"
+    if ready then m.fadeIn.control = "start"
+    ' The poster carries its own title; the text is only a stand-in.
+    m.caption.visible = not ready
+    m.shade.visible = not ready
 end sub
 
 sub updateFocus()
     pct = 0
     if m.top.gridHasFocus then pct = m.top.focusPercent
-    m.ring.opacity = pct
-    ' Grow by whole pixels on each side, so the Card's rounded corners and the
-    ' ring line up exactly instead of landing on fractional pixels.
+    m.ring.opacity = 0
+    if m.ringOn then m.ring.opacity = pct
+    ' Grow by whole pixels on each side, so the Card's rounded corners land
+    ' on whole pixels.
     gx = Int((m.focusScale - 1) * m.w / 2 * pct + 0.5)
     gy = Int((m.focusScale - 1) * m.h / 2 * pct + 0.5)
     m.card.scale = [(m.w + gx * 2) / m.w, (m.h + gy * 2) / m.h]
@@ -163,4 +187,28 @@ sub updateFocus()
     m.ring.translation = [m.pad - ox, m.pad - oy]
     m.ring.width = m.w + ox * 2
     m.ring.height = m.h + oy * 2
+    ' The shadow: the grown Card plus its 32 px blur, a little lower.
+    m.lift.opacity = pct * m.shadowOpacity
+    m.lift.translation = [m.pad - gx - 32, m.pad - gy - 32 + 14]
+    m.lift.width = m.w + (gx + 32) * 2
+    m.lift.height = m.h + (gy + 32) * 2
+    ' A faint 2 px edge and a soft Accent glow; Cards that aren't Focused
+    ' are a little dimmer.
+    m.edge.opacity = pct * m.edgeOn
+    m.edge.translation = [m.pad - gx - 2, m.pad - gy - 2]
+    m.edge.width = m.w + (gx + 2) * 2
+    m.edge.height = m.h + (gy + 2) * 2
+    m.glow.opacity = pct * m.glowOn
+    m.glow.translation = [m.pad - gx - 70, m.pad - gy - 70 + 10]
+    m.glow.width = m.w + (gx + 70) * 2
+    m.glow.height = m.h + (gy + 70) * 2
+    if m.dim < 1
+        gray = Int(255 * (m.dim + (1 - m.dim) * pct) + 0.5)
+        if gray <> m.shownGray
+            m.shownGray = gray
+            hx = StrI(gray, 16)
+            if Len(hx) < 2 then hx = "0" + hx
+            m.poster.blendColor = "0x" + hx + hx + hx + "FF"
+        end if
+    end if
 end sub

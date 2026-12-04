@@ -1,0 +1,365 @@
+{
+  "keyboardWidthFHD": 496,
+  "keyboardHeightFHD": 300,
+  "keyboardWidthHD": 333,
+  "keyboardHeightHD": 200,
+  "sections": [
+    {
+      "grids": [
+        {
+          "modes": "Letters",
+          "rows": [
+            {
+              "keys": [
+                {
+                  "label": "A",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "B",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "C",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "D",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "E",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "F",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "G",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "H",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "I",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "J",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "K",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "L",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "M",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "N",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "123",
+                  "strOut": "ToNumbers",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "O",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "P",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "Q",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "R",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "S",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "T",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "U",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "V",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "W",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "X",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "Y",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "Z",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "-",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "'",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "Space",
+                  "strOut": "space",
+                  "keyWidthFHD": 136,
+                  "keyWidthHD": 91
+                },
+                {
+                  "label": "Clear",
+                  "strOut": "Clear",
+                  "keyWidthFHD": 120,
+                  "keyWidthHD": 80
+                },
+                {
+                  "label": "Search",
+                  "strOut": "Search",
+                  "keyWidthFHD": 150,
+                  "keyWidthHD": 102
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "modes": "Numbers",
+          "rows": [
+            {
+              "keys": [
+                {
+                  "label": "1",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "2",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "3",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "4",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "5",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "6",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "7",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "icon": "pkg:/images/icon_backspace.png",
+                  "focusIcon": "pkg:/images/icon_backspace.png",
+                  "strOut": "backspace",
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": "8",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "9",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "0",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "-",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "'",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": ":",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "&",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "ABC",
+                  "strOut": "ToLetters",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
+                }
+              ]
+            },
+            {
+              "keys": [
+                {
+                  "label": ".",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": ",",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "!",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "?",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": "(",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                },
+                {
+                  "label": ")",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
+                }
+              ]
+            },
+            {
+              "keys": []
+            },
+            {
+              "keys": [
+                {
+                  "label": "Space",
+                  "strOut": "space",
+                  "keyWidthFHD": 136,
+                  "keyWidthHD": 91
+                },
+                {
+                  "label": "Clear",
+                  "strOut": "Clear",
+                  "keyWidthFHD": 120,
+                  "keyWidthHD": 80
+                },
+                {
+                  "label": "Search",
+                  "strOut": "Search",
+                  "keyWidthFHD": 150,
+                  "keyWidthHD": 102
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

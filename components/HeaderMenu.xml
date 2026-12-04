@@ -3,6 +3,8 @@
 <component name="HeaderMenu" extends="Group">
   <interface>
     <!-- items: [{ key, label, icon }], drawn left to right after the mark. -->
+    <!-- Over artwork (Home, Discover): a soft shade behind the pills. -->
+    <field id="shaded" type="boolean" value="false" />
     <field id="items" type="array" onChange="build" />
     <field id="currentKey" type="string" onChange="paint" />
     <field id="open" type="boolean" onChange="onOpen" />

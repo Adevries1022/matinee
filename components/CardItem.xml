@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- A Card in Rows and grids: rounded artwork, the title over a dark fade,
      an optional chip and progress bar. The Card sits inside a padded cell
-     so it can grow from its centre, with the Accent ring just outside it. -->
+     so it can lift from its centre when Focused, with a soft shadow under
+     it (and an Accent ring only with High contrast). -->
 <component name="CardItem" extends="Group">
   <interface>
     <field id="itemContent" type="node" onChange="showContent" />
@@ -15,13 +16,25 @@
   <script type="text/brightscript" uri="CardItem.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <children>
-    <!-- Top 10: the title's rank, large, to the left of its poster. -->
-    <Label id="rank" vertAlign="bottom" horizAlign="right" visible="false" />
+    <!-- Top 10: the title's rank, large and outlined, tucked behind the left
+         edge of its poster. Labels can't stroke text, so the outline is the
+         numeral drawn eight times a few pixels apart, with one in the
+         background color on top (built in init). -->
+    <Group id="rank" visible="false" />
+    <!-- The Focused Card's soft Accent glow and shadow, behind it. -->
+    <Poster id="glow" uri="pkg:/images/glow.png" loadDisplayMode="scaleToFill" opacity="0" />
+    <Poster id="lift" uri="pkg:/images/shadow_b32.9.png" opacity="0" />
     <Group id="card">
       <Poster id="placeholder" />
+      <!-- A Genre tile's (or mood chip's) Accent wash, over its secondary color. -->
+      <Poster id="wash" uri="pkg:/images/grad_d.png" loadDisplayMode="scaleToFill" visible="false" />
       <Label id="fallback" horizAlign="center" vertAlign="center" wrap="true" maxLines="3" />
       <Poster id="poster" loadDisplayMode="scaleToZoom" opacity="0" />
+      <!-- A studio's or network's Brand Tile: its white wordmark, inset. -->
+      <Poster id="brand" loadDisplayMode="scaleToFit" opacity="0" />
       <Poster id="shade" uri="pkg:/images/grad_v.png" loadDisplayMode="scaleToFill" visible="false" />
+      <!-- The title's own Logo at the bottom left, in place of its name. -->
+      <Poster id="logo" loadDisplayMode="scaleToFit" visible="false" />
       <Label id="caption" vertAlign="center" visible="false" />
       <Label id="captionSub" vertAlign="center" visible="false" />
       <Rectangle id="trackBg" visible="false" />
@@ -36,9 +49,14 @@
       <Label id="belowTitle" vertAlign="center" />
       <Label id="belowText" wrap="true" maxLines="2" lineSpacing="6" />
     </Group>
+    <!-- A faint edge around the Focused Card. -->
+    <Poster id="edge" opacity="0" />
     <Poster id="ring" opacity="0" />
     <Animation id="fadeIn" duration="0.2" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="poster.opacity" />
+    </Animation>
+    <Animation id="brandIn" duration="0.2" easeFunction="linear">
+      <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="brand.opacity" />
     </Animation>
   </children>
 </component>

@@ -347,6 +347,12 @@ end sub
 
 sub onTrailerState()
     st = m.trailerVideo.state
+    ' A trailer that starts while another screen covers this one (its
+    ' request was already on the way) would play unseen behind it.
+    if (st = "playing" or st = "buffering") and not m.top.visible
+        trailerStop()
+        return
+    end if
     if st = "playing"
         if not m.trailerPlaying
             m.trailerPlaying = true
@@ -437,10 +443,11 @@ function toggleTrailerSound() as boolean
 end function
 
 ' Leaving stops the trailer; coming back counts down again for the title
-' that was Focused.
+' that was Focused, but only where trailers belong: on Home, the Spotlight's
+' buttons, not the Rows.
 sub onTrailerScreenVisible()
     want = m.trailerWant
     trailerStop()
-    if m.top.visible and trailersOn() then trailerScheduleId(want)
+    if m.top.visible and trailersOn() and m.zone = "buttons" then trailerScheduleId(want)
     m.trailerWant = want
 end sub

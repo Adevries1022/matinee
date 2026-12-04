@@ -1,0 +1,42 @@
+sub init()
+    t = th()
+    m.label = m.top.findNode("label")
+    m.label.font = makeFont(26, "semibold")
+    m.label.width = 1600
+    m.label.height = 34
+    m.on = t.heading
+    m.off = t.muted
+    m.label.color = m.on
+    m.row = invalid
+end sub
+
+sub bind()
+    if m.row <> invalid
+        m.row.unobserveFieldScoped("current")
+        m.row.unobserveFieldScoped("title")
+    end if
+    m.row = m.top.content
+    if m.row = invalid
+        m.label.text = ""
+        return
+    end if
+    m.label.text = m.row.title
+    m.row.observeFieldScoped("current", "paint")
+    m.row.observeFieldScoped("title", "retitle")
+    paint()
+end sub
+
+' Rows the screen never marks keep full-strength titles.
+sub paint()
+    if m.row = invalid then return
+    cur = m.row.current
+    if cur = invalid or cur = true
+        m.label.color = m.on
+    else
+        m.label.color = m.off
+    end if
+end sub
+
+sub retitle()
+    if m.row <> invalid then m.label.text = m.row.title
+end sub

@@ -149,11 +149,7 @@ sub onPage(event as object)
         if m.top.isInFocusChain() then restoreFocus()
         return
     end if
-    if m.page < m.totalPages
-        m.note.text = n.ToStr() + " titles so far " + Chr(183) + " more load as you move down"
-    else
-        m.note.text = n.ToStr() + " titles"
-    end if
+    m.note.text = ""
     ' A page that was mostly on the server: fill the screen before waiting.
     if n < t.gridCols * 3 and m.page < m.totalPages
         loadNext()

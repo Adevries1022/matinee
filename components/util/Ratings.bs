@@ -4,27 +4,69 @@
 ' come from Seerr while the User is signed in to it. TMDB's score is the
 ' fallback when neither is known. Answers are kept for the screen's life.
 ' The screen calls ratingsInit() and defines ratingsArrived(key).
+' With a region, ratingsFor also asks Seerr for the title's details, and
+' r.info holds its year, certificate, runtime or seasons and first genre
+' (Discover's Hero has nothing else to fill its line with).
+'
+' The scores are shown once: while Seerr is asked, ratingParts() gives
+' nothing, and ratingsArrived(key) comes when Seerr answers or after 1.5
+' seconds (3 with details), whichever is first. An answer after that is dropped, so a score
+' never changes source once it's on screen.
 
 sub ratingsInit()
     m.ratings = {}
+    m.ratingsWait = m.top.CreateChild("Timer")
+    m.ratingsWait.duration = 1.5
+    m.ratingsWait.repeat = false
+    m.ratingsWait.observeField("fire", "onRatingsWait")
+end sub
+
+' Seerr took too long: show what is known now.
+sub onRatingsWait()
+    for each key in m.ratings
+        r = m.ratings[key]
+        if r.pending then ratingsDone(r)
+    end for
+end sub
+
+' One of Seerr's answers is in; the line is drawn once all are.
+sub ratingsPartDone(r as object)
+    r.waiting = r.waiting - 1
+    if r.waiting <= 0 then ratingsDone(r)
+end sub
+
+sub ratingsDone(r as object)
+    r.pending = false
+    r.closed = true
+    ratingsArrived(r.key)
 end sub
 
 ' kind: "movie" or "tv". critic: Jellyfin's CriticRating, or 0. score:
 ' a 0-10 community score (Jellyfin's or Seerr's, both from TMDB), or 0.
 ' Returns { key, imdb, rt, tmdb }; Seerr's answer arrives later through
 ' ratingsArrived(key).
-function ratingsFor(kind as string, tmdbId as string, critic as integer, score as float) as object
+function ratingsFor(kind as string, tmdbId as string, critic as integer, score as float, region = "" as string) as object
     key = kind + ":" + tmdbId
     if tmdbId <> "" and m.ratings.DoesExist(key)
         r = m.ratings[key]
         if r.rt = "" and critic > 0 then r.rt = critic.ToStr() + "%"
         return r
     end if
-    r = { key: key, imdb: "", rt: "", tmdb: oneDecimal(score), triedPlain: false }
+    r = { key: key, imdb: "", rt: "", tmdb: oneDecimal(score), triedPlain: false, pending: false, closed: false, waiting: 0, info: invalid, region: region }
     if critic > 0 then r.rt = critic.ToStr() + "%"
     if tmdbId = "" then return r
     m.ratings[key] = r
     if m.global.seerrState = "ready"
+        r.pending = true
+        r.waiting = 1
+        ' Seerr's details fetch from TMDB the first time, so wait longer.
+        m.ratingsWait.duration = 1.5
+        if region <> "" then m.ratingsWait.duration = 3.0
+        m.ratingsWait.control = "start"
+        if region <> ""
+            r.waiting = 2
+            seerrRequest("/" + kind + "/" + tmdbId, {}, "onRatingsInfo", "GET", invalid, key)
+        end if
         if kind = "movie"
             seerrRequest("/movie/" + tmdbId + "/ratingscombined", {}, "onRatings", "GET", invalid, key)
         else
@@ -46,16 +88,23 @@ sub onRatings(event as object)
     key = safeStr(res.tag)
     if not m.ratings.DoesExist(key) then return
     r = m.ratings[key]
+    ' Too late: the line is already drawn.
+    if r.closed then return
     if not res.ok
         ' Seerr versions without the combined endpoint: Rotten Tomatoes only.
         if res.code = 404 and Left(key, 6) = "movie:" and not r.triedPlain and r.rt = ""
             r.triedPlain = true
             seerrRequest("/movie/" + Mid(key, 7) + "/ratings", {}, "onRatings", "GET", invalid, key)
+            return
         end if
+        ratingsPartDone(r)
         return
     end if
     d = res.data
-    if not isValid(d) then return
+    if not isValid(d)
+        ratingsPartDone(r)
+        return
+    end if
     ' /ratings answers with the Rotten Tomatoes rating itself;
     ' /ratingscombined with { rt, imdb }.
     rt = invalid
@@ -73,7 +122,7 @@ sub onRatings(event as object)
             if n > 0 then r.rt = n.ToStr() + "%"
         end if
     end if
-    ratingsArrived(key)
+    ratingsPartDone(r)
 end sub
 
 ' The scores as makeMeta parts: IMDb, then Rotten Tomatoes, or TMDB alone.
@@ -81,8 +130,79 @@ function ratingParts(r as object) as object
     t = th()
     parts = []
     if r = invalid then return parts
+    if r.pending then return parts
     if r.imdb <> "" then parts.Push({ text: r.imdb, badge: "IMDb", badgeBg: t.warn })
     if r.rt <> "" then parts.Push({ text: r.rt, icon: "tomato", iconColor: t.error })
     if parts.Count() = 0 and r.tmdb <> "" then parts.Push({ text: r.tmdb, badge: "TMDB", badgeBg: t.info })
     return parts
+end function
+
+sub onRatingsInfo(event as object)
+    res = event.getData()
+    key = safeStr(res.tag)
+    if not m.ratings.DoesExist(key) then return
+    r = m.ratings[key]
+    if res.ok and isValid(res.data)
+        ' Kept even when late, so the title's next visit shows the full line.
+        r.info = seerrInfoParts(res.data, Left(key, 3) = "tv:", r.region)
+    end if
+    if not r.closed then ratingsPartDone(r)
+end sub
+
+' A Seerr title's details as makeMeta parts: year, certificate (boxed),
+' runtime or seasons, first genre.
+function seerrInfoParts(d as object, isTv as boolean, region as string) as object
+    parts = []
+    dateStr = safeStr(d.releaseDate)
+    if isTv then dateStr = safeStr(d.firstAirDate)
+    if Len(dateStr) >= 4 then parts.Push(Left(dateStr, 4))
+    cert = seerrCertification(d, isTv, region)
+    if cert <> "" then parts.Push({ text: cert, boxed: true })
+    if isTv
+        n = safeInt(d.numberOfSeasons)
+        if n = 1 then parts.Push("1 season")
+        if n > 1 then parts.Push(n.ToStr() + " seasons")
+    else
+        parts.Push(minutesText(safeInt(d.runtime)))
+    end if
+    if isValid(d.genres)
+        if d.genres.Count() > 0 then parts.Push(safeStr(d.genres[0].name))
+    end if
+    return parts
+end function
+
+function minutesText(mins as integer) as string
+    if mins <= 0 then return ""
+    if mins < 60 then return mins.ToStr() + "m"
+    h = mins \ 60
+    rest = mins mod 60
+    if rest = 0 then return h.ToStr() + "h"
+    return h.ToStr() + "h " + rest.ToStr() + "m"
+end function
+
+' The age rating for the region (or the US), from Seerr's details.
+function seerrCertification(d as object, isTv as boolean, region as string) as string
+    if Len(region) <> 2 then region = "US"
+    for each want in [region, "US"]
+        if isTv
+            if isValid(d.contentRatings)
+                if isValid(d.contentRatings.results)
+                    for each r in d.contentRatings.results
+                        if safeStr(r.iso_3166_1) = want and safeStr(r.rating) <> "" then return safeStr(r.rating)
+                    end for
+                end if
+            end if
+        else if isValid(d.releases)
+            if isValid(d.releases.results)
+                for each r in d.releases.results
+                    if safeStr(r.iso_3166_1) = want and isValid(r.release_dates)
+                        for each rd in r.release_dates
+                            if safeStr(rd.certification) <> "" then return safeStr(rd.certification)
+                        end for
+                    end if
+                end for
+            end if
+        end if
+    end for
+    return ""
 end function

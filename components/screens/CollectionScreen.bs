@@ -8,6 +8,8 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")
@@ -18,7 +20,7 @@ sub init()
     makeFadeUp(m.layer, 1920, 1080 - t.detailFadeTop, t.bg).translation = [0, t.detailFadeTop]
     m.back = makeBackPill(m.layer, m.top.backLabel)
 
-    m.eyebrow = makeLabel(m.layer, "", 18, "semibold", t.accent)
+    m.eyebrow = makeLabel(m.layer, "", 19, "semibold", t.accent)
     m.eyebrow.translation = [m.x, 176]
     m.eyebrow.height = 22
     m.eyebrow.vertAlign = "center"
@@ -80,7 +82,7 @@ sub loadMood(md as object)
     m.gen = m.gen + 1
     m.status.visible = false
     m.title.font = makeFont(96, "display")
-    m.title.text = safeStr(md.name)
+    m.title.text = headText(safeStr(md.name))
     m.blurb.text = safeStr(md.blurb)
     m.rowLabel.text = "Films and Shows"
     q = { "userId": m.global.userId, "Recursive": "true", "IncludeItemTypes": "Movie,Series", "Genres": safeStr(md.genres), "SortBy": "CommunityRating,SortName", "SortOrder": "Descending", "Limit": "40", "Fields": "Overview,Genres,ChildCount,ProviderIds,RecursiveItemCount", "EnableTotalRecordCount": "false" }
@@ -103,7 +105,7 @@ sub onItem(event as object)
     if measureText(title, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(title, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = title
+    m.title.text = headText(title)
     t = th()
     showLogo(m.logo, m.title, logoUrl(item, t.detailLogoW, t.detailLogoH), m.logoBox)
     m.blurb.text = safeStr(item.Overview)
@@ -126,7 +128,7 @@ sub drawMeta()
     if m.top.mood <> invalid then eyebrow = "Browse by mood"
     if n = 1 then eyebrow = eyebrow + " " + Chr(183) + " 1 title"
     if n > 1 then eyebrow = eyebrow + " " + Chr(183) + " " + n.ToStr() + " titles"
-    m.eyebrow.text = UCase(eyebrow)
+    m.eyebrow.text = spacedCaps(eyebrow)
     first = 0
     last = 0
     for each it in m.children

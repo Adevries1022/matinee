@@ -28,7 +28,7 @@ sub build()
     h = pad + 104 + items.Count() * (rowH + 8) + 12 + 56 + pad
     panel = m.layer.CreateChild("Group")
     panel.translation = [1920 - t.leftPad - w, t.headerTop]
-    makeBox(panel, w, h, 28, t.raised)
+    makeGlass(panel, w, h, 28)
 
     ' Who's signed in.
     avatarTag = ""

@@ -19,6 +19,8 @@ sub init()
     m.top.observeField("focusedChild", "onFocusChanged")
     m.top.observeField("backLabel", "onBackLabel")
     discoverInit()
+    ' A category's Focus is always in the Rows, so they start lifted.
+    liftRows(true, m.rows, m.heroText, m.rowsLiftedTop, true)
 end sub
 
 sub onBackLabel()
@@ -35,17 +37,17 @@ sub onCategory()
     defs = []
     if cat.kind = "service"
         q = { "watchProviders": safeStr(cat.id), "watchRegion": safeStr(cat.region) }
-        addRow(defs, "Popular series", "tv", q, {})
-        addRow(defs, "Popular movies", "movie", q, {})
-        addRow(defs, "New series", "tv", q, recentQuery("tv"))
-        addRow(defs, "New movies", "movie", q, recentQuery("movie"))
-        addRow(defs, "Top rated series", "tv", q, topQuery())
+        addRow(defs, "Popular shows", "tv", q, {})
+        addRow(defs, "Popular films", "movie", q, {})
+        addRow(defs, "New shows", "tv", q, recentQuery("tv"))
+        addRow(defs, "New films", "movie", q, recentQuery("movie"))
+        addRow(defs, "Top rated shows", "tv", q, topQuery())
         for each g in serviceGenreRows()
             extra = { "genre": g.id }
             if g.id = "" then extra = { "keywords": g.keyword }
             addRow(defs, g.title, g.mt, q, extra)
         end for
-        addRow(defs, "Top rated movies", "movie", q, topQuery())
+        addRow(defs, "Top rated films", "movie", q, topQuery())
     else if cat.kind = "genre"
         genreRows(defs, cat)
     else

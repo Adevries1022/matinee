@@ -18,17 +18,45 @@ sub init()
     m.belowTitle = m.top.findNode("belowTitle")
     m.belowText = m.top.findNode("belowText")
     m.rank = m.top.findNode("rank")
+    m.lift = m.top.findNode("lift")
     m.poster.observeField("loadStatus", "onPosterStatus")
+    m.brand = m.top.findNode("brand")
+    m.brandIn = m.top.findNode("brandIn")
+    m.brand.observeField("loadStatus", "onBrandStatus")
+    m.glow = m.top.findNode("glow")
+    m.edge = m.top.findNode("edge")
+    m.logo = m.top.findNode("logo")
+    m.logo.observeField("loadStatus", "onLogoStatus")
+    m.logoBox = invalid
+    m.logoH = th().cardLogoH
+    ' The Seerr Title whose logoUrl is watched: its TMDB Logo can arrive
+    ' after the Card is drawn.
+    m.watched = invalid
 
     t = th()
     ' Read once: these are used on every focus step.
-    m.focusScale = t.focusScale
+    m.focusScale = t.cardLift
+    m.shadowOpacity = t.shadowOpacity
+    m.lift.blendColor = t.black
+    m.ringOn = t.focusRing
+    m.glow.blendColor = t.accent
+    m.glowOn = t.focusGlow
+    m.edge.uri = "pkg:/images/ring_r" + (t.cardRadius + 2).ToStr() + "_w2.9.png"
+    m.edge.blendColor = t.text
+    m.edgeOn = t.focusEdge
+    m.dim = t.cardDim
+    m.shownGray = -1
     m.padX = t.cellPadX
     m.padY = t.cellPadY
     m.w = 0
     m.h = 0
-    m.placeholder.uri = "pkg:/images/fill_r14.9.png"
+    m.placeholder.uri = "pkg:/images/fill_r" + t.cardRadius.ToStr() + ".9.png"
     m.placeholder.blendColor = t.raised
+    m.raisedColor = t.raised
+    m.wash = m.top.findNode("wash")
+    m.wash.blendColor = t.tileFrom
+    m.tileTo = t.tileTo
+    m.tileFont = makeFont(30, "display")
     m.fallback.font = makeFont(22, "display")
     m.fallback.color = t.muted
     m.mutedColor = t.muted
@@ -42,10 +70,10 @@ sub init()
     m.shade.blendColor = t.black
     m.trackBg.color = t.trackOver
     m.track.color = t.accent
-    m.ring.uri = "pkg:/images/ring_r18_w4.9.png"
+    m.ring.uri = "pkg:/images/ring_r" + (t.cardRadius + 4).ToStr() + "_w4.9.png"
     m.ring.blendColor = t.accent
     ' Covers the artwork's square corners in the background color.
-    m.corners.uri = "pkg:/images/corners_r14.9.png"
+    m.corners.uri = "pkg:/images/corners_r" + t.cardRadius.ToStr() + ".9.png"
     m.corners.blendColor = t.bg
     m.badgeBg.uri = "pkg:/images/fill_r8.9.png"
     m.badgeBg.blendColor = t.black
@@ -56,19 +84,42 @@ sub init()
     m.belowTitle.color = t.text
     m.belowText.font = makeFont(18)
     m.belowText.color = t.muted
+    m.brandPadX = t.brandPadX
+    m.brandPadY = t.brandPadY
     m.rankW = t.rankW
-    m.rank.font = makeFont(t.rankSize, "display")
-    m.rank.color = t.faint
-    m.rank.opacity = 0.55
+    m.rankTuck = t.rankTuck
+    ' The outline copies, then the fill that hollows them out.
+    m.rankLabels = []
+    rankFont = makeFont(t.rankSize, "display")
+    s = t.rankStroke
+    shifts = [[-s, 0], [s, 0], [0, -s], [0, s], [-s, -s], [s, -s], [-s, s], [s, s], [0, 0]]
+    for each shift in shifts
+        lbl = m.rank.createChild("Label")
+        lbl.font = rankFont
+        lbl.horizAlign = "right"
+        lbl.vertAlign = "bottom"
+        lbl.color = t.faint
+        lbl.translation = shift
+        m.rankLabels.Push(lbl)
+    end for
+    m.rankLabels[m.rankLabels.Count() - 1].color = t.bg
     ' How far a ranked Card sits right of its cell's edge.
     m.offX = 0
 end sub
 
 ' Chips have no artwork: a Browse by mood chip, an Explore chip on Discover
 ' and the See all Card at the end of a Discover Row show their name alone.
+' A Brand Tile is a chip whose logo covers its name once it loads.
 function isChip(c as object) as boolean
     k = c.itemType
     return k = "mood" or k = "seeall" or Left(k, 8) = "explore-"
+end function
+
+' Genre tiles: a gradient with the name at the bottom left. Browse by mood
+' chips and Discover's Genres, Decades and Languages.
+function isGenreTile(c as object) as boolean
+    k = c.itemType
+    return k = "mood" or k = "explore-genre" or k = "explore-decade" or k = "explore-language"
 end function
 
 sub showContent()
@@ -79,12 +130,22 @@ sub showContent()
     if c.cardW = invalid or c.cardH = invalid
         m.card.visible = false
         m.ring.visible = false
+        m.lift.visible = false
         m.w = 0
         m.h = 0
         return
     end if
     m.card.visible = true
     m.ring.visible = true
+    m.lift.visible = true
+    watchLogo(c)
+    ' The decode size has to be set before the uri: a Poster decodes at the
+    ' size it has when the uri arrives, and a full-size TMDB backdrop takes
+    ' four times the memory of a Card's.
+    m.poster.loadWidth = c.cardW
+    m.poster.loadHeight = c.cardH
+    m.brand.loadWidth = c.cardW - m.brandPadX * 2
+    m.brand.loadHeight = c.cardH - m.brandPadY * 2
     if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
         m.poster.opacity = 1
     else
@@ -92,16 +153,43 @@ sub showContent()
         m.poster.opacity = 0
         m.poster.uri = c.HDPosterUrl
     end if
+    ' Chips (moods, Explore, See all) keep their names as written.
     m.fallback.text = c.heading
+    if not isChip(c) then m.fallback.text = headText(c.heading)
+    ' A landscape title Card shows the title's own Logo in place of its name.
+    logoUri = ""
+    if not isChip(c) and not c.textBelow and c.cardW > c.cardH then logoUri = safeStr(c.logoUrl)
+    if m.logo.uri <> logoUri
+        m.logo.visible = false
+        m.logo.loadWidth = c.cardW - 40
+        m.logo.loadHeight = m.logoH
+        m.logo.uri = logoUri
+    end if
+    m.fallback.visible = true
+    ' A studio's or network's Brand Tile: its wordmark replaces the name
+    ' once it loads.
+    brandUri = ""
+    if Left(c.itemType, 8) = "explore-" then brandUri = c.logoUrl
+    if m.brand.uri <> brandUri
+        m.brandIn.control = "stop"
+        m.brand.opacity = 0
+        m.brand.uri = brandUri
+    else if brandUri <> "" and m.brand.loadStatus = "ready"
+        m.brand.opacity = 1
+        m.fallback.visible = false
+    end if
     ' A chip is its name alone, in full-strength text.
-    if isChip(c)
+    if isGenreTile(c)
+        m.fallback.color = m.textColor
+        m.fallback.font = m.tileFont
+    else if isChip(c)
         m.fallback.color = m.textColor
         m.fallback.font = m.moodFont
     else
         m.fallback.color = m.mutedColor
         m.fallback.font = m.fallbackFont
     end if
-    m.caption.text = c.heading
+    m.caption.text = headText(c.heading)
     m.captionSub.text = c.subtitle
     m.badgeText.text = c.badge
     m.belowTitle.text = c.heading
@@ -109,8 +197,59 @@ sub showContent()
     layout()
 end sub
 
+sub watchLogo(c as object)
+    if m.watched <> invalid
+        if m.watched.isSameNode(c) then return
+        m.watched.unobserveFieldScoped("logoUrl")
+        m.watched = invalid
+    end if
+    if Left(c.itemType, 6) = "seerr-"
+        c.observeFieldScoped("logoUrl", "showContent")
+        m.watched = c
+    end if
+end sub
+
 sub onPosterStatus()
     if m.poster.loadStatus = "ready" then m.fadeIn.control = "start"
+end sub
+
+sub onBrandStatus()
+    if m.brand.uri = "" then return
+    if m.brand.loadStatus = "ready"
+        m.fallback.visible = false
+        m.brandIn.control = "start"
+    end if
+end sub
+
+sub onLogoStatus()
+    placeCardLogo()
+end sub
+
+' The Logo keeps its shape, as large as fits the area, on the area's bottom
+' left. The name shows until it loads, and again if it fails.
+sub placeCardLogo()
+    area = m.logoBox
+    if area = invalid or m.logo.uri = "" then return
+    st = m.logo.loadStatus
+    if st = "ready"
+        bw = m.logo.bitmapWidth
+        bh = m.logo.bitmapHeight
+        if bw <= 0 or bh <= 0 then return
+        h = area[3]
+        w = Int(h * bw / bh)
+        if w > area[2]
+            w = area[2]
+            h = Int(w * bh / bw)
+        end if
+        m.logo.width = w
+        m.logo.height = h
+        m.logo.translation = [area[0], area[1] + area[3] - h]
+        m.logo.visible = area[4]
+        if area[4] then m.caption.visible = false
+    else if st = "failed"
+        m.logo.visible = false
+        m.caption.visible = area[4]
+    end if
 end sub
 
 sub layout()
@@ -124,10 +263,15 @@ sub layout()
     m.rank.visible = ranked
     if ranked
         m.offX = m.rankW
-        m.rank.text = c.rank.ToStr()
-        m.rank.translation = [m.padX - 30, m.padY]
-        m.rank.width = m.rankW + 10
-        m.rank.height = h + 24
+        ' The numeral's right edge runs rankTuck under the poster; its foot
+        ' sits on the poster's bottom edge.
+        rw = m.rankW + m.rankTuck + 60
+        m.rank.translation = [m.padX + m.rankW + m.rankTuck - rw, m.padY]
+        for each lbl in m.rankLabels
+            lbl.text = c.rank.ToStr()
+            lbl.width = rw
+            lbl.height = h + 24
+        end for
     end if
     m.card.translation = [m.padX + m.offX, m.padY]
     m.w = w
@@ -140,9 +284,30 @@ sub layout()
     m.poster.loadHeight = h
     m.corners.width = w
     m.corners.height = h
-    m.fallback.translation = [16, 0]
-    m.fallback.width = w - 32
-    m.fallback.height = h
+    m.brand.translation = [m.brandPadX, m.brandPadY]
+    m.brand.width = w - m.brandPadX * 2
+    m.brand.height = h - m.brandPadY * 2
+    m.brand.loadWidth = m.brand.width
+    m.brand.loadHeight = m.brand.height
+    tile = isGenreTile(c)
+    m.wash.visible = tile
+    if tile
+        m.placeholder.blendColor = m.tileTo
+        m.wash.width = w
+        m.wash.height = h
+        m.fallback.translation = [20, 0]
+        m.fallback.width = w - 40
+        m.fallback.height = h - 20
+        m.fallback.horizAlign = "left"
+        m.fallback.vertAlign = "bottom"
+    else
+        m.placeholder.blendColor = m.raisedColor
+        m.fallback.translation = [16, 0]
+        m.fallback.width = w - 32
+        m.fallback.height = h
+        m.fallback.horizAlign = "center"
+        m.fallback.vertAlign = "center"
+    end if
 
     landscape = w > h
     m.below.visible = c.textBelow
@@ -175,6 +340,11 @@ sub layout()
     m.caption.height = 30
     m.shade.visible = showCap or showTrack
     m.caption.visible = showCap
+    lh = m.logoH
+    if lh > Int(h * 0.3) then lh = Int(h * 0.3)
+    m.logoBox = [20, bottom - lh, w - 40, lh, showCap]
+    if not showCap then m.logo.visible = false
+    placeCardLogo()
     m.captionSub.visible = showSub
     shadeH = 100
     if showSub then shadeH = 110
@@ -217,10 +387,26 @@ sub updateFocus()
     if m.top.rowListHasFocus or m.top.gridHasFocus
         pct = m.top.focusPercent * m.top.rowFocusPercent
     end if
-    m.ring.opacity = pct
+    m.ring.opacity = 0
+    if m.ringOn then m.ring.opacity = pct
+    m.lift.opacity = pct * m.shadowOpacity
+    m.glow.opacity = pct * m.glowOn
+    m.edge.opacity = pct * m.edgeOn
+    ' Cards that aren't Focused are a little dimmer.
+    if m.dim < 1
+        gray = Int(255 * (m.dim + (1 - m.dim) * pct) + 0.5)
+        if gray <> m.shownGray
+            m.shownGray = gray
+            hx = StrI(gray, 16)
+            if Len(hx) < 2 then hx = "0" + hx
+            col = "0x" + hx + hx + hx + "FF"
+            m.poster.blendColor = col
+            m.logo.blendColor = col
+        end if
+    end if
     if m.w = 0 or m.h = 0 then return
-    ' Grow by whole pixels on each side, so the Card's rounded corners and the
-    ' ring line up exactly instead of landing on fractional pixels.
+    ' Grow by whole pixels on each side, so the Card's rounded corners land
+    ' on whole pixels.
     gx = Int((m.focusScale - 1) * m.w / 2 * pct + 0.5)
     gy = Int((m.focusScale - 1) * m.h / 2 * pct + 0.5)
     m.card.scale = [(m.w + gx * 2) / m.w, (m.h + gy * 2) / m.h]
@@ -230,4 +416,15 @@ sub updateFocus()
     m.ring.translation = [m.padX + m.offX - ox, m.padY - oy]
     m.ring.width = m.w + ox * 2
     m.ring.height = m.h + oy * 2
+    ' The shadow: the grown Card plus its 32 px blur, a little lower.
+    m.lift.translation = [m.padX + m.offX - gx - 32, m.padY - gy - 32 + 14]
+    m.lift.width = m.w + (gx + 32) * 2
+    m.lift.height = m.h + (gy + 32) * 2
+    ' The 2 px edge hugs the grown Card; the glow spreads 70 px past it.
+    m.edge.translation = [m.padX + m.offX - gx - 2, m.padY - gy - 2]
+    m.edge.width = m.w + (gx + 2) * 2
+    m.edge.height = m.h + (gy + 2) * 2
+    m.glow.translation = [m.padX + m.offX - gx - 70, m.padY - gy - 70 + 10]
+    m.glow.width = m.w + (gx + 70) * 2
+    m.glow.height = m.h + (gy + 70) * 2
 end sub

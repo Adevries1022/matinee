@@ -1,7 +1,8 @@
 ' The Lumen component kit: buttons, pills, tags, toggles, fields, panels,
 ' the wordmark, setup steps and the meta line. Every color and size comes
-' from th(). Focus is an Accent ring, a slight zoom and a solid light fill
-' with dark text; only the Focused control is solid.
+' from th(). Focus is a slight zoom and a solid light fill with dark text
+' (plus an Accent ring with High contrast); only the Focused control is
+' solid. Corners follow the Theme's button rounding.
 ' Needs Api.bs in the same component.
 
 ' ================= Buttons =================
@@ -29,10 +30,18 @@ function makeBtn(parent as object, opts as object) as object
         focused: false,
         enabled: true
     }
-    r = 14
-    if b.kind = "round" or b.kind = "pill" then r = b.h \ 2
+    r = t.btnRadius
+    if r <= 0 or r > b.h \ 2 or b.kind = "round" or b.kind = "pill" then r = b.h \ 2
     if opts.r <> invalid then r = opts.r
     b.r = r
+    ' The Focused button's soft Accent glow, behind it.
+    b.glow = g.CreateChild("Poster")
+    b.glow.uri = "pkg:/images/glow.png"
+    b.glow.loadDisplayMode = "scaleToFill"
+    b.glow.blendColor = t.accent
+    b.glow.translation = [-40, -30]
+    b.glow.height = b.h + 60
+    b.glow.visible = false
     b.bg = makeBox(g, 10, b.h, r, t.white, 0.14)
     b.ring = makeRing(g, 10, b.h, r, t.accent)
     b.ring.visible = false
@@ -78,6 +87,7 @@ sub layoutBtn(b as object)
     if w < b.minW then w = b.minW
     b.w = w
     b.bg.width = w
+    b.glow.width = w + 80
     b.ring.width = w + 8
     x = (w - inner) \ 2
     if b.align = "left" then x = b.padX
@@ -140,7 +150,9 @@ sub paintBtn(b as object, focused as boolean)
     end if
     if b.label <> invalid then b.label.color = fg
     if b.icon <> invalid then b.icon.blendColor = fg
-    b.ring.visible = focused
+    b.ring.visible = focused and t.focusRing
+    b.glow.visible = focused and b.kind <> "nav" and t.focusGlow > 0
+    b.glow.opacity = t.focusGlow
     if focused and b.kind <> "nav"
         b.group.scale = [t.focusScale, t.focusScale]
     else
@@ -168,7 +180,7 @@ end function
 
 ' A rounded "‹ Home" pill at the top left of screens without the rail.
 function makeBackPill(parent as object, text as string) as object
-    b = makeBtn(parent, { kind: "ghost", icon: "back", text: text, h: 56, size: 20, style: "medium", padX: 20, iconSize: 26, r: 14 })
+    b = makeBtn(parent, { kind: "ghost", icon: "back", text: text, h: 56, size: 20, style: "medium", padX: 20, iconSize: 26 })
     b.group.translation = [96, 48]
     return b
 end function
@@ -250,26 +262,8 @@ sub relayoutButtons()
     b = m.buttons[m.btnIndex]
     setBtnText(b, watchlistLabel(b.iconName = "mylist_on"))
     first = m.buttons[0].group.translation
-    endX = rowBtns(m.buttons, first[0], first[1], 20)
-    if m.optionsHint <> invalid then m.optionsHint.translation = [endX + 28, first[1] + 20]
+    rowBtns(m.buttons, first[0], first[1], 20)
 end sub
-
-' "[*] Options" beside a Title page's buttons: * opens Title Options.
-function makeOptionsHint(parent as object) as object
-    t = th()
-    g = parent.CreateChild("Group")
-    makeOutline(g, 32, 32, 8, t.dashed)
-    star = makeLabel(g, "*", 24, "semibold", t.meta)
-    star.width = 32
-    star.height = 32
-    star.horizAlign = "center"
-    star.vertAlign = "center"
-    l = makeLabel(g, "Options", 20, "regular", t.muted)
-    l.translation = [42, 0]
-    l.height = 32
-    l.vertAlign = "center"
-    return g
-end function
 
 ' A colored dot and text, e.g. "● Connected".
 function makeStatus(parent as object, text as string, color as string, size = 17 as integer) as object
@@ -392,7 +386,7 @@ end sub
 function makeQueueRow(parent as object, it as object, y as integer, removable as boolean, w = 1040 as integer) as object
     t = th()
     g = parent.CreateChild("Group")
-    g.translation = [160, y]
+    g.translation = [t.leftPad, y]
     makeBox(g, w, 130, 16, t.panel)
     ring = makeFocusRing(g, w, 130, 16)
     makeBox(g, 160, 90, 10, t.raised).translation = [24, 20]
@@ -514,17 +508,23 @@ function makeTitle(parent as object, text as string, size as integer, color = ""
     return makeLabel(parent, text, size, "display", color)
 end function
 
-' The ticket mark in the Accent and the MATINEE wordmark.
+' The Matinee mark: the word "Matinee" in the Accent, in the Theme's heading
+' font (capitals where the Theme's headings are). No icon. Its line is
+' centred 17 px below the Group's top, as the old ticket mark's was.
 function makeWordmark(parent as object) as object
     t = th()
     g = parent.CreateChild("Group")
-    ' The ticket fills the middle two thirds of its square icon.
-    makeIcon(g, "logo", 48, t.accent).translation = [-2, -7]
-    l = makeLabel(g, "MATINEE", 30, "display", t.text)
-    l.translation = [56, 0]
-    l.height = 34
+    lh = t.markSize + 14
+    l = makeLabel(g, "Matinee", t.markSize, "display", t.accent)
+    l.translation = [0, 17 - lh \ 2]
+    l.height = lh
     l.vertAlign = "center"
     return g
+end function
+
+' How wide the Matinee mark is drawn.
+function wordmarkWidth() as integer
+    return measureText(headText("Matinee"), th().markSize, "display")
 end function
 
 ' Setup's frame (the Setup board): the Matinee mark and a note at the top,

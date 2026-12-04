@@ -17,6 +17,7 @@
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ui.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Ratings.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/TitleLogos.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Watchlist.bs" />
   <children>
@@ -31,7 +32,7 @@
         numRows="1"
         showRowLabel="[false]"
         drawFocusFeedback="false"
-        rowFocusAnimationStyle="floatingFocus"
+        rowFocusAnimationStyle="fixedFocus"
         visible="false" />
       <RowList
         id="cards"
@@ -39,7 +40,7 @@
         numRows="1"
         showRowLabel="[false]"
         drawFocusFeedback="false"
-        rowFocusAnimationStyle="floatingFocus"
+        rowFocusAnimationStyle="fixedFocus"
         visible="false" />
     </Group>
     <Group id="sink" focusable="true" />

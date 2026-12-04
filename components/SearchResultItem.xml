@@ -19,6 +19,8 @@
     <Poster id="thumb" loadDisplayMode="scaleToZoom" />
     <Poster id="corners" />
     <Label id="name" vertAlign="center" />
+    <!-- The Title's Logo, small and left-aligned, in place of its name. -->
+    <Poster id="logo" loadDisplayMode="scaleToFit" visible="false" />
     <Label id="meta" vertAlign="center" />
     <Group id="chip">
       <Poster id="chipBg" />

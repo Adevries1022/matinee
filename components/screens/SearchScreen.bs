@@ -1,9 +1,11 @@
 ' Search (the Find board), lined up with the Header menu at leftPad. The
-' query bar runs across the top: Focus it (Up from the keys) and hold the
-' voice remote's mic button to say a title. Under it, Matinee's own keys (A-Z
-' in 7 columns, then Space and Delete) on the left, with up to three
-' Suggestions below them that finish what's being typed (the top one also
-' shows faintly in the bar). On the right, one list of results, each with
+' query bar runs across the top and lights up while the keys have Focus;
+' then the voice remote's mic types into it too. Under it, the keys (Roku's
+' voice keyboard: seven letters to a row, Delete and 123 at the right, and
+' Space, Clear and Search pills below). Under the keys, the Viewer's Recent
+' searches before anything is typed, then up to three Suggestions that
+' finish what's being typed (the top one also shows faintly in the bar),
+' in the same place. On the right, one list of results, each with
 ' its Title State: Home Server Titles first, then Arriving and Requestable
 ' ones from Seerr. Before anything is typed, the right side shows Discover
 ' (SearchDiscover.bs) instead; without Seerr it shows popular Titles from
@@ -14,8 +16,7 @@ sub init()
     m.layer = m.top.findNode("layer")
     m.results = m.top.findNode("results")
     m.discover = m.top.findNode("discover")
-    m.voice = m.top.findNode("voice")
-    m.sink = m.top.findNode("sink")
+    m.kb = m.top.findNode("keyboard")
     m.debounce = m.top.findNode("debounce")
     m.zone = "keys"
     m.zoneBeforeHeader = "keys"
@@ -31,17 +32,22 @@ sub init()
 
     m.debounce.observeField("fire", "doSearch")
     m.results.observeField("itemSelected", "onResultSelected")
-    m.voice.observeField("text", "onVoiceText")
+    ' Seerr results show their TMDB Logo when the Admin added a key.
+    logosInit()
+    m.results.observeField("itemFocused", "onResultFocused")
+    m.kb.observeField("text", "onKeyboardText")
+    m.kb.observeField("submit", "onSearchKey")
     m.top.observeField("focusedChild", "onFocusChanged")
     m.global.observeField("seerrState", "onSeerrState")
 
     m.query = ""
     m.searched = "-"
-    m.keyIndex = 0
     m.libItems = []
     m.seerrItems = []
     m.flat = []
     m.suggestions = []
+    m.recent = readRecent()
+    m.sugRecent = false
     m.sugIndex = 0
     m.jumpToResults = false
     m.libDone = false
@@ -55,7 +61,8 @@ end sub
 
 ' ---------- Drawing ----------
 
-' The query bar: the mic, what's typed (or said), and the voice hint.
+' The query bar: a magnifier, what's typed (or said), and a mic at the
+' right end.
 sub buildBar()
     t = th()
     w = m.right - m.left
@@ -63,23 +70,19 @@ sub buildBar()
     bar = m.layer.CreateChild("Group")
     bar.translation = [m.left, t.searchBarTop]
     makeBox(bar, w, h, t.searchBarR, t.panel)
+    ' Focused, the bar brightens a little; the ring is for High contrast.
+    m.barLift = makeBox(bar, w, h, t.searchBarR, t.white, 0.08)
+    m.barLift.visible = false
     m.barRing = makeRing(bar, w, h, t.searchBarR, t.accent)
     m.barRing.visible = false
     mic = t.searchMic
     padX = (h - mic) \ 2 + 12
-    disc = makeShape(bar, "pkg:/images/circle_fill.png", mic, mic, t.accent)
-    disc.translation = [padX, (h - mic) \ 2]
-    ic = makeIcon(bar, "mic", 28, t.onAccent)
-    ic.translation = [padX + (mic - 28) \ 2, (h - 28) \ 2]
-    m.queryX = padX + mic + 24
-    hintW = 640
-    m.hint = makeLabel(bar, "", 20, "regular", t.muted)
-    m.hint.translation = [w - padX - hintW, 0]
-    m.hint.width = hintW
-    m.hint.height = h
-    m.hint.horizAlign = "right"
-    m.hint.vertAlign = "center"
-    m.queryW = w - padX - hintW - 24 - m.queryX
+    glass = makeIcon(bar, "search", 30, t.muted)
+    glass.translation = [padX, (h - 30) \ 2]
+    m.queryX = padX + 30 + 20
+    ' What's typed runs to the mic, a reminder that the voice remote's mic
+    ' types here while the keys have Focus.
+    m.queryW = w - m.queryX - padX - mic - 20
     m.queryLabel = makeLabel(bar, "", 34, "medium", t.faint)
     m.queryLabel.translation = [m.queryX, 0]
     m.queryLabel.width = m.queryW
@@ -89,98 +92,55 @@ sub buildBar()
     m.ghost = makeLabel(bar, "", 34, "medium", t.faint)
     m.ghost.height = h
     m.ghost.vertAlign = "center"
-
-    ' The voice box sits over the query, drawn clear: the labels above show
-    ' the text, and the box only takes what's said into the mic.
-    v = m.voice
-    v.translation = [m.left + m.queryX, t.searchBarTop + (h - 60) \ 2]
-    v.width = m.queryW
-    v.maxTextLength = 40
-    v.clearOnDownKey = false
-    v.textColor = t.clear
-    v.hintTextColor = t.clear
-    v.hintText = ""
-    v.backgroundUri = "pkg:/images/clear.png"
-    v.voiceEnabled = true
-    v.voiceEntryType = "generic"
-    v.active = false
-    paintBar()
+    micIcon = makeIcon(bar, "mic", mic, t.muted)
+    micIcon.translation = [w - padX - mic, (h - mic) \ 2]
 end sub
 
 sub paintBar()
-    focused = m.zone = "voice"
-    m.barRing.visible = focused
-    if focused
-        m.hint.text = "Hold the mic button on your remote and say a title"
-    else
-        m.hint.text = "Move up here and hold the mic button to say a title"
-    end if
+    ' The bar lights up while the keys type into it.
+    focused = m.zone = "keys"
+    m.barRing.visible = focused and th().focusRing
+    m.barLift.visible = focused
 end sub
 
-' The keys: A-Z in 7 columns, then Space and Delete.
+' The keys: Roku's own voice keyboard (SearchKeyboard) with seven letters to
+' a row, Delete and 123 (which swaps in numbers and symbols) at the right,
+' and Space, Clear and Search pills below. The keyboard draws bare letters
+' and only the Focused key solid, so the pills' muted shapes are drawn here,
+' under it, where searchKeys.json puts the pill keys.
 sub buildKeys()
     t = th()
-    cols = t.searchKeyCols
-    gap = t.searchKeyGap
-    keyW = (t.searchKeysW - (cols - 1) * gap) \ cols
-    lbl = makeLabel(m.layer, "Or type", 20, "semibold", t.muted)
-    lbl.translation = [m.left, t.searchTop]
-    lbl.height = 24
-    m.keysTop = t.searchTop + 24 + 14
-    m.keyCols = cols
-    m.keys = []
-    chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    for i = 0 to 27
-        x = m.left + (i mod cols) * (keyW + gap)
-        y = m.keysTop + (i \ cols) * (t.searchKeyH + gap)
-        if i < 26
-            m.keys.Push(makeKey(Mid(chars, i + 1, 1), "", keyW, x, y))
-        else if i = 26
-            m.keys.Push(makeKey(" ", "space", keyW, x, y))
-        else
-            m.keys.Push(makeKey("", "backspace", keyW, x, y))
-        end if
+    m.keysTop = t.searchTop
+    m.kb.translation = [m.left, m.keysTop]
+    rowH = t.searchKeyRowH
+    m.keysBottom = m.keysTop + t.searchKeyRows * rowH
+    inset = t.searchKeyPillInset
+    x = m.left
+    y = m.keysBottom - rowH
+    for each w in t.searchKeyPills
+        pill = makeBox(m.layer, w - inset * 2, rowH - inset * 2, (rowH - inset * 2) \ 2, t.searchKeyPill)
+        pill.translation = [x + inset, y + inset]
+        x = x + w
     end for
-    m.keyRows = (m.keys.Count() + cols - 1) \ cols
-    m.keysBottom = m.keysTop + m.keyRows * (t.searchKeyH + gap) - gap
 end sub
 
-function makeKey(text as string, iconName as string, w as integer, x as integer, y as integer) as object
-    t = th()
-    h = t.searchKeyH
-    g = m.layer.CreateChild("Group")
-    g.translation = [x, y]
-    bg = makeBox(g, w, h, t.searchKeyR, t.raised)
-    lbl = invalid
-    ic = invalid
-    if iconName <> ""
-        ic = makeIcon(g, iconName, 28, t.heading)
-        ic.translation = [(w - 28) \ 2, (h - 28) \ 2]
-    else
-        lbl = makeLabel(g, text, 24, "semibold", t.heading)
-        lbl.width = w
-        lbl.height = h
-        lbl.horizAlign = "center"
-        lbl.vertAlign = "center"
-    end if
-    return { bg: bg, label: lbl, icon: ic, text: text }
-end function
-
-' Suggestions: up to three titles under the keys that finish the query.
+' The rows under the keys: Recent searches (up to five) before anything is
+' typed, Suggestions (up to three titles that finish the query) after.
 sub buildSuggestions()
     t = th()
     m.sugRows = []
     w = t.searchKeysW
-    for i = 0 to 2
+    h = t.searchPickH
+    for i = 0 to t.searchRecentMax - 1
         g = m.layer.CreateChild("Group")
-        g.translation = [m.left, m.keysBottom + 40 + i * 72]
-        bg = makeBox(g, w, 60, t.searchKeyR, t.raised)
+        g.translation = [m.left, m.keysBottom + 32 + i * (h + t.searchPickGap)]
+        bg = makeBox(g, w, h, t.searchKeyR, t.raised)
         ic = makeIcon(g, "search", 22, t.muted)
-        ic.translation = [20, 19]
+        ic.translation = [20, (h - 22) \ 2]
         lbl = makeLabel(g, "", 22, "regular", t.heading)
         lbl.translation = [56, 0]
         lbl.width = w - 76
-        lbl.height = 60
+        lbl.height = h
         lbl.vertAlign = "center"
         g.visible = false
         m.sugRows.Push({ group: g, bg: bg, icon: ic, label: lbl })
@@ -220,20 +180,7 @@ sub buildRight()
 end sub
 
 sub paintKeys()
-    t = th()
-    for i = 0 to m.keys.Count() - 1
-        k = m.keys[i]
-        focused = (m.zone = "keys" and i = m.keyIndex)
-        fg = t.heading
-        if focused
-            k.bg.blendColor = t.solid
-            fg = t.onSolid
-        else
-            k.bg.blendColor = t.raised
-        end if
-        if k.label <> invalid then k.label.color = fg
-        if k.icon <> invalid then k.icon.blendColor = fg
-    end for
+    m.kb.keyGrid.focusVisible = (m.zone = "keys")
 end sub
 
 sub showQuery()
@@ -245,7 +192,6 @@ sub showQuery()
         m.queryLabel.text = m.query
         m.queryLabel.color = t.text
     end if
-    if m.voice.text <> m.query then m.voice.text = m.query
     showGhost()
 end sub
 
@@ -253,7 +199,7 @@ end sub
 sub showGhost()
     m.ghost.text = ""
     q = m.query
-    if q = "" or m.suggestions.Count() = 0 then return
+    if q = "" or m.sugRecent or m.suggestions.Count() = 0 then return
     s = m.suggestions[0]
     if Len(s) <= Len(q) or LCase(Left(s, Len(q))) <> LCase(q) then return
     x = m.queryX + measureText(q, 34, "medium")
@@ -266,9 +212,15 @@ sub showGhost()
 end sub
 
 ' Titles from the results that best finish the query: those starting with
-' it first, then those with a word starting with it, then the rest.
+' it first, then those with a word starting with it, then the rest. Before
+' anything is typed, the Viewer's Recent searches take their place.
 sub makeSuggestions()
     m.suggestions = []
+    m.sugRecent = m.query = ""
+    if m.sugRecent
+        m.suggestions.Append(m.recent)
+        return
+    end if
     q = LCase(m.searched)
     if q = "" then return
     tiers = [[], [], []]
@@ -289,18 +241,22 @@ sub makeSuggestions()
     end for
     for each tier in tiers
         for each title in tier
-            if m.suggestions.Count() < m.sugRows.Count() then m.suggestions.Push(title)
+            if m.suggestions.Count() < th().searchSuggestMax then m.suggestions.Push(title)
         end for
     end for
 end sub
 
 sub paintSuggestions()
     t = th()
+    ' A clock marks a Recent search, a magnifier a Suggestion.
+    iconUri = "pkg:/images/icon_search.png"
+    if m.sugRecent then iconUri = "pkg:/images/icon_clock.png"
     for i = 0 to m.sugRows.Count() - 1
         r = m.sugRows[i]
         r.group.visible = i < m.suggestions.Count()
         if r.group.visible
             r.label.text = m.suggestions[i]
+            r.icon.uri = iconUri
             if m.zone = "suggest" and i = m.sugIndex
                 r.bg.blendColor = t.solid
                 r.label.color = t.onSolid
@@ -316,25 +272,17 @@ end sub
 
 ' ---------- Typing ----------
 
-' Search for the chosen Suggestion, then move to its results.
+' Search for the chosen Suggestion or Recent search, then move to its
+' results.
 sub pickSuggestion()
     if m.sugIndex >= m.suggestions.Count() then return
     m.query = LCase(m.suggestions[m.sugIndex])
+    rememberSearch(m.query)
     m.jumpToResults = true
     m.debounce.control = "stop"
+    syncKeyboard()
     showQuery()
     doSearch()
-end sub
-
-sub pressKey()
-    if m.keyIndex < 26
-        if Len(m.query) < 40 then m.query = m.query + LCase(m.keys[m.keyIndex].text)
-    else if m.keyIndex = 26
-        if m.query <> "" and Right(m.query, 1) <> " " then m.query = m.query + " "
-    else
-        if m.query <> "" then m.query = Left(m.query, Len(m.query) - 1)
-    end if
-    queryChanged()
 end sub
 
 sub queryChanged()
@@ -343,48 +291,97 @@ sub queryChanged()
     m.debounce.control = "start"
 end sub
 
-' The voice remote filled the box: search for what was said.
-sub onVoiceText()
-    said = m.voice.text
+' The keyboard's text changed, from its keys or the voice remote's mic:
+' it becomes the query (lower case, as the keys always typed it).
+sub onKeyboardText()
+    said = LCase(Left(m.kb.text, 40))
     if said = m.query then return
-    m.query = Left(said, 40)
+    m.query = said
+    if m.kb.text <> said then syncKeyboard()
     queryChanged()
 end sub
 
-' Move around the keys: rows of 7, the last one ending in Space and Delete.
-sub moveKey(key as string)
-    i = m.keyIndex
-    cols = m.keyCols
-    row = i \ cols
-    col = i mod cols
-    last = m.keys.Count() - 1
-    if key = "left"
-        if col = 0 then return
-        i = i - 1
-    else if key = "right"
-        if col = cols - 1 or i = last
-            goRight()
-            return
-        end if
-        i = i + 1
+' Puts the query in the keyboard, with its cursor at the end, after the
+' query changes some other way (a Suggestion, Back, Instant Replay).
+sub syncKeyboard()
+    if m.kb.text <> m.query then m.kb.text = m.query
+    m.kb.textEditBox.cursorPosition = Len(m.query)
+end sub
+
+' The keyboard passes on arrows that leave it: Right to the results, Up to
+' the Header menu, Down to the Suggestions.
+sub leaveKeys(key as string)
+    if key = "right"
+        goRight()
     else if key = "up"
-        if row = 0
-            setZone("voice")
-            return
-        end if
-        i = i - cols
+        openHeader()
     else if key = "down"
-        if i + cols > last
-            if m.suggestions.Count() > 0
-                m.sugIndex = 0
-                setZone("suggest")
-            end if
-            return
+        if m.suggestions.Count() > 0
+            m.sugIndex = 0
+            setZone("suggest")
         end if
-        i = i + cols
     end if
-    m.keyIndex = i
-    paintKeys()
+end sub
+
+' Delete one letter (Instant Replay) or the whole query (Back).
+sub trimQuery(all as boolean)
+    if m.query = "" then return
+    if all
+        m.query = ""
+    else
+        m.query = Left(m.query, Len(m.query) - 1)
+    end if
+    syncKeyboard()
+    queryChanged()
+end sub
+
+' The Search pill: search now (no wait for more letters), keep it as a
+' Recent search and move to the results, or to Discover before anything is
+' typed. Results still on their way are moved to when they come.
+sub onSearchKey()
+    q = m.query.Trim()
+    if q <> "" then rememberSearch(q)
+    m.debounce.control = "stop"
+    if q <> m.searched
+        m.jumpToResults = true
+        doSearch()
+    end if
+    before = m.zone
+    goRight()
+    if m.zone <> before then m.jumpToResults = false
+end sub
+
+' ---------- Recent searches ----------
+
+' The Viewer's last few searches, newest first, in the "Marquee" registry
+' section under their own key.
+function recentKey() as string
+    return "recentSearches_" + safeStr(m.global.userId)
+end function
+
+function readRecent() as object
+    list = []
+    if safeStr(m.global.userId) = "" then return list
+    saved = ParseJson(readSetting(recentKey(), "[]"))
+    if type(saved) <> "roArray" then return list
+    for each s in saved
+        if type(s) = "roString" or type(s) = "String"
+            if s <> "" and list.Count() < th().searchRecentMax then list.Push(s)
+        end if
+    end for
+    return list
+end function
+
+' Puts q at the top of the Recent searches, once, and keeps the newest few.
+sub rememberSearch(q as string)
+    q = LCase(q.Trim())
+    if q = "" or safeStr(m.global.userId) = "" then return
+    list = [q]
+    for each s in m.recent
+        if s <> q and list.Count() < th().searchRecentMax then list.Push(s)
+    end for
+    m.recent = list
+    writeSetting(recentKey(), FormatJson(list))
 end sub
 
 ' Right from the keys, the Suggestions or the query bar: the results, or
@@ -518,7 +515,8 @@ sub render()
     n = m.flat.Count()
     showDisc = (q = "" and m.global.seerrState = "ready")
     if showDisc
-        m.heading.text = "Titles you can ask for"
+        ' Discover's own Row titles say what these are.
+        m.heading.text = ""
     else if q = ""
         m.heading.text = "Popular on your Home Server"
     else
@@ -527,6 +525,7 @@ sub render()
     paintScope()
     m.results.content = root
     m.results.visible = n > 0 and not showDisc
+    if m.results.visible then resultLogos(0)
     discoverShow(showDisc)
     if not showDisc and n = 0 and m.libDone and q <> ""
         showEmpty("Nothing found for that", "Try fewer letters, or another word from the title.")
@@ -546,6 +545,17 @@ sub render()
     end if
 end sub
 
+' Ask for the Logos of the results from i on that are about to show.
+sub resultLogos(i as integer)
+    for j = i to i + 6
+        if j >= 0 and j < m.flat.Count() then logoWant(m.flat[j])
+    end for
+end sub
+
+sub onResultFocused()
+    resultLogos(m.results.itemFocused)
+end sub
+
 sub showEmpty(title as string, body as string)
     m.emptyTitle.text = title
     m.emptyBody.text = body
@@ -558,12 +568,9 @@ sub paintScope()
     st = m.global.seerrState
     color = t.muted
     note = ""
+    ' Only when something is missing: signed out of Seerr, or Seerr down.
     if st = "ready"
-        if m.searched = ""
-            note = "Start typing to search your Home Server too"
-        else
-            note = "On your Home Server first, then what can be asked for"
-        end if
+        note = ""
     else if st = "signedOut"
         note = "Sign in to Seerr in Playback & Home to include what can be asked for"
         color = t.accent
@@ -586,6 +593,7 @@ end sub
 sub onResultSelected(event as object)
     i = event.getData()
     if i < 0 or i >= m.flat.Count() then return
+    rememberSearch(m.searched)
     optionsCardPressed(m.flat[i])
 end sub
 
@@ -629,19 +637,19 @@ sub restoreContentFocus()
         paintSuggestions()
         paintBar()
     end if
-    if m.zone = "voice"
-        m.voice.setFocus(true)
-    else if m.zone = "results" and m.results.visible
+    ' Only the keys hold the keyboard's Focus, so only there does the mic
+    ' type into Matinee. The Suggestions keep Focus on the screen's layer.
+    if m.zone = "results" and m.results.visible
         m.results.setFocus(true)
     else if m.zone = "discover" and discoverShown()
         m.discover.setFocus(true)
     else if m.zone = "suggest" and m.suggestions.Count() > 0
-        m.sink.setFocus(true)
+        m.layer.setFocus(true)
     else
         m.zone = "keys"
         paintKeys()
         paintBar()
-        m.sink.setFocus(true)
+        m.kb.setFocus(true)
     end if
 end sub
 
@@ -654,36 +662,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if not press or menuIsOpen() then return false
     z = m.zone
     if z = "keys"
-        if key = "OK"
-            pressKey()
-            return true
-        else if key = "left" or key = "right" or key = "up" or key = "down"
-            moveKey(key)
+        if key = "left" or key = "right" or key = "up" or key = "down"
+            leaveKeys(key)
             return true
         else if key = "replay"
-            m.keyIndex = m.keys.Count() - 1
-            paintKeys()
-            pressKey()
+            trimQuery(false)
+            return true
+        else if key = "back" and m.query <> ""
+            trimQuery(true)
             return true
         end if
         return false
-    end if
-    if z = "voice"
-        if key = "up"
-            openHeader()
-        else if key = "down" or key = "back"
-            setZone("keys")
-        else if key = "right"
-            goRight()
-        else if key = "replay"
-            if m.query <> ""
-                m.query = Left(m.query, Len(m.query) - 1)
-                queryChanged()
-            end if
-        else if key <> "left" and key <> "OK"
-            return false
-        end if
-        return true
     end if
     if z = "suggest"
         if key = "OK"
@@ -693,7 +682,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
                 m.sugIndex = m.sugIndex - 1
                 paintSuggestions()
             else
-                m.keyIndex = m.keys.Count() - 1
                 setZone("keys")
             end if
         else if key = "down"
@@ -704,9 +692,8 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "left" or key = "back"
             setZone("keys")
         else if key = "replay"
-            m.keyIndex = m.keys.Count() - 1
             setZone("keys")
-            pressKey()
+            trimQuery(false)
         else
             return false
         end if
@@ -722,7 +709,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         setZone("keys")
         return true
     else if key = "up"
-        setZone("voice")
+        openHeader()
         return true
     end if
     return false

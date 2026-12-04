@@ -42,6 +42,13 @@ function svcList() as object
             list.Push({ id: n, name: name, addr: "Not added " + Chr(183) + " tries Seerr first, then your phone", url: "", added: false })
         end if
     end for
+    ' TMDB: only a key, for the Logos of Titles not on the Home Server.
+    tmdbKey = readSetting("tmdbKey")
+    if tmdbKey <> ""
+        list.Push({ id: "tmdb", name: "TMDB", addr: "Key ending " + Right(tmdbKey, 4) + " " + Chr(183) + " Title logos", url: "https://api.themoviedb.org", added: true })
+    else
+        list.Push({ id: "tmdb", name: "TMDB", addr: "Not added " + Chr(183) + " optional, for title logos in Discover and Search", url: "", added: false })
+    end if
     return list
 end function
 
@@ -66,6 +73,8 @@ sub svcCheck(s as object)
         startRequest(s.url, "/System/Info/Public", {}, "onSvcCheck", "GET", invalid, s.id, clientHeader(), {})
     else if s.id = "seerr"
         seerrRequest("/status", {}, "onSvcCheck", "GET", invalid, "seerr")
+    else if s.id = "tmdb"
+        tmdbRequest(readSetting("tmdbKey"), "/configuration", {}, "onSvcCheck", "tmdb")
     else
         arrRequest(s.id, "/system/status", {}, "onSvcCheck", "GET", invalid, s.id)
     end if
@@ -150,7 +159,7 @@ sub svcOk(index as integer, col as integer)
         render()
         return
     end if
-    if s.id = "away" or s.id = "radarr" or s.id = "sonarr"
+    if s.id = "away" or s.id = "radarr" or s.id = "sonarr" or s.id = "tmdb"
         linkMode = "add"
         if s.added then linkMode = "change"
         m.top.navigate = { action: "phoneLink", service: s.id, mode: linkMode }

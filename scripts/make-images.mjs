@@ -310,7 +310,36 @@ for (const r of RADII) {
     ring(r + 4, 4);
     ring(r, 2);
 }
-for (const r of [10, 12, 14]) corners(r);
+// Card corners for every Theme's rounding (4 OLED Black, 8 Slate, 12
+// Midnight and Ember, 18 Forest, 20 Dusk) and older uses (10, 14).
+for (const r of [4, 8, 10, 12, 14, 18, 20]) corners(r);
+
+// The Focused Card's soft shadow: a 9-patch that is solid inside a rounded
+// rectangle and fades out over `blur` px around it. Drawn behind the Card,
+// grown by `blur` on every side.
+function shadow(blur, r) {
+    const inner = (blur + r) * 2 + 2;
+    const size = inner + 2;
+    const img = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+            const i = (y * size + x) * 4;
+            img[i] = img[i + 1] = img[i + 2] = 255;
+            if (x === 0 || y === 0 || x === size - 1 || y === size - 1) continue;
+            const d = roundRectSd(x - 0.5, y - 0.5, 1 + blur, 1 + blur, inner - blur * 2, inner - blur * 2, r);
+            const k = d <= 0 ? 1 : Math.max(0, 1 - d / blur);
+            img[i + 3] = Math.round(k * k * (3 - 2 * k) * 255);
+        }
+    }
+    const mark = (x, y) => { const i = (y * size + x) * 4; img[i] = img[i + 1] = img[i + 2] = 0; img[i + 3] = 255; };
+    for (let i = 1 + blur + r; i <= size - 2 - blur - r; i++) { mark(i, 0); mark(0, i); }
+    save('shadow_b32.9.png', size, size, img);
+}
+shadow(32, 8);
+
+// The Theme's glow behind the top left of every screen: a soft round light,
+// brightest in the middle (blended with the Theme's glow color).
+gradient('glow.png', 256, 256, (u, v) => { const d = Math.min(1, Math.hypot(u - 0.5, v - 0.5) * 2); return (1 - d) * (1 - d); });
 
 // Circles: a solid dot (seek thumb, status dots), avatars and the profile focus ring.
 // Fully transparent, for nodes that draw a background we don't want (the
@@ -331,13 +360,17 @@ save('circle_dashed.png', 216, 216, raster(216, 216, 1, [(x, y) => {
 save('spinner_arc.png', 96, 96, raster(96, 96, 1, [P.arc(48, 48, 42, -90, 0, 7)]));
 save('spinner_track.png', 96, 96, raster(96, 96, 1, [P.circle(48, 48, 42, 7)]));
 
-// Horizontal: Home Hero (0.8 at 24%, clear at 54%, so the Trailer Preview
-// shows from about x 1040) and Detail art fade.
-gradient('grad_hero.png', 256, 2, stops([[0, 0.96], [0.24, 0.8], [0.54, 0]]));
-gradient('grad_detail.png', 256, 2, stops([[0, 1], [0.36, 1], [0.52, 0.7], [0.78, 0]]));
+// Horizontal: Home Hero (0.8 at 30% under the text, clear at 58%, so the
+// artwork and Trailer Preview show from about x 1110) and the Detail art
+// fade (solid only up to the art's left edge at x 640, clear by x 1270).
+gradient('grad_hero.png', 256, 2, stops([[0, 0.94], [0.3, 0.8], [0.58, 0]]));
+gradient('grad_detail.png', 256, 2, stops([[0, 1], [0.33, 1], [0.42, 0.75], [0.55, 0.25], [0.66, 0]]));
 gradient('grad_h.png', 256, 2, (t) => 1 - t);
 // Vertical: clear at the top to solid at the bottom, and the reverse.
 gradient('grad_v.png', 2, 256, (_t, s) => s);
 gradient('grad_vd.png', 2, 256, (_t, s) => 1 - s);
+// Diagonal, solid at the top left to clear at the bottom right: a Genre
+// tile's Accent wash over its secondary color (CSS 135deg).
+gradient('grad_d.png', 128, 64, (u, v) => 1 - (u + v) / 2);
 
 console.log('Images written to images/');

@@ -6,7 +6,7 @@
 sub discoverSetup()
     t = th()
     d = m.discover
-    d.translation = [m.rightX - t.cellPadX, m.listTop]
+    d.translation = [m.rightX - t.cellPadX, t.searchTop - 4]
     d.itemSize = [1920 - m.rightX + t.cellPadX, t.searchCardH + t.cellPadY * 2 + 52]
     d.rowItemSpacing = [[0, 0]]
     d.itemSpacing = [0, 12]
@@ -180,7 +180,7 @@ function discoverKey(key as string) as boolean
         setZone("keys")
         return true
     else if key = "up"
-        setZone("voice")
+        openHeader()
         return true
     else if key = "back"
         f = m.discover.rowItemFocused

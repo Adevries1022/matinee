@@ -11,7 +11,7 @@ sub init()
     m.layer = m.top.findNode("layer")
     m.strip = m.top.findNode("strip")
     wm = makeWordmark(m.layer)
-    wm.translation = [160, 64]
+    wm.translation = [t.leftPad, 64]
     heading = makeTitle(m.layer, "Who's watching?", 72)
     heading.translation = [0, 251]
     heading.width = 1920
@@ -20,8 +20,8 @@ sub init()
     heading.vertAlign = "center"
 
     m.status = makeLabel(m.layer, "", 22, "regular", t.muted)
-    m.status.translation = [160, 900]
-    m.status.width = 1600
+    m.status.translation = [t.leftPad, 900]
+    m.status.width = t.contentW
     m.status.horizAlign = "center"
     m.status.wrap = true
     note = makeLabel(m.layer, "Only shown when more than one Viewer uses this TV. The Admin picks who appears here.", 22, "regular", t.hint)

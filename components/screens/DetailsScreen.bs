@@ -9,15 +9,19 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")
     m.fadeIn = m.top.findNode("fadeIn")
-    m.x = 96
+    m.x = t.leftPad
 
     makeFade(m.layer, "detail", 1920, 1080)
     makeFadeUp(m.layer, 1920, 1080 - t.detailFadeTop, t.bg).translation = [0, t.detailFadeTop]
+    ' No back pill (the prototype has none): Back leaves Detail.
     m.back = makeBackPill(m.layer, m.top.backLabel)
+    m.back.group.visible = false
 
     m.chip = m.layer.CreateChild("Group")
     m.chip.translation = [m.x, 144]
@@ -124,12 +128,12 @@ sub onItem(event as object)
     m.trailerCount = safeInt(item.LocalTrailerCount)
 
     drawStateChip(m.chip, "available", eyebrowText(item))
-    title = safeStr(item.Name)
+    title = headText(safeStr(item.Name))
     size = 96
     if measureText(title, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(title, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = title
+    m.title.text = headText(title)
     t = th()
     showLogo(m.logo, m.title, logoUrl(item, t.detailLogoW, t.detailLogoH), m.logoBox)
 
@@ -395,14 +399,14 @@ sub onSeerrSimilar(event as object)
     similarDone()
 end sub
 
-' A Seerr title as a Card: its backdrop, with its Request Status as a badge.
+' A Seerr title as a poster Card, with its Request Status as a badge.
 function seerrCard(r as object) as object
     if safeStr(r.mediaType) = "" then r.mediaType = "movie"
     c = seerrToContent(r)
-    img = tmdbImage(r.backdropPath, "w780")
-    if img = "" then img = tmdbImage(r.posterPath, "w500")
+    img = tmdbImage(r.posterPath, "w342")
+    if img = "" then img = tmdbImage(r.backdropPath, "w500")
     c.HDPosterUrl = img
-    setCardSize(c, true)
+    setCardSize(c, false)
     if c.badge = "" then c.badge = "Request"
     return c
 end function
@@ -410,12 +414,11 @@ end function
 sub similarDone()
     m.simPending = m.simPending - 1
     if m.simPending > 0 then return
-    t = th()
     root = CreateObject("roSGNode", "ContentNode")
     row = root.CreateChild("ContentNode")
     seen = {}
     for each it in m.simLocal
-        row.appendChild(itemToContent(it, true))
+        row.appendChild(itemToContent(it, false))
         seen[safeStr(it.Id)] = true
     end for
     extra = 0
@@ -434,7 +437,8 @@ sub similarDone()
         jump = m.restoreCard
         m.restoreCard = -1
     end if
-    showCards(root, [t.landW + t.cellPadX * 2, t.landH + t.cellPadY * 2], 778, jump)
+    ' More like this is a Row of posters, as in the prototype.
+    showCards(root, cellSize(false), 778, jump)
 end sub
 
 sub showCards(root as object, cell as object, top as integer, jump as integer)
@@ -510,6 +514,7 @@ sub buildButtons()
     if m.favorite then listIcon = "mylist_on"
     addButton({ kind: "secondary", icon: listIcon, text: watchlistLabel(m.favorite), size: 22, padX: 30, iconSize: 24 }, "mylist")
     if m.trailerCount > 0 then addButton({ kind: "secondary", icon: "trailer", text: "Trailer", size: 22, padX: 30, iconSize: 24 }, "trailer")
+    addButton({ kind: "secondary", icon: "more", size: 22, padX: 26, iconSize: 26 }, "more")
 
     ' Sit the buttons under the blurb, above the season pills.
     y = 384
@@ -518,9 +523,7 @@ sub buildButtons()
         y = 384 + Int(rect.height) + 32
     end if
     if y > 540 then y = 540
-    endX = rowBtns(m.buttons, m.x, y, 20)
-    m.optionsHint = makeOptionsHint(m.btnHost)
-    m.optionsHint.translation = [endX + 28, y + 20]
+    rowBtns(m.buttons, m.x, y, 20)
     if m.btnIndex >= m.buttons.Count() then m.btnIndex = 0
     paintAll()
 end sub
@@ -567,6 +570,8 @@ sub doButton()
         end if
         m.global.watchVersion = m.global.watchVersion + 1
         m.seenVersion = m.global.watchVersion
+    else if action = "more"
+        openOptions(itemToContent(m.item, true), "details")
     else if action = "trailer"
         apiRequest("/Items/" + safeStr(m.item.Id) + "/LocalTrailers", { "userId": m.global.userId }, "onTrailerList")
     end if
@@ -662,8 +667,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
         else if key = "play"
             m.btnIndex = 0
             doButton()
-        else if key = "up"
-            setZone("back")
         else if key = "down"
             if hasSeasons
                 setZone("seasons")

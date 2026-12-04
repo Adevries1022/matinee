@@ -1,0 +1,145 @@
+' Logos for Seerr Titles. Seerr has none, so when the Admin has added a
+' TMDB API key (Admin Area > Services, through Phone Link) they come from
+' TMDB's images for the Title, as w300 PNGs. Without a key nothing is
+' fetched and the text title stays. Titles on the Home Server keep their
+' Jellyfin Logo.
+'
+' The screen calls logosInit(), then logoWant(c) for each Seerr Title's
+' content node (itemType seerr-movie or seerr-tv, with a tmdbId) it shows
+' or is about to show; first = true jumps the queue (the Hero, Request
+' Details). When TMDB answers, every waiting node's logoUrl is set, so
+' item components and screens observe that field (observeFieldScoped).
+' Answers are kept while the screen is open; a few ask at once.
+
+sub logosInit()
+    m.tlCache = {}
+    m.tlWait = {}
+    m.tlQueue = []
+    m.tlBusy = 0
+    m.tlKey = readSetting("tmdbKey")
+    m.tlVersion = m.global.servicesVersion
+    ' Entry-level TVs ask fewer at once.
+    m.tlLimit = 3
+    if th().motion <> "full" then m.tlLimit = 2
+end sub
+
+' "movie:603" for a Seerr Title's node, "" for anything else.
+function logoKey(c as object) as string
+    if c = invalid then return ""
+    k = safeStr(c.itemType)
+    if k <> "seerr-movie" and k <> "seerr-tv" then return ""
+    id = safeStr(c.tmdbId)
+    if id = "" then id = safeStr(c.itemId)
+    if id = "" then return ""
+    return Mid(k, 7) + ":" + id
+end function
+
+sub logoWant(c as object, first = false as boolean)
+    ' The Admin added, changed or removed the key since.
+    if m.tlVersion <> m.global.servicesVersion
+        m.tlVersion = m.global.servicesVersion
+        m.tlKey = readSetting("tmdbKey")
+        m.tlCache = {}
+    end if
+    if m.tlKey = "" then return
+    key = logoKey(c)
+    if key = "" then return
+    if m.tlCache.DoesExist(key)
+        if m.tlCache[key] <> "" and c.logoUrl <> m.tlCache[key] then c.logoUrl = m.tlCache[key]
+        return
+    end if
+    if m.tlWait.DoesExist(key)
+        waiting = m.tlWait[key]
+        waiting.Push(c)
+        if first then logoToFront(key)
+        return
+    end if
+    m.tlWait[key] = [c]
+    if first
+        m.tlQueue.Unshift(key)
+    else
+        m.tlQueue.Push(key)
+        ' A long scroll: drop the oldest asks; they're asked again on Focus.
+        while m.tlQueue.Count() > 40
+            dropped = m.tlQueue.Shift()
+            m.tlWait.Delete(dropped)
+        end while
+    end if
+    logoPump()
+end sub
+
+' Ask for key next, if it's still waiting its turn.
+sub logoToFront(key as string)
+    for i = 0 to m.tlQueue.Count() - 1
+        if m.tlQueue[i] = key
+            m.tlQueue.Delete(i)
+            m.tlQueue.Unshift(key)
+            return
+        end if
+    end for
+end sub
+
+sub logoPump()
+    while m.tlBusy < m.tlLimit and m.tlQueue.Count() > 0
+        key = m.tlQueue.Shift()
+        parts = key.Split(":")
+        m.tlBusy = m.tlBusy + 1
+        tmdbRequest(m.tlKey, "/" + parts[0] + "/" + parts[1] + "/images", { "include_image_language": "en,null" }, "onTitleLogoAnswer", key)
+    end while
+end sub
+
+sub onTitleLogoAnswer(event as object)
+    res = event.getData()
+    m.tlBusy = m.tlBusy - 1
+    if m.tlBusy < 0 then m.tlBusy = 0
+    key = safeStr(res.tag)
+    url = ""
+    if res.ok
+        url = pickTitleLogo(res.data)
+    else if res.code = 401
+        ' The key no longer works: stop asking until the Admin changes it.
+        print "[Matinee] Title Logos: TMDB refused the API key"
+        m.tlKey = ""
+        m.tlQueue = []
+    end if
+    ' A failed request isn't kept, so the Title is asked again later.
+    if res.ok or res.code = 404 then m.tlCache[key] = url
+    waiting = m.tlWait[key]
+    m.tlWait.Delete(key)
+    if waiting <> invalid and url <> ""
+        for each c in waiting
+            c.logoUrl = url
+        end for
+    end if
+    logoPump()
+end sub
+
+' The best English Logo, else one without words in any language; PNGs
+' first (Roku can't draw SVG, but TMDB has a PNG of each).
+function pickTitleLogo(data as dynamic) as string
+    if type(data) <> "roAssociativeArray" then return ""
+    logos = data.logos
+    if type(logos) <> "roArray" then return ""
+    best = invalid
+    bestRank = -1
+    for each lg in logos
+        path = safeStr(lg.file_path)
+        if path <> ""
+            lang = safeStr(lg.iso_639_1)
+            rank = 0
+            if lang = "en" then rank = 2
+            if lang = "" then rank = 1
+            if rank > 0
+                if LCase(Right(path, 4)) = ".png" then rank = rank + 0.5
+                if isValid(lg.vote_average) then rank = rank + lg.vote_average / 100
+                if rank > bestRank
+                    best = path
+                    bestRank = rank
+                end if
+            end if
+        end if
+    end for
+    if best = invalid then return ""
+    if LCase(Right(best, 4)) = ".svg" then best = Left(best, Len(best) - 4) + ".png"
+    return tmdbImage(best, "w300")
+end function

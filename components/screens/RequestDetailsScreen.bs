@@ -17,6 +17,8 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.page = m.top.findNode("page")
     m.cards = m.top.findNode("cards")
@@ -38,6 +40,8 @@ sub init()
     m.logoBox = [m.x, 204, t.detailLogoW, t.detailLogoH]
     m.logo = makeLogo(m.layer)
     m.logo.observeField("loadStatus", "onLogoStatus")
+    logosInit()
+    m.logoNode = invalid
     m.metaHost = m.layer.CreateChild("Group")
     m.metaHost.translation = [m.x, 330]
     m.blurb = makeLabel(m.layer, "", 24, "regular", t.soft)
@@ -159,15 +163,27 @@ sub onTitle(event as object)
 
     name = safeStr(d.title)
     if name = "" then name = safeStr(d.name)
+    name = headText(name)
     size = 96
     if measureText(name, 96, "display") > 1100 then size = 76
     if size = 76 and measureText(name, 76, "display") > 1100 then size = 60
     m.title.font = makeFont(size, "display")
-    m.title.text = name
-    ' Seerr has no Logos, but Jellyfin does for what's already on the server.
+    m.title.text = headText(name)
+    ' Seerr has no Logos, but Jellyfin does for what's already on the server;
+    ' for the rest, TMDB's when the Admin added a TMDB API key.
     logo = ""
     jf = jellyfinId()
-    if jf <> "" then logo = m.global.serverUrl + "/Items/" + jf + "/Images/Logo?maxWidth=" + t.detailLogoW.ToStr() + "&maxHeight=" + t.detailLogoH.ToStr() + "&quality=90"
+    if jf <> ""
+        logo = m.global.serverUrl + "/Items/" + jf + "/Images/Logo?maxWidth=" + t.detailLogoW.ToStr() + "&maxHeight=" + t.detailLogoH.ToStr() + "&quality=90"
+    else if m.logoNode = invalid
+        m.logoNode = newContent()
+        m.logoNode.itemType = "seerr-" + mediaKind()
+        m.logoNode.tmdbId = safeStr(d.id)
+        m.logoNode.observeFieldScoped("logoUrl", "onTmdbLogo")
+        logoWant(m.logoNode, true)
+    else
+        logo = safeStr(m.logoNode.logoUrl)
+    end if
     showLogo(m.logo, m.title, logo, m.logoBox)
 
     m.blurb.text = safeStr(d.overview)
@@ -227,22 +243,7 @@ end function
 sub drawMeta()
     d = m.data
     if d = invalid then return
-    parts = []
-    dateStr = safeStr(d.releaseDate)
-    if m.isTv then dateStr = safeStr(d.firstAirDate)
-    if Len(dateStr) >= 4 then parts.Push(Left(dateStr, 4))
-    cert = certification()
-    if cert <> "" then parts.Push({ text: cert, boxed: true })
-    if m.isTv
-        n = safeInt(d.numberOfSeasons)
-        if n = 1 then parts.Push("1 season")
-        if n > 1 then parts.Push(n.ToStr() + " seasons")
-    else
-        parts.Push(minutesText(safeInt(d.runtime)))
-    end if
-    if isValid(d.genres)
-        if d.genres.Count() > 0 then parts.Push(safeStr(d.genres[0].name))
-    end if
+    parts = seerrInfoParts(d, m.isTv, certRegion())
     m.metaParts = parts
     drawStateChip(m.chip, chipState(), chipDetail())
     m.metaHost.removeChildrenIndex(m.metaHost.getChildCount(), 0)
@@ -258,50 +259,15 @@ sub ratingsArrived(key as string)
     end if
 end sub
 
-function minutesText(mins as integer) as string
-    if mins <= 0 then return ""
-    if mins < 60 then return mins.ToStr() + "m"
-    h = mins \ 60
-    rest = mins mod 60
-    if rest = 0 then return h.ToStr() + "h"
-    return h.ToStr() + "h " + rest.ToStr() + "m"
-end function
-
-' The age rating for Seerr's region (or the US).
-function certification() as string
-    d = m.data
-    region = "US"
+' Seerr's region, for the age rating.
+function certRegion() as string
     if m.settings <> invalid
         for each k in ["discoverRegion", "region", "streamingRegion"]
             v = safeStr(m.settings[k])
-            if Len(v) = 2
-                region = v
-                exit for
-            end if
+            if Len(v) = 2 then return v
         end for
     end if
-    for each want in [region, "US"]
-        if m.isTv
-            if isValid(d.contentRatings)
-                if isValid(d.contentRatings.results)
-                    for each r in d.contentRatings.results
-                        if safeStr(r.iso_3166_1) = want and safeStr(r.rating) <> "" then return safeStr(r.rating)
-                    end for
-                end if
-            end if
-        else if isValid(d.releases)
-            if isValid(d.releases.results)
-                for each r in d.releases.results
-                    if safeStr(r.iso_3166_1) = want and isValid(r.release_dates)
-                        for each rd in r.release_dates
-                            if safeStr(rd.certification) <> "" then return safeStr(rd.certification)
-                        end for
-                    end if
-                end for
-            end if
-        end if
-    end for
-    return ""
+    return "US"
 end function
 
 ' "Discover · Series · Partly on your server"
@@ -606,25 +572,11 @@ sub buildButtons()
     if canReport() then addButton({ kind: "secondary", icon: "info", text: "Report a problem", size: 22, padX: 30, iconSize: 24 }, "report")
     endX = rowBtns(m.buttons, x, y, 20)
     if m.buttons.Count() = 0 then endX = x - 40
-    m.optionsHint = makeOptionsHint(m.btnHost)
-    m.optionsHint.translation = [endX + 28, y + 20]
 
-    ' Where a request goes, unless a message about the last one is showing.
-    if m.noteText <> ""
-        m.note.text = m.noteText
-        m.note.color = t.accent
-    else if canHd or can4
-        dest = "Radarr"
-        if m.isTv then dest = "Sonarr"
-        approval = "needs an admin to approve"
-        if seerrAutoApproves(m.perms, m.isTv, first4k) then approval = "approved automatically"
-        m.note.text = "Goes to " + dest + " " + Chr(183) + " " + approval
-        m.note.color = t.meta
-    else
-        m.note.text = ""
-    end if
-    ' After the Options hint ("[*] Options": a 32 px key cap, a gap, the word).
-    noteX = endX + 28 + 42 + measureText("Options", 20, "regular") + 36
+    ' A message about the last request, beside the buttons.
+    m.note.text = m.noteText
+    m.note.color = t.accent
+    noteX = endX + 36
     m.note.translation = [noteX, y]
     m.note.width = 1800 - noteX
     ' No room beside many buttons.
@@ -861,7 +813,7 @@ sub onCollection(event as object)
         films.Push({ tmdbId: safeInt(r.id), title: safeStr(r.title), year: yr, status: seerrStatus(r), status4k: st4 })
         if safeStr(r.id) <> safeStr(m.data.id) and row.getChildCount() < 16
             c = seerrToContent(r)
-            img = tmdbImage(r.backdropPath, "w780")
+            img = tmdbImage(r.backdropPath, "w500")
             if img = "" then img = tmdbImage(r.posterPath, "w500")
             c.HDPosterUrl = img
             setCardSize(c, true)
@@ -985,6 +937,11 @@ sub episodePicked()
     end for
 end sub
 
+sub onTmdbLogo()
+    if m.logoNode = invalid or jellyfinId() <> "" then return
+    showLogo(m.logo, m.title, safeStr(m.logoNode.logoUrl), m.logoBox)
+end sub
+
 sub onLogoStatus()
     placeLogo(m.logo, m.title, m.logoBox)
 end sub
@@ -1009,7 +966,7 @@ sub onSimilar(event as object)
         if row.getChildCount() < 16
             if safeStr(r.mediaType) = "" then r.mediaType = mediaKind()
             c = seerrToContent(r)
-            img = tmdbImage(r.backdropPath, "w780")
+            img = tmdbImage(r.backdropPath, "w500")
             if img = "" then img = tmdbImage(r.posterPath, "w500")
             c.HDPosterUrl = img
             setCardSize(c, true)

@@ -44,7 +44,9 @@ sub init()
     m.grid.translation = [t.leftPad - t.cellPadX, t.libGridTop - t.cellPadX]
     m.grid.numColumns = m.cols
     m.grid.itemSize = [t.libPosterW + t.cellPadX * 2, t.cellPadX + t.libPosterH + t.libMetaGap + t.libMetaH + t.libRowGap]
-    m.grid.itemSpacing = [0, 0]
+    ' The columns spread across the screen, so the last poster lines up
+    ' with the right edge.
+    m.grid.itemSpacing = [Int((t.contentW - m.cols * t.libPosterW) / (m.cols - 1)) - t.cellPadX * 2, 0]
     m.grid.observeField("itemFocused", "onItemFocused")
     m.grid.observeField("itemSelected", "onItemSelected")
     m.top.observeField("focusedChild", "onFocusChanged")
@@ -168,24 +170,6 @@ sub buildBar()
     addChip("watchlist", "mylist")
     if m.chipIndex > m.chips.Count() - 1 then m.chipIndex = m.chips.Count() - 1
 
-    ' "Remembered for Sam" at the right, after a key-shaped mark.
-    m.note = m.bar.CreateChild("Group")
-    noteText = "Remembered for " + m.global.userName
-    textW = measureText(noteText, 20, "regular")
-    keyW = 32
-    m.noteW = keyW + 10 + textW
-    makeOutline(m.note, keyW, keyW, 8, t.dashed).translation = [0, (h - keyW) \ 2]
-    star = makeLabel(m.note, "*", 22, "semibold", t.meta)
-    star.translation = [0, (h - keyW) \ 2 + 4]
-    star.width = keyW
-    star.height = keyW
-    star.horizAlign = "center"
-    star.vertAlign = "center"
-    nl = makeLabel(m.note, noteText, 20, "regular", t.muted)
-    nl.translation = [keyW + 10, 0]
-    nl.height = h
-    nl.vertAlign = "center"
-    m.note.translation = [1920 - t.leftPad - m.noteW, y]
     paintBar()
 end sub
 
@@ -230,12 +214,10 @@ sub paintBar()
             setBtnText(b, "Watchlist")
         end if
     end for
-    chipsEnd = rowBtns(m.chips, x, t.chipY, 12)
+    rowBtns(m.chips, x, t.chipY, 12)
     focusIndex = -1
     if m.zone = "chips" then focusIndex = m.chipIndex
     paintBtns(m.chips, focusIndex)
-    ' The note gives way when a long genre name needs the room.
-    m.note.visible = chipsEnd + 32 < 1920 - t.leftPad - m.noteW
 end sub
 
 function countText() as string

@@ -7,7 +7,8 @@
 ' The screen has m.heroLayer and m.rows nodes, sets m.heroShift (how far
 ' down the Hero sits) if it needs to, calls discoverInit(), then
 ' fetchRows(defs) with defs made by addRow() (or { title, kind: "cards",
-' cards }), and defines noRows() and rowsBuilt().
+' cards }), and defines noRows() and rowsBuilt(). With a TMDB API key, the
+' Hero and wide Cards show each Title's Logo (TitleLogos.bs).
 
 sub discoverInit()
     m.gen = 0
@@ -17,12 +18,16 @@ sub discoverInit()
     ' Rows with fewer titles than this are left out, and no title repeats.
     m.minRow = 6
     if m.heroShift = invalid then m.heroShift = 0
+    m.rowsLiftedTop = th().discRowsLifted
     ' What See all Cards and Explore chips open, by their itemId.
     m.seeAll = []
     m.exploreCats = []
     m.queue = []
     m.inFlight = 0
     ratingsInit()
+    logosInit()
+    m.logoRows = {}
+    m.heroLogoNode = invalid
     buildHero()
     styleRows()
     m.rows.observeField("rowItemFocused", "onItemFocused")
@@ -38,8 +43,11 @@ sub buildHero()
     m.heroArt.id = "heroArt"
     m.heroArt.width = 1920
     m.heroArt.height = 780
-    m.heroArt.loadWidth = 1920
-    m.heroArt.loadHeight = 780
+    ' Decoded at 1280x720 and drawn full screen: Hero art is 1280 wide at
+    ' the source (TMDB w1280) or close to it, and a 1920x1080 decode takes
+    ' 8 MB of texture memory where this takes 3.5.
+    m.heroArt.loadWidth = Int(1280 * t.artScale)
+    m.heroArt.loadHeight = Int(720 * t.artScale)
     m.heroArt.loadDisplayMode = "scaleToZoom"
     m.heroArt.opacity = 0
     m.heroArt.observeField("loadStatus", "onHeroArtStatus")
@@ -53,34 +61,42 @@ sub buildHero()
     below.color = t.bg
 
     m.heroFade = layer.CreateChild("Animation")
-    m.heroFade.duration = 0.35
+    m.heroFade.duration = artFadeSeconds()
     m.heroFade.easeFunction = "outQuad"
     interp = m.heroFade.CreateChild("FloatFieldInterpolator")
     interp.key = [0.0, 1.0]
     interp.keyValue = [0.0, 1.0]
     interp.fieldToInterp = "heroArt.opacity"
 
+    ' The Hero text, in one Group so it can rise when the Rows lift.
+    m.heroText = layer.CreateChild("Group")
+    m.heroText.id = "heroText"
+    tx = m.heroText
     x = t.leftPad
-    m.heroEyebrow = makeLabel(layer, "", 18, "semibold", t.accent)
+    m.heroEyebrow = makeLabel(tx, "", 19, "semibold", t.accent)
     m.heroEyebrow.translation = [x, 196 + m.heroShift]
     m.heroEyebrow.height = 22
     m.heroEyebrow.vertAlign = "center"
-    m.heroTitle = makeLabel(layer, "", 88, "display", t.text)
+    m.heroTitle = makeLabel(tx, "", 88, "display", t.text)
     m.heroTitle.translation = [x, 228 + m.heroShift]
     ' Discover has no Hero buttons, so long titles can run to the right edge.
     m.heroTitle.width = 1600
     m.heroTitle.height = 116
     m.heroTitle.vertAlign = "center"
-    m.heroMetaHost = layer.CreateChild("Group")
+    ' The Title's Logo in place of its name, on the name's bottom line.
+    m.heroLogoBox = [x, 344 + m.heroShift - t.heroLogoH, t.heroLogoW, t.heroLogoH]
+    m.heroLogo = makeLogo(tx)
+    m.heroLogo.observeField("loadStatus", "onHeroLogoStatus")
+    m.heroMetaHost = tx.CreateChild("Group")
     m.heroMetaHost.translation = [x, 360 + m.heroShift]
-    m.heroBlurb = makeLabel(layer, "", 26, "regular", t.soft)
+    m.heroBlurb = makeLabel(tx, "", 26, "regular", t.soft)
     m.heroBlurb.translation = [x, 410 + m.heroShift]
     m.heroBlurb.width = 860
     m.heroBlurb.wrap = true
     m.heroBlurb.maxLines = 2
     m.heroBlurb.lineSpacing = 8
     ' What OK does.
-    m.heroNote = makeLabel(layer, "", 22, "semibold", t.muted)
+    m.heroNote = makeLabel(tx, "", 22, "semibold", t.muted)
     m.heroNote.translation = [x, 520 + m.heroShift]
     m.heroNote.width = 1400
 
@@ -91,6 +107,7 @@ sub buildHero()
 end sub
 
 sub heroText(eyebrow as string, title as string, meta as string, blurb as string)
+    title = headText(title)
     size = 88
     ' measureText runs a little short of the drawn width, so step down early.
     if measureText(title, 88, "display") > 1100 then size = 64
@@ -99,8 +116,12 @@ sub heroText(eyebrow as string, title as string, meta as string, blurb as string
     if m.eyebrowPrefix <> "" and eyebrow <> ""
         eyebrow = m.eyebrowPrefix + " " + Chr(183) + " " + eyebrow
     end if
-    m.heroEyebrow.text = UCase(eyebrow)
+    m.heroEyebrow.text = spacedCaps(eyebrow)
     m.heroTitle.text = title
+    ' The Logo, if any, comes back in applyHero (its address is kept, so
+    ' it shows again without reloading).
+    m.heroLogo.visible = false
+    m.heroTitle.visible = true
     drawHeroMeta([meta])
     m.heroBlurb.text = blurb
 end sub
@@ -120,9 +141,12 @@ sub applyHero()
     c = m.heroItem
     if c = invalid then return
     heroText(c.rowTitle, c.heading, c.meta, c.description)
+    heroLogoFor(c)
     m.heroRatings = invalid
     if Left(c.itemType, 6) = "seerr-"
-        m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score)
+        region = "US"
+        if m.region <> invalid then region = safeStr(m.region)
+        m.heroRatings = ratingsFor(Mid(c.itemType, 7), c.tmdbId, 0, c.score, region)
         drawTitleMeta()
     end if
     noteFor(c)
@@ -133,19 +157,69 @@ sub applyHero()
     end if
 end sub
 
+' The Hero's Title Logo: Jellyfin's, or TMDB's once it arrives.
+sub heroLogoFor(c as object)
+    if m.heroLogoNode <> invalid then m.heroLogoNode.unobserveFieldScoped("logoUrl")
+    m.heroLogoNode = c
+    if Left(c.itemType, 6) = "seerr-"
+        c.observeFieldScoped("logoUrl", "onHeroLogoUrl")
+        logoWant(c, true)
+    end if
+    showLogo(m.heroLogo, m.heroTitle, safeStr(c.logoUrl), m.heroLogoBox)
+end sub
+
+sub onHeroLogoUrl()
+    c = m.heroLogoNode
+    if c = invalid or c <> m.heroItem then return
+    showLogo(m.heroLogo, m.heroTitle, safeStr(c.logoUrl), m.heroLogoBox)
+end sub
+
+sub onHeroLogoStatus()
+    placeLogo(m.heroLogo, m.heroTitle, m.heroLogoBox)
+end sub
+
+' Ask for the Logos of a Row's wide Cards (poster Cards show none), once.
+sub logosForRow(r as integer)
+    if m.rows.content = invalid or m.logoRows.DoesExist(r.ToStr()) then return
+    row = m.rows.content.getChild(r)
+    if row = invalid then return
+    m.logoRows[r.ToStr()] = true
+    for i = 0 to row.getChildCount() - 1
+        c = row.getChild(i)
+        if c.cardW > c.cardH then logoWant(c)
+    end for
+end sub
+
 sub drawHeroMeta(parts as object)
     m.heroMetaHost.removeChildrenIndex(m.heroMetaHost.getChildCount(), 0)
     makeMeta(m.heroMetaHost, parts, 22)
 end sub
 
-' "2026 · Movie" and the title's scores.
+' "2023 · PG-13 · 2h 5m · Science Fiction" and the title's scores, drawn
+' once Seerr's details and scores are in (or "2026 · Film" without them).
 sub drawTitleMeta()
     c = m.heroItem
     if c = invalid then return
-    kind = "Movie"
-    if c.itemType = "seerr-tv" then kind = "Series"
-    parts = [c.year, kind]
-    parts.Append(ratingParts(m.heroRatings))
+    r = m.heroRatings
+    if r <> invalid
+        ' Nothing until Seerr answers, so the line never changes once shown.
+        if r.pending
+            drawHeroMeta([])
+            return
+        end if
+    end if
+    parts = invalid
+    if r <> invalid then parts = r.info
+    if parts = invalid
+        kind = "Film"
+        if c.itemType = "seerr-tv" then kind = "Show"
+        parts = [c.year, kind]
+    else
+        shown = []
+        shown.Append(parts)
+        parts = shown
+    end if
+    parts.Append(ratingParts(r))
     drawHeroMeta(parts)
 end sub
 
@@ -158,15 +232,15 @@ end sub
 sub noteFor(c as object)
     m.heroNote.color = th().muted
     s = c.requestStatus
-    text = "Press OK for details"
+    text = ""
     if s = 5
-        text = "On your server " + Chr(183) + " press OK for details"
+        text = "On your server"
     else if s = 2
         text = "Requested " + Chr(183) + " waiting for approval"
     else if s = 3
         text = "Requested " + Chr(183) + " downloading"
     else if s = 4
-        text = "Partly on your server " + Chr(183) + " press OK for details"
+        text = "Partly on your server"
     end if
     m.heroNote.text = text
 end sub
@@ -179,7 +253,7 @@ end sub
 
 sub styleRows()
     t = th()
-    m.rows.translation = [t.leftPad - t.cellPadX, t.rowsTop]
+    m.rows.translation = [t.leftPad - t.cellPadX, rowsTopNow(m.rowsLiftedTop)]
     m.rows.itemSize = [1920 - t.leftPad + t.cellPadX, t.landH + t.cellPadY * 2 + 56]
     m.rows.rowItemSpacing = [[0, 0]]
     m.rows.itemSpacing = [0, 18]
@@ -192,7 +266,7 @@ end sub
 function discoverContent(r as object, mediaType = "" as string, poster = false as boolean) as object
     if safeStr(r.mediaType) = "" and mediaType <> "" then r.mediaType = mediaType
     c = seerrToContent(r)
-    url = tmdbImage(r.backdropPath, "w780")
+    url = tmdbImage(r.backdropPath, "w500")
     if url = "" then url = tmdbImage(r.posterPath, "w500")
     if poster then url = tmdbImage(r.posterPath, "w342")
     c.HDPosterUrl = url
@@ -400,6 +474,9 @@ sub buildRows()
     m.rows.rowItemSize = sizes
     m.rows.rowHeights = heights
     m.rows.content = root
+    m.logoRows = {}
+    logosForRow(0)
+    logosForRow(1)
     m.rows.visible = true
     first = invalid
     for r = 0 to root.getChildCount() - 1
@@ -435,10 +512,27 @@ function exploreChip(text as string, cat as object) as object
     return c
 end function
 
+' A Brand Tile: a studio or network as its white wordmark on a wide tile.
+' With no logo (or until it loads) the name shows instead.
+function brandTile(text as string, cat as object, logo as string) as object
+    c = exploreChip(text, cat)
+    c.logoUrl = logo
+    return c
+end function
+
 ' ---------- Choosing ----------
 
 sub onItemFocused(event as object)
-    c = cardAt(event.getData())
+    idx = event.getData()
+    ' The Header menu (Discover's, not a category's) tucks away below the
+    ' first Row.
+    if m.menu <> invalid and idx <> invalid then tuckChrome(m.menu, idx[0] >= 1)
+    if idx <> invalid
+        markCurrentRow(m.rows, idx[0])
+        logosForRow(idx[0])
+        logosForRow(idx[0] + 1)
+    end if
+    c = cardAt(idx)
     if c <> invalid and Left(c.itemType, 6) = "seerr-" then heroShow(c)
 end sub
 
@@ -481,20 +575,20 @@ end function
 ' differ); 210024 is TMDB's anime keyword.
 function serviceGenreRows() as object
     return [
-        { title: "Crime series", mt: "tv", id: "80" }
-        { title: "Comedy movies", mt: "movie", id: "35" }
+        { title: "Crime shows", mt: "tv", id: "80" }
+        { title: "Comedy films", mt: "movie", id: "35" }
         { title: "Anime", mt: "tv", id: "", keyword: "210024" }
-        { title: "Action movies", mt: "movie", id: "28" }
-        { title: "Sci-fi and fantasy series", mt: "tv", id: "10765" }
+        { title: "Action films", mt: "movie", id: "28" }
+        { title: "Sci-fi and fantasy shows", mt: "tv", id: "10765" }
         { title: "Thrillers", mt: "movie", id: "53" }
-        { title: "Comedy series", mt: "tv", id: "35" }
+        { title: "Comedy shows", mt: "tv", id: "35" }
         { title: "Documentaries", mt: "movie", id: "99" }
         { title: "Docuseries", mt: "tv", id: "99" }
-        { title: "Drama series", mt: "tv", id: "18" }
-        { title: "Horror movies", mt: "movie", id: "27" }
+        { title: "Drama shows", mt: "tv", id: "18" }
+        { title: "Horror films", mt: "movie", id: "27" }
         { title: "Kids", mt: "tv", id: "10762" }
         { title: "Reality TV", mt: "tv", id: "10764" }
-        { title: "Romance movies", mt: "movie", id: "10749" }
+        { title: "Romance films", mt: "movie", id: "10749" }
     ]
 end function
 

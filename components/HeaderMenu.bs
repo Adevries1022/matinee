@@ -1,8 +1,8 @@
 ' The Header menu: the Matinee mark, then Home, Search, Films, Shows and Discover as
 ' pills, with the profile button at the right (it opens the Profile Menu).
-' The current screen's pill has a soft glass fill; while the Header menu has
-' focus, the Focused pill turns solid. For people who can approve, the
-' profile button carries how many Requests wait for Approval.
+' The current screen is underlined in the Accent; while the Header menu has
+' focus, the Focused pill turns solid. For people who can approve, the profile
+' button carries how many Requests wait for Approval.
 sub init()
     m.layer = m.top.findNode("layer")
     m.index = 0
@@ -16,9 +16,21 @@ sub build()
     m.layer.removeChildrenIndex(m.layer.getChildCount(), 0)
     m.pills = []
     top = t.headerTop
+    ' A soft shade from the top edge, so the pills read over bright artwork.
+    shade = m.layer.CreateChild("Poster")
+    shade.uri = "pkg:/images/grad_vd.png"
+    shade.loadDisplayMode = "scaleToFill"
+    shade.width = 1920
+    shade.height = t.headerShadeH
+    shade.blendColor = t.bg
+    shade.opacity = 0
+    if m.top.shaded then shade.opacity = t.headerShade
     wm = makeWordmark(m.layer)
     wm.translation = [t.leftPad, top + (t.headerH - 34) \ 2]
-    x = t.leftPad + t.headerNavX
+    ' The pills' texts sit headerNavGap px apart, and Home's text sits
+    ' markGap px further from the mark. x is where each pill starts, its
+    ' padding before its text.
+    x = t.leftPad + wordmarkWidth() + t.markGap + t.headerNavGap - t.headerPillPadX
     items = m.top.items
     if items = invalid then items = []
     for each it in items
@@ -26,7 +38,7 @@ sub build()
         g.translation = [x, top + (t.headerH - t.headerPillH) \ 2]
         iconW = 0
         if it.icon <> "" then iconW = 22 + 10
-        w = t.headerPillPadX * 2 + iconW + measureText(it.label, 24, "semibold")
+        w = t.headerPillPadX * 2 + iconW + measureText(it.label, 24, "medium")
         bg = makeBox(g, w, t.headerPillH, t.headerPillH \ 2, t.white)
         ic = invalid
         if it.icon <> ""
@@ -37,8 +49,14 @@ sub build()
         l.translation = [t.headerPillPadX + iconW, 0]
         l.height = t.headerPillH
         l.vertAlign = "center"
-        m.pills.Push({ bg: bg, icon: ic, label: l, key: it.key })
-        x = x + w + 8
+        under = g.CreateChild("Rectangle")
+        under.translation = [t.headerPillPadX, t.headerPillH - 5]
+        under.width = w - t.headerPillPadX * 2
+        under.height = 3
+        under.color = t.accent
+        under.visible = false
+        m.pills.Push({ bg: bg, icon: ic, label: l, under: under, key: it.key })
+        x = x + w + t.headerNavGap - t.headerPillPadX * 2
     end for
 
     ' The profile button, at the right.
@@ -101,7 +119,10 @@ sub paint()
         focused = isOpen and i = m.index
         current = p.key = m.top.currentKey
         fg = t.meta
-        p.bg.visible = focused or current
+        ' High contrast keeps the glass pill: a thin line is harder to see.
+        pill = current and t.highContrast
+        p.bg.visible = focused or pill
+        p.under.visible = current and not focused and not pill
         if focused
             p.bg.blendColor = t.solid
             p.bg.opacity = 1.0

@@ -2,8 +2,9 @@
 <!-- A Card in the Films and Shows grid (the Library board): 2:3 poster
      artwork with the title on it, an Accent dot for a Title not watched yet
      or an "Arriving" badge, and "year · runtime" (or seasons) under it.
-     It sits inside a padded cell so it can grow from its centre when
-     Focused, with the Accent ring just outside it, as Cards do. -->
+     It sits inside a padded cell so it can lift from its centre when
+     Focused, with a soft shadow under it, as Cards do. The title shows on
+     the artwork only until the poster loads (or if it has none). -->
 <component name="PosterItem" extends="Group">
   <interface>
     <field id="itemContent" type="node" onChange="showContent" />
@@ -15,6 +16,9 @@
   <script type="text/brightscript" uri="PosterItem.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Api.bs" />
   <children>
+    <!-- The Focused Card's soft Accent glow and shadow, behind it. -->
+    <Poster id="glow" uri="pkg:/images/glow.png" loadDisplayMode="scaleToFill" opacity="0" />
+    <Poster id="lift" uri="pkg:/images/shadow_b32.9.png" opacity="0" />
     <Group id="card">
       <Poster id="placeholder" />
       <Poster id="poster" loadDisplayMode="scaleToZoom" opacity="0" />
@@ -29,6 +33,7 @@
       <Poster id="dot" visible="false" />
     </Group>
     <Label id="meta" vertAlign="center" />
+    <Poster id="edge" opacity="0" />
     <Poster id="ring" opacity="0" />
     <Animation id="fadeIn" duration="0.2" easeFunction="linear">
       <FloatFieldInterpolator key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="poster.opacity" />

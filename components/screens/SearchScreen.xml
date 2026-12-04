@@ -15,10 +15,11 @@
   <script type="text/brightscript" uri="pkg:/components/util/OptionsHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/MenuHost.bs" />
   <script type="text/brightscript" uri="pkg:/components/util/Requests.bs" />
+  <script type="text/brightscript" uri="pkg:/components/util/TitleLogos.bs" />
   <children>
     <Group id="layer" />
-    <!-- Takes the Roku voice remote's dictation while the query bar is Focused. -->
-    <VoiceTextEditBox id="voice" />
+    <!-- The keys, which also take the voice remote's dictation. -->
+    <SearchKeyboard id="keyboard" />
     <MarkupGrid
       id="results"
       itemComponentName="SearchResultItem"
@@ -36,7 +37,6 @@
       rowFocusAnimationStyle="floatingFocus"
       showRowLabel="[true]"
       visible="false" />
-    <Group id="sink" focusable="true" />
     <Timer id="debounce" duration="0.35" repeat="false" />
   </children>
 </component>
