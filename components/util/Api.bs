@@ -383,7 +383,12 @@ function themeTokens(prefs as object) as object
     ' Motion scales with the TV: "full" where it can carry it, "light" on
     ' entry-level TVs (no screen transitions or staggered entrances), "off"
     ' with Reduce motion. See motionTier().
-    t.motion = motionTier()
+    tier = motionTier()
+    t.motion = tier
+    ' Backdrops decode at two thirds of their size on entry-level TVs, which
+    ' have little graphics memory; the Roku scales them back up.
+    t.artScale = 1.0
+    if tier = "light" then t.artScale = 0.667
     if t.reduceMotion then t.motion = "off"
     ' Seconds: artwork crossfades, a screen sliding in, and the Header menu
     ' tucking away once Focus moves past the first Row.

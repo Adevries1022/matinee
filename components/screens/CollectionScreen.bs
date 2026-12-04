@@ -8,6 +8,8 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")

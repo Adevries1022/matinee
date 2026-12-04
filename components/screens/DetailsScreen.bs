@@ -9,6 +9,8 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")
@@ -402,7 +404,7 @@ function seerrCard(r as object) as object
     if safeStr(r.mediaType) = "" then r.mediaType = "movie"
     c = seerrToContent(r)
     img = tmdbImage(r.posterPath, "w342")
-    if img = "" then img = tmdbImage(r.backdropPath, "w780")
+    if img = "" then img = tmdbImage(r.backdropPath, "w500")
     c.HDPosterUrl = img
     setCardSize(c, false)
     if c.badge = "" then c.badge = "Request"

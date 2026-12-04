@@ -17,6 +17,8 @@
 sub init()
     t = th()
     m.art = m.top.findNode("art")
+    m.art.loadWidth = Int(1280 * t.artScale)
+    m.art.loadHeight = Int(1080 * t.artScale)
     m.layer = m.top.findNode("layer")
     m.page = m.top.findNode("page")
     m.cards = m.top.findNode("cards")
@@ -861,7 +863,7 @@ sub onCollection(event as object)
         films.Push({ tmdbId: safeInt(r.id), title: safeStr(r.title), year: yr, status: seerrStatus(r), status4k: st4 })
         if safeStr(r.id) <> safeStr(m.data.id) and row.getChildCount() < 16
             c = seerrToContent(r)
-            img = tmdbImage(r.backdropPath, "w780")
+            img = tmdbImage(r.backdropPath, "w500")
             if img = "" then img = tmdbImage(r.posterPath, "w500")
             c.HDPosterUrl = img
             setCardSize(c, true)
@@ -1014,7 +1016,7 @@ sub onSimilar(event as object)
         if row.getChildCount() < 16
             if safeStr(r.mediaType) = "" then r.mediaType = mediaKind()
             c = seerrToContent(r)
-            img = tmdbImage(r.backdropPath, "w780")
+            img = tmdbImage(r.backdropPath, "w500")
             if img = "" then img = tmdbImage(r.posterPath, "w500")
             c.HDPosterUrl = img
             setCardSize(c, true)

@@ -85,8 +85,8 @@ sub buildHero()
     m.heroArt.id = "heroArt"
     m.heroArt.width = 1920
     m.heroArt.height = 1080
-    m.heroArt.loadWidth = 1920
-    m.heroArt.loadHeight = 1080
+    m.heroArt.loadWidth = Int(1920 * t.artScale)
+    m.heroArt.loadHeight = Int(1080 * t.artScale)
     m.heroArt.loadDisplayMode = "scaleToZoom"
     m.heroArt.opacity = 0
     m.heroArt.observeField("loadStatus", "onHeroArtStatus")
@@ -1499,7 +1499,7 @@ end function
 ' A Seerr title as a backdrop Card, as Discover draws it.
 function seerrCardFor(r as object) as object
     c = seerrToContent(r)
-    url = tmdbImage(r.backdropPath, "w780")
+    url = tmdbImage(r.backdropPath, "w500")
     if url = "" then url = tmdbImage(r.posterPath, "w500")
     c.HDPosterUrl = url
     if c.backdropUrl = "" then c.backdropUrl = url

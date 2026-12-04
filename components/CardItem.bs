@@ -126,6 +126,13 @@ sub showContent()
     m.ring.visible = true
     m.lift.visible = true
     watchLogo(c)
+    ' The decode size has to be set before the uri: a Poster decodes at the
+    ' size it has when the uri arrives, and a full-size TMDB backdrop takes
+    ' four times the memory of a Card's.
+    m.poster.loadWidth = c.cardW
+    m.poster.loadHeight = c.cardH
+    m.brand.loadWidth = c.cardW - m.brandPadX * 2
+    m.brand.loadHeight = c.cardH - m.brandPadY * 2
     if m.poster.uri = c.HDPosterUrl and m.poster.loadStatus = "ready"
         m.poster.opacity = 1
     else
