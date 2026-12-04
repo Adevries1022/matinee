@@ -9,25 +9,35 @@ sub init()
     grid = m.top.keyGrid
     grid.keyDefinitionUri = "pkg:/components/data/searchKeys.json"
     grid.mode = "Letters"
+    ' Bare letters: the key tiles are see-through, so only the Focused key
+    ' is solid (the pills' muted shapes are drawn by SearchScreen).
     palette = CreateObject("roSGNode", "RSGPalette")
     palette.colors = {
-        KeyboardColor: t.raised,
-        PrimaryTextColor: t.heading,
-        SecondaryItemColor: t.faint,
-        FocusColor: t.solid,
-        FocusItemColor: t.onSolid
+        KeyboardColor: t.searchKeyTile,
+        PrimaryTextColor: t.searchKeyText,
+        SecondaryItemColor: t.searchKeyOff,
+        FocusColor: t.searchKeyFocus,
+        FocusItemColor: t.searchKeyOnFocus
     }
     grid.palette = palette
 end sub
 
-' 123 and ABC swap the letters for numbers and symbols; Roku handles the
-' rest (letters, Space, Delete).
+' 123 and ABC swap the letters for numbers and symbols, Clear empties the
+' query and Search hands over to the results; Roku handles the rest
+' (letters, Space, Delete).
 function keySelected(key as string) as boolean
     if key = "ToNumbers"
         m.top.keyGrid.mode = "Numbers"
         return true
     else if key = "ToLetters"
         m.top.keyGrid.mode = "Letters"
+        return true
+    else if key = "Clear"
+        m.top.text = ""
+        m.top.textEditBox.cursorPosition = 0
+        return true
+    else if key = "Search"
+        m.top.submit = true
         return true
     end if
     return false
