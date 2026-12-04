@@ -5,8 +5,6 @@
   "keyboardHeightHD": 200,
   "sections": [
     {
-      "keyWidthFHD": 58,
-      "keyWidthHD": 39,
       "grids": [
         {
           "modes": "Letters",
@@ -14,100 +12,156 @@
             {
               "keys": [
                 {
-                  "label": "A"
+                  "label": "A",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "B"
+                  "label": "B",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "C"
+                  "label": "C",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "D"
+                  "label": "D",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "E"
+                  "label": "E",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "F"
+                  "label": "F",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "G"
+                  "label": "G",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
             {
               "keys": [
                 {
-                  "label": "H"
+                  "label": "H",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "I"
+                  "label": "I",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "J"
+                  "label": "J",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "K"
+                  "label": "K",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "L"
+                  "label": "L",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "M"
+                  "label": "M",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "N"
+                  "label": "N",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
             {
               "keys": [
                 {
-                  "label": "O"
+                  "label": "O",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "P"
+                  "label": "P",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "Q"
+                  "label": "Q",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "R"
+                  "label": "R",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "S"
+                  "label": "S",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "T"
+                  "label": "T",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "U"
+                  "label": "U",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
             {
               "keys": [
                 {
-                  "label": "V"
+                  "label": "V",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "W"
+                  "label": "W",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "X"
+                  "label": "X",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "Y"
+                  "label": "Y",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "Z"
+                  "label": "Z",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "-"
+                  "label": "-",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "'"
+                  "label": "'",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
@@ -141,72 +195,112 @@
             {
               "keys": [
                 {
-                  "label": "1"
+                  "label": "1",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "2"
+                  "label": "2",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "3"
+                  "label": "3",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "4"
+                  "label": "4",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "5"
+                  "label": "5",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "6"
+                  "label": "6",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "7"
+                  "label": "7",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
             {
               "keys": [
                 {
-                  "label": "8"
+                  "label": "8",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "9"
+                  "label": "9",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "0"
+                  "label": "0",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "-"
+                  "label": "-",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "'"
+                  "label": "'",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": ":"
+                  "label": ":",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "&"
+                  "label": "&",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
             {
               "keys": [
                 {
-                  "label": "."
+                  "label": ".",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": ","
+                  "label": ",",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "!"
+                  "label": "!",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "?"
+                  "label": "?",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": "("
+                  "label": "(",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 },
                 {
-                  "label": ")"
+                  "label": ")",
+                  "keyWidthFHD": 58,
+                  "keyWidthHD": 39
                 }
               ]
             },
@@ -238,8 +332,6 @@
       ]
     },
     {
-      "keyWidthFHD": 90,
-      "keyWidthHD": 60,
       "grids": [
         {
           "modes": "Letters",
@@ -250,7 +342,9 @@
                   "icon": "pkg:/images/icon_backspace.png",
                   "focusIcon": "pkg:/images/icon_backspace.png",
                   "strOut": "backspace",
-                  "autoRepeat": 1
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -258,7 +352,9 @@
               "keys": [
                 {
                   "label": "123",
-                  "strOut": "ToNumbers"
+                  "strOut": "ToNumbers",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -276,7 +372,9 @@
                   "icon": "pkg:/images/icon_backspace.png",
                   "focusIcon": "pkg:/images/icon_backspace.png",
                   "strOut": "backspace",
-                  "autoRepeat": 1
+                  "autoRepeat": 1,
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
@@ -284,7 +382,9 @@
               "keys": [
                 {
                   "label": "ABC",
-                  "strOut": "ToLetters"
+                  "strOut": "ToLetters",
+                  "keyWidthFHD": 90,
+                  "keyWidthHD": 60
                 }
               ]
             },
