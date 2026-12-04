@@ -15,7 +15,7 @@ sub init()
     m.cards = m.top.findNode("cards")
     m.sink = m.top.findNode("sink")
     m.fadeIn = m.top.findNode("fadeIn")
-    m.x = 96
+    m.x = t.leftPad
 
     makeFade(m.layer, "detail", 1920, 1080)
     makeFadeUp(m.layer, 1920, 1080 - t.detailFadeTop, t.bg).translation = [0, t.detailFadeTop]

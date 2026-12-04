@@ -1,8 +1,8 @@
 ' The Header menu: the Matinee mark, then Home, Search, Films, Shows and Discover as
 ' pills, with the profile button at the right (it opens the Profile Menu).
 ' The current screen is underlined in the Accent; while the Header menu has
-' focus, the Focused pill turns solid. Search carries its magnifier icon. For people who can approve, the
-' profile button carries how many Requests wait for Approval.
+' focus, the Focused pill turns solid. For people who can approve, the profile
+' button carries how many Requests wait for Approval.
 sub init()
     m.layer = m.top.findNode("layer")
     m.index = 0
@@ -27,9 +27,10 @@ sub build()
     if m.top.shaded then shade.opacity = t.headerShade
     wm = makeWordmark(m.layer)
     wm.translation = [t.leftPad, top + (t.headerH - 34) \ 2]
-    ' Home's text sits markGap px further from the mark than the pills'
-    ' texts sit from each other (a pill's padding each side, plus 8).
-    x = t.leftPad + wordmarkWidth() + t.headerPillPadX + 8 + t.markGap
+    ' The pills' texts sit headerNavGap px apart, and Home's text sits
+    ' markGap px further from the mark. x is where each pill starts, its
+    ' padding before its text.
+    x = t.leftPad + wordmarkWidth() + t.markGap + t.headerNavGap - t.headerPillPadX
     items = m.top.items
     if items = invalid then items = []
     for each it in items
@@ -37,7 +38,7 @@ sub build()
         g.translation = [x, top + (t.headerH - t.headerPillH) \ 2]
         iconW = 0
         if it.icon <> "" then iconW = 22 + 10
-        w = t.headerPillPadX * 2 + iconW + measureText(it.label, 24, "semibold")
+        w = t.headerPillPadX * 2 + iconW + measureText(it.label, 24, "medium")
         bg = makeBox(g, w, t.headerPillH, t.headerPillH \ 2, t.white)
         ic = invalid
         if it.icon <> ""
@@ -55,7 +56,7 @@ sub build()
         under.color = t.accent
         under.visible = false
         m.pills.Push({ bg: bg, icon: ic, label: l, under: under, key: it.key })
-        x = x + w + 8
+        x = x + w + t.headerNavGap - t.headerPillPadX * 2
     end for
 
     ' The profile button, at the right.

@@ -16,10 +16,10 @@ sub init()
     m.sink = m.top.findNode("sink")
     m.poll = m.top.findNode("poll")
 
-    makeTitle(m.layer, "On its way", 64).translation = [160, 80]
+    makeTitle(m.layer, "On its way", 64).translation = [t.leftPad, 80]
     m.summary = makeLabel(m.layer, "Loading...", 20, "regular", t.muted)
-    m.summary.translation = [160, 166]
-    m.summary.width = 1600
+    m.summary.translation = [t.leftPad, 166]
+    m.summary.width = t.contentW
 
     ' The raw Seerr Requests: the Viewer's own.
     m.mine = []
@@ -200,7 +200,7 @@ sub render()
     y = 260
     for i = m.first to n - 1
         if i <= m.first + 4
-            m.rows.Push(makeQueueRow(h, m.items[i], y, false, 1600))
+            m.rows.Push(makeQueueRow(h, m.items[i], y, false, th().contentW))
             y = y + 144
         end if
     end for
@@ -210,7 +210,7 @@ end sub
 sub emptyPanel(msg as string)
     t = th()
     g = m.list.CreateChild("Group")
-    g.translation = [160, 260]
+    g.translation = [t.leftPad, 260]
     makePanel(g, 1040, 140, 16)
     l = makeLabel(g, msg, 22, "regular", t.text)
     l.translation = [32, 0]

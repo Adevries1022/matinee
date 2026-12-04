@@ -28,7 +28,7 @@ end sub
 ' Home, Search, then Films and Shows when the Home Server has them, then
 ' Discover, except for Child Viewers.
 function menuItems() as object
-    items = [{ key: "home", label: "Home", icon: "" }, { key: "search", label: "Search", icon: "search" }]
+    items = [{ key: "home", label: "Home", icon: "" }, { key: "search", label: "Search", icon: "" }]
     hasShows = false
     hasMovies = false
     views = m.global.views

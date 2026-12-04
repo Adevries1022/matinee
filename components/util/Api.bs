@@ -505,14 +505,16 @@ function themeTokens(prefs as object) as object
     end if
 
     ' Layout
-    t.leftPad = 160
-    ' The Header menu: its row's top and height, where the pills start
-    ' (after the Matinee mark), and the profile button.
+    t.leftPad = 96
+    ' The width between the two screen edges.
+    t.contentW = 1920 - t.leftPad * 2
+    ' The Header menu: its row's top and height, the pills and the profile
+    ' button (the pills start after the Matinee mark).
     t.headerTop = 48
     t.headerH = 64
-    t.headerNavX = 290
     t.headerPillH = 56
     t.headerPillPadX = 22
+    t.headerNavGap = 44
     t.headerAvatar = 60
     ' The Matinee mark: the word "Matinee" in the Accent and the Theme's
     ' heading font, markSize px, and markGap px of extra room before Home.
@@ -686,8 +688,8 @@ function themeTokens(prefs as object) as object
     t.gridPosterH = 294
     t.gridTop = 236
     t.gridPrefetchRows = 2
-    t.landW = 352
-    t.landH = 198
+    t.landW = 400
+    t.landH = 225
     t.posterW = 220
     t.posterH = 330
     t.epW = 400
@@ -695,9 +697,18 @@ function themeTokens(prefs as object) as object
     t.cardRadius = t.cardR
     ' Buttons: the Theme's rounding (0 means pill-shaped).
     t.btnRadius = t.btnR
-    ' Title Logos: the box each one is fitted into, bottom left.
+    ' Title Logos: the box each one is fitted into, bottom left. A Card's
+    ' Logo is at most cardLogoH tall, across the Card's width.
+    t.cardLogoH = 56
     t.heroLogoW = 640
     t.heroLogoH = 124
+    ' Home's Hero text under the Logo: heroMetaGap to the details line (about
+    ' heroMetaH tall), heroBlurbGap to the blurb, whose lines sit
+    ' heroBlurbLineGap apart (24 px text at 1.45 line height).
+    t.heroMetaGap = 22
+    t.heroMetaH = 30
+    t.heroBlurbGap = 16
+    t.heroBlurbLineGap = 11
     ' Where the Trailer Preview plays on Home: large and
     ' behind the Hero text like a backdrop, against the top and right edges and
     ' shifted right so more of it shows. Its left edge fades over trailerFeatherX.
@@ -733,7 +744,9 @@ function themeTokens(prefs as object) as object
     t.playerLogoW = 360
     t.playerLogoH = 96
     t.detailLogoH = 116
-    t.cellPadX = 12
+    ' Room around each Card in its cell for the Focus zoom and ring; Cards in
+    ' a Row sit twice this apart (22 px, as in the prototype).
+    t.cellPadX = 11
     t.cellPadY = 16
 
     return t

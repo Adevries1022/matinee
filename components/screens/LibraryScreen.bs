@@ -44,7 +44,9 @@ sub init()
     m.grid.translation = [t.leftPad - t.cellPadX, t.libGridTop - t.cellPadX]
     m.grid.numColumns = m.cols
     m.grid.itemSize = [t.libPosterW + t.cellPadX * 2, t.cellPadX + t.libPosterH + t.libMetaGap + t.libMetaH + t.libRowGap]
-    m.grid.itemSpacing = [0, 0]
+    ' The columns spread across the screen, so the last poster lines up
+    ' with the right edge.
+    m.grid.itemSpacing = [Int((t.contentW - m.cols * t.libPosterW) / (m.cols - 1)) - t.cellPadX * 2, 0]
     m.grid.observeField("itemFocused", "onItemFocused")
     m.grid.observeField("itemSelected", "onItemSelected")
     m.top.observeField("focusedChild", "onFocusChanged")

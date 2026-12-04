@@ -386,7 +386,7 @@ end sub
 function makeQueueRow(parent as object, it as object, y as integer, removable as boolean, w = 1040 as integer) as object
     t = th()
     g = parent.CreateChild("Group")
-    g.translation = [160, y]
+    g.translation = [t.leftPad, y]
     makeBox(g, w, 130, 16, t.panel)
     ring = makeFocusRing(g, w, 130, 16)
     makeBox(g, 160, 90, 10, t.raised).translation = [24, 20]
