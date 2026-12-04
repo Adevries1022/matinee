@@ -485,6 +485,27 @@ function themeTokens(prefs as object) as object
     t.searchKeyR = 12
     t.searchKeysH = 340
     t.searchGap = 80
+    ' The keys (components/data/searchKeys.json, keep the two in step): bare
+    ' letters 58 wide in rows 60 high, with a 90-wide column at the right
+    ' (Delete, 123), over a row of pills (Space, Clear, Search). Only the
+    ' Focused key is solid. The pills are drawn under the keys, muted.
+    t.searchKeyW = 58
+    t.searchKeyRowH = 60
+    t.searchKeyRows = 5
+    t.searchKeyPills = [136, 120, 150]
+    t.searchKeyPillInset = 6
+    t.searchKeyText = t.heading
+    t.searchKeyTile = t.clear
+    t.searchKeyPill = t.raised
+    t.searchKeyFocus = t.solid
+    t.searchKeyOnFocus = t.onSolid
+    t.searchKeyOff = t.faint
+    ' Under the keys: up to 3 Suggestions while typing, or the Viewer's last
+    ' 5 Recent searches before anything is typed.
+    t.searchSuggestMax = 3
+    t.searchRecentMax = 5
+    t.searchPickH = 56
+    t.searchPickGap = 10
     ' A result: its height, the gap under it, its artwork and rounding.
     t.searchRowH = 120
     t.searchRowGap = 12

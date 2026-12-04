@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <!-- Search's keys: Roku's own voice keyboard with Matinee's layout
-     (components/data/searchKeys.json) and the Theme's colours. Its text box
-     is hidden: the query bar shows what's typed or said. While it has
-     Focus, the voice remote's mic types into it, not Roku's own search. -->
+     (components/data/searchKeys.json): seven letters to a row, Delete and
+     123 in a column at the right, and Space, Clear and Search pills below,
+     in the Theme's colours. Its text box is hidden: the query bar shows
+     what's typed or said. While it has Focus, the voice remote's mic types
+     into it, not Roku's own search. -->
 <component name="SearchKeyboard" extends="DynamicCustomKeyboard">
   <interface>
+    <!-- Set when the Search pill is chosen: Search moves to the results. -->
+    <field id="submit" type="boolean" alwaysNotify="true" />
     <function name="keySelected" />
   </interface>
   <script type="text/brightscript" uri="SearchKeyboard.bs" />

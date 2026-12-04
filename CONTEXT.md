@@ -235,6 +235,10 @@ _Avoid_: Discover search, request search
 A Title under the Search keys that finishes what's being typed, taken from the current results. The top one also shows faintly in the query field. Choosing one searches for that Title and moves to its results.
 _Avoid_: Autocomplete, hint
 
+**Recent search**:
+One of a Viewer's last five searches, kept on this TV for that Viewer and shown under the Search keys, with a clock, before anything is typed; Suggestions take their place once typing starts. Choosing one searches for it again. A search is kept when the Viewer presses Search, picks a Suggestion or opens a result.
+_Avoid_: History, search history, previous search
+
 ### Playback
 
 **Still watching?**:
