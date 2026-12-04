@@ -27,7 +27,9 @@ sub build()
     if m.top.shaded then shade.opacity = t.headerShade
     wm = makeWordmark(m.layer)
     wm.translation = [t.leftPad, top + (t.headerH - 34) \ 2]
-    x = t.leftPad + t.headerNavX
+    ' Home's text sits markGap px further from the mark than the pills'
+    ' texts sit from each other (a pill's padding each side, plus 8).
+    x = t.leftPad + wordmarkWidth() + t.headerPillPadX + 8 + t.markGap
     items = m.top.items
     if items = invalid then items = []
     for each it in items

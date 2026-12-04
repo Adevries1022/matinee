@@ -440,6 +440,10 @@ function themeTokens(prefs as object) as object
     t.headerPillH = 56
     t.headerPillPadX = 22
     t.headerAvatar = 60
+    ' The Matinee mark: the word "Matinee" in the Accent and the Theme's
+    ' heading font, markSize px, and markGap px of extra room before Home.
+    t.markSize = 34
+    t.markGap = 20
     ' The shade behind the Header menu: how far down it reaches and how dark
     ' it starts at the top edge.
     t.headerShadeH = 220
